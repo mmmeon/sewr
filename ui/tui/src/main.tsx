@@ -7,6 +7,7 @@ import { wantsAscii } from './glyphs.ts';
 import { Glyphs, stylesShown } from './ink-text.tsx';
 import { frame } from './frame.ts';
 import { loadKeymap, setKeymap } from './keymap.ts';
+import { passwordFrom } from './password-command.ts';
 import { setChartForm } from './chart.tsx';
 import { loadSettings } from './settings.ts';
 import { goto, typing } from './keys.ts';
@@ -18,6 +19,10 @@ const usage = `usage: sewr [options] [host]
   host                 router address or URL (default: $WRT_HOST or 192.168.1.1);
                        a bare address means https://
   -u, --user NAME      login user (default: root)
+      --password-command CMD
+                       sign in with the first line CMD prints (run by the
+                       shell), e.g. 'pass show router' (default: the
+                       password is asked for)
   -k, --insecure       accept the router's self-signed certificate
   -i, --interval SECS  refresh interval (default: 5)
       --demo           try sewr without a router: a made-up one in sewr
@@ -25,7 +30,8 @@ const usage = `usage: sewr [options] [host]
                        settings apply in memory only, and what would act
                        on the world (reboot, flash, restore, install,
                        start or stop a service, diagnostics) is refused.
-                       Nothing is sent anywhere. Takes no host and no -k.
+                       Nothing is sent anywhere. Takes no host, -k or
+                       --password-command.
       --no-fullscreen  draw in the terminal's scrollback, left there on
                        quitting (default: the whole window, as vim does,
                        the scrollback as it was on quitting)
@@ -67,6 +73,7 @@ const { values: opts, positionals } = parseArgs({
 	allowNegative: true,
 	options: {
 		user: { type: 'string', short: 'u', default: 'root' },
+		'password-command': { type: 'string' },
 		insecure: { type: 'boolean', short: 'k', default: false },
 		interval: { type: 'string', short: 'i', default: '5' },
 		ascii: { type: 'boolean', default: false },
@@ -81,8 +88,8 @@ const { values: opts, positionals } = parseArgs({
 });
 
 const interval = Number(opts.interval);
-// (the demo has no router: no host, no certificate to accept)
-if (opts.help || positionals.length > (opts.demo ? 0 : 1) || (opts.demo && opts.insecure) || !(interval >= 1) || (opts.ascii && opts.unicode)) {
+// (the demo has no router: no host, no certificate to accept, no sign-in)
+if (opts.help || positionals.length > (opts.demo ? 0 : 1) || (opts.demo && (opts.insecure || opts['password-command'] !== undefined)) || !(interval >= 1) || (opts.ascii && opts.unicode)) {
 	process.stderr.write(usage);
 	process.exit(opts.help ? 0 : 2);
 }
@@ -108,6 +115,17 @@ try {
 if (!process.stdin.isTTY) {
 	process.stderr.write('sewr: stdin is not a terminal\n');
 	process.exit(2);
+}
+
+// the password, from the command given: one that fails stops here
+let password: string | undefined;
+if (opts['password-command'] !== undefined) {
+	try {
+		password = passwordFrom(opts['password-command']);
+	} catch (e) {
+		process.stderr.write(`sewr: ${(e as Error).message}\n`);
+		process.exit(2);
+	}
 }
 
 // the router: the one given, or the demo's in the process (demo.ts, loaded
@@ -143,7 +161,7 @@ frame.spare = opts.fullscreen ? 0 : 1;
 setKeymap(keymap);
 // the kinds of aside shown before the router says the login's (none)
 setAsides(memoryAsides.get() ?? []);
-const tree = () => <Glyphs ascii={ascii} styled={styled}><App ubus={ubus} origin={origin} user={opts.user} intervalMs={interval * 1000} session={session} demo={opts.demo} /></Glyphs>;
+const tree = () => <Glyphs ascii={ascii} styled={styled}><App ubus={ubus} origin={origin} user={opts.user} password={password} intervalMs={interval * 1000} session={session} demo={opts.demo} /></Glyphs>;
 const app = render(tree(), { exitOnCtrlC: false, stdin: keyByKey(process.stdin, { map: keymap, typing, onGoto: goto }), alternateScreen: opts.fullscreen });
 // another language (core's setLocale): everything worded again
 onLocale(() => app.rerender(tree()));

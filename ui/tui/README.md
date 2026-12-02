@@ -20,6 +20,9 @@ The router needs the `sewr` package (OpenWrt 25.12 or newer): see
 
 - `-k` accepts the router's self-signed certificate.
 - `-u NAME` logs in as another user than root.
+- `--password-command CMD` signs in with the first line CMD prints, as
+  `--password-command 'pass show router'`, instead of asking. The shell runs
+  it once, at startup: a session that ends later asks for the password.
 - `--demo` tries it without a router: a made-up one, from replies recorded
   from a test router. Nothing is sent anywhere.
 - It takes the whole terminal window, as vim does; `--no-fullscreen` draws

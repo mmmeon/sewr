@@ -1454,3 +1454,26 @@ test('the bar never takes more rows than it has: a finding that fits once a note
 	}
 	assert.ok(gave > 0, 'a size where a note gave way');
 });
+
+test('a password given signs in at once; refused, it is asked for', async () => {
+	for (const ok of [true, false]) {
+		const r = setup();
+		const tried = logins(r);
+		r.override = c => (c.object === 'session' && c.method === 'login'
+			? { result: ok ? [0, { ubus_rpc_session: '1'.repeat(32), expires: 3600 }] : [6] } : undefined);
+		let signedIn = 0;
+		const t = terminal(<Login ubus={r.ubus} origin="https://192.0.2.1" user="root" password="hunter2" onLogin={() => signedIn++} onQuit={() => {}} />);
+		try {
+			if (ok) {
+				await t.until(() => signedIn === 1);
+			} else {
+				await t.until('wrong username');
+				assert.doesNotMatch(t.frame(), /•|hunter2/); // emptied for the next try
+				assert.equal(signedIn, 0);
+			}
+			assert.deepEqual(tried, ['hunter2']);
+		} finally {
+			t.unmount();
+		}
+	}
+});

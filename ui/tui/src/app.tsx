@@ -12,6 +12,7 @@ interface Props {
 	ubus: Ubus;
 	origin: string;
 	user: string;
+	password?: string; // given (--password-command): the first sign-in is made with it
 	intervalMs: number;
 	session?: Session; // signed in already (the demo's)
 	demo?: boolean;    // the demo's router (core/src/demo): the header says so
@@ -20,7 +21,7 @@ interface Props {
 // Signs in (unless given a session), then the shell; a session that ends
 // later is the shell's to sign in again (it keeps the page and what was
 // staged).
-export function App({ ubus, origin, user, intervalMs, session: given, demo = false }: Props) {
+export function App({ ubus, origin, user, password, intervalMs, session: given, demo = false }: Props) {
 	const { exit } = useApp();
 	const [session, setSession] = useState<Session | null>(given ?? null);
 	// the sign-in fits the terminal (frame.ts: a row to spare outside fullscreen)
@@ -39,5 +40,5 @@ export function App({ ubus, origin, user, intervalMs, session: given, demo = fal
 
 	return session
 		? <Shell ubus={ubus} origin={origin} session={session} intervalMs={intervalMs} demo={demo} onQuit={now => void quit(now)} />
-		: <Login ubus={ubus} origin={origin} user={user} height={Math.max(1, rows - frame.spare)} onLogin={setSession} onQuit={exit} />;
+		: <Login ubus={ubus} origin={origin} user={user} password={password} height={Math.max(1, rows - frame.spare)} onLogin={setSession} onQuit={exit} />;
 }

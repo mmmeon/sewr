@@ -2,7 +2,7 @@ import { type Session, protect, SignIn, t, Ubus } from '@sewr/core';
 import { Box, useInput, usePaste, useWindowSize } from 'ink';
 import { keyHint, tidyKeys, useTyping } from './keys.ts';
 import { Text } from './ink-text.tsx';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { wrapText } from './cursor.tsx';
 import { useController, useStore } from './hooks.ts';
 import { pastedLine, typeKey, Typing } from './text.tsx';
@@ -12,6 +12,7 @@ interface Props {
 	ubus: Ubus;
 	origin: string;
 	user: string;
+	password?: string; // signed in with at once; refused, it's asked for
 	notice?: string;
 	paused?: boolean; // a question over it has the keys
 	signIn?: SignIn;  // the shell's (it counts the error's rows), else its own
@@ -56,9 +57,9 @@ const cut = (rows: string[], n: number) => (n < rows.length && n ? [...rows.slic
 
 // The password typed as a field's text is (text.tsx: a paste, or one sent
 // at once with its newline, is one line), as of the last key.
-export function Login({ ubus, origin, user, notice, paused = false, signIn: given, width, height, onLogin, onQuit }: Props) {
-	const [password, setPasswordState] = useState(empty);
-	const now = useRef(empty);
+export function Login({ ubus, origin, user, password: preset, notice, paused = false, signIn: given, width, height, onLogin, onQuit }: Props) {
+	const [password, setPasswordState] = useState(() => (preset === undefined ? empty : { text: preset, pos: preset.length }));
+	const now = useRef(password);
 	const setPassword = (p: typeof empty) => {
 		now.current = p;
 		setPasswordState(p);
@@ -84,6 +85,10 @@ export function Login({ ubus, origin, user, notice, paused = false, signIn: give
 			sending.current = false;
 		}
 	};
+
+	useEffect(() => {
+		if (preset !== undefined) void submit();
+	}, []);
 
 	// the user name and password are typed: keys are themselves (keymap.ts)
 	useTyping(!paused);
