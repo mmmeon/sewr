@@ -1,0 +1,34 @@
+{
+	"sewr": 2,
+	"id": "inputs",
+	"inputs": {
+		"host": { "label": "Host", "type": "text", "validate": "host", "placeholder": "e.g. example.net", "maxLength": 253 },
+		"port": { "label": "Port", "type": "text", "validate": "port", "default": "443" },
+		"family": { "label": "Family", "choices": [["4", "IPv4"], ["6", "IPv6"]] }
+	},
+	"sources": {
+		"lookup": {
+			"object": "inputs-sewr", "method": "get_lookup", "params": { "name": { "input": "host" } },
+			"parse": { "as": "json", "path": ["addresses"] }, "poll": 30
+		},
+		"probe": { "object": "inputs-sewr", "method": "get_probe", "params": { "port": { "input": "port" } }, "parse": { "as": "json", "path": [] } },
+		"routes": { "object": "inputs-sewr", "method": "get_routes", "params": { "family": { "input": "family" } }, "parse": { "as": "json", "path": ["routes"] } }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Lookup",
+			"blocks": [
+				{ "type": "input", "input": "host" },
+				{
+					"type": "table", "title": "Addresses", "source": "lookup",
+					"columns": [{ "label": "Address", "field": "address" }, { "label": "Type", "field": "type" }]
+				},
+				{ "type": "input", "input": "port" },
+				{ "type": "values", "title": "Probe", "source": "probe", "items": [{ "label": "Open", "field": "open" }] },
+				{ "type": "input", "input": "family" },
+				{ "type": "table", "title": "Routes", "source": "routes", "columns": [{ "label": "Target", "field": "target" }] }
+			]
+		}
+	]
+}

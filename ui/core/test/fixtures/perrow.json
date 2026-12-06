@@ -1,0 +1,75 @@
+{
+	"sewr": 2,
+	"id": "perrow",
+	"inputs": {
+		"period": { "label": "Period", "choices": [["", "Now"]], "choicesFrom": { "source": "periods", "value": "period", "label": "title" } }
+	},
+	"sources": {
+		"periods": { "object": "perrow-sewr", "method": "get_periods", "parse": { "as": "json", "path": ["periods"] }, "optional": true },
+		"links": {
+			"object": "perrow-sewr", "method": "get_links", "params": { "period": { "input": "period" } },
+			"parse": { "as": "json", "path": ["links"] }
+		},
+		"link": { "object": "perrow-sewr", "method": "get_link", "params": { "name": { "row": "name" } }, "parse": { "as": "json", "path": [] } },
+		"item": { "object": "perrow-sewr", "method": "get_item", "params": { "item": { "row": ".name" }, "kind": { "row": "kind" } }, "parse": { "as": "json", "path": [] } },
+		"kinds": { "object": "file", "method": "list", "params": { "path": "/usr/share/perrow" }, "parse": { "as": "json", "path": ["entries"] }, "optional": true }
+	},
+	"actions": {
+		"reset": {
+			"label": "Reset",
+			"call": { "object": "perrow-sewr", "method": "reset_link", "params": { "name": { "row": "name" } } },
+			"confirm": "Reset this link's counts?",
+			"done": "Reset.",
+			"refresh": ["links"]
+		},
+		"kick": {
+			"label": "Kick",
+			"call": { "object": "perrow-sewr", "method": "kick_item", "params": { "item": { "row": ".name" } } },
+			"exit": { "3": "Not running." }
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Per row",
+			"blocks": [
+				{ "type": "input", "input": "period" },
+				{
+					"type": "table", "title": "Links", "source": "links",
+					"columns": [{ "label": "Link", "field": "name" }, { "label": "Bytes", "field": "bytes", "format": "bytes" }],
+					"rowValues": [
+						{ "source": "link", "label": "State", "field": "state", "map": { "up": "Up", "down": "Down" } },
+						{ "source": "link", "label": "Today", "field": "rx", "format": "bytes", "prefix": "↓", "sub": { "field": "tx", "format": "bytes", "prefix": "↑" } }
+					],
+					"rowActions": ["reset"]
+				},
+				{ "type": "form" }
+			],
+			"form": {
+				"config": "perrow",
+				"sections": [
+					{
+						"title": "Items", "type": "item",
+						"named": { "label": "Name" },
+						"rowValues": [{ "source": "item", "label": "seen", "field": "seen", "empty": "never" }],
+						"rowActions": ["kick"],
+						"checks": [
+							{ "at": "every", "left": { "option": "every", "unit": "unit", "empty": 10 }, "op": ">=", "right": { "value": 5, "unit": "minutes" },
+								"units": { "seconds": 1, "minutes": 60, "hours": 3600 }, "message": "At least 5 minutes." },
+							{ "at": "force", "left": { "option": "force", "unit": "force_unit", "empty": 72 }, "op": ">=", "right": { "option": "every", "unit": "unit", "empty": 10 },
+								"units": { "seconds": 1, "minutes": 60, "hours": 3600 }, "when": [{ "force": { "not": ["0"] } }], "message": "At least the check interval." },
+							{ "at": "force", "left": { "option": "force" }, "op": "!=", "right": { "value": 0 }, "level": "hint", "message": "0: once." }
+						],
+						"fields": [
+							{ "option": "kind", "label": "Kind", "type": "select", "choices": [["", "None"]], "choicesFrom": { "source": "kinds", "value": "name", "suffix": ".json", "typed": true } },
+							{ "option": "every", "label": "Every", "type": "number", "min": 1 },
+							{ "option": "unit", "label": "Unit", "type": "select", "default": "minutes", "choices": [["seconds", "seconds"], ["minutes", "minutes"], ["hours", "hours"]] },
+							{ "option": "force", "label": "Force", "type": "number", "min": 0 },
+							{ "option": "force_unit", "label": "Force unit", "type": "select", "default": "hours", "choices": [["minutes", "minutes"], ["hours", "hours"]] }
+						]
+					}
+				]
+			}
+		}
+	]
+}

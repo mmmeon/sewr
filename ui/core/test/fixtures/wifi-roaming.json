@@ -1,0 +1,19 @@
+{
+	"sewr": 2,
+	"id": "wifi-roaming",
+	"guards": {
+		"daemon": { "file": "/usr/sbin/usteer" }
+	},
+	"contribute": [
+		{
+			"slot": "section.fields", "when": ["daemon"],
+			"screen": "wireless.networks", "after": "isolate",
+			"choices": { "encryption": [["wpa3-192", "WPA3-EAP 192-bit", "WPA3-192"]] },
+			"fields": [
+				{ "option": "ieee80211k", "label": "Neighbour reports (802.11k)", "type": "flag", "default": "0", "depends": [{ "mode": "ap" }] },
+				{ "option": "bss_transition", "label": "Steer devices (802.11v)", "type": "flag", "default": "0", "depends": [{ "ieee80211k": "1" }] },
+				{ "option": "hidden", "label": "Sewr has this one", "type": "flag" }
+			]
+		}
+	]
+}

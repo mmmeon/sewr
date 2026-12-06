@@ -1,0 +1,230 @@
+{
+	"sewr": 2,
+	"id": "rows",
+	"guards": {
+		"plugin": {
+			"ubus": "rows-sewr"
+		}
+	},
+	"sources": {
+		"modems": {
+			"object": "rows-sewr",
+			"method": "get_modems",
+			"parse": {
+				"as": "json",
+				"path": [
+					"modems"
+				]
+			}
+		},
+		"public": {
+			"object": "rows-sewr",
+			"method": "get_public",
+			"params": {
+				"key": {
+					"row": "listkey"
+				}
+			},
+			"parse": {
+				"as": "json"
+			}
+		},
+		"busy": {
+			"object": "rows-sewr",
+			"method": "get_busy",
+			"parse": {
+				"as": "json",
+				"path": [
+					"rows"
+				]
+			},
+			"poll": 3
+		},
+		"tagpublic": {
+			"object": "rows-sewr",
+			"method": "get_public",
+			"params": {
+				"key": {
+					"row": "list_tag"
+				}
+			},
+			"parse": {
+				"as": "json"
+			}
+		}
+	},
+	"actions": {
+		"reconnect": {
+			"label": "Reconnect",
+			"confirm": "Reconnect this tunnel?",
+			"done": "Reconnecting.",
+			"refresh": [
+				"busy"
+			],
+			"busyWhile": "busy",
+			"call": {
+				"object": "rows-sewr",
+				"method": "reconnect",
+				"params": {
+					"interface": {
+						"row": ".name"
+					}
+				}
+			}
+		},
+		"peerfill": {
+			"label": "Fill it",
+			"reply": "fill",
+			"call": {
+				"object": "rows-sewr",
+				"method": "fill_peer",
+				"params": {
+					"peer": {
+						"row": ".name"
+					}
+				}
+			}
+		},
+		"genkey": {
+			"label": "Generate",
+			"reply": "fill",
+			"call": {
+				"object": "rows-sewr",
+				"method": "generate"
+			}
+		},
+		"gentag": {
+			"label": "Generate",
+			"reply": "fill",
+			"call": {
+				"object": "rows-sewr",
+				"method": "generate_tag"
+			}
+		}
+	},
+	"contribute": [
+		{
+			"slot": "interfaces.proto",
+			"when": [
+				"plugin"
+			],
+			"proto": "listp",
+			"label": "List tunnel",
+			"device": "own",
+			"fields": [
+				{
+					"option": "listkey",
+					"label": "Key",
+					"type": "text",
+					"generate": "genkey",
+					"unique": true
+				},
+				{
+					"type": "computed",
+					"name": "public",
+					"label": "Public",
+					"source": "public",
+					"value": "public"
+				},
+				{
+					"option": "modem",
+					"label": "Modem",
+					"type": "select",
+					"choicesFrom": {
+						"source": "modems",
+						"value": "path",
+						"label": "name"
+					}
+				},
+				{
+					"option": "alt",
+					"label": "Other key",
+					"type": "text",
+					"differsFrom": {
+						"field": "listkey"
+					}
+				}
+			],
+			"children": [
+				{
+					"title": "Peers",
+					"rowTitle": {
+						"option": "desc"
+					},
+					"named": {
+						"label": "Name"
+					},
+					"sortable": true,
+					"add": {
+						"label": "Add a peer"
+					},
+					"remove": true,
+					"fields": [
+						{
+							"option": "desc",
+							"label": "Description",
+							"type": "text"
+						},
+						{
+							"option": "weight",
+							"label": "Weight",
+							"type": "text"
+						}
+					]
+				}
+			],
+			"rowActions": [
+				{
+					"action": "reconnect",
+					"on": "rows"
+				},
+				{
+					"action": "peerfill",
+					"on": "children"
+				}
+			]
+		},
+		{
+			"slot": "section.fields",
+			"when": [
+				"plugin"
+			],
+			"screen": "wireless.networks",
+			"after": "ssid",
+			"fields": [
+				{
+					"option": "list_tag",
+					"label": "Tag",
+					"type": "text",
+					"generate": "gentag",
+					"unique": true
+				},
+				{
+					"type": "computed",
+					"name": "tagpublic",
+					"label": "Its public form",
+					"source": "tagpublic",
+					"value": "public"
+				},
+				{
+					"option": "list_modem",
+					"label": "Uplink",
+					"type": "select",
+					"choicesFrom": {
+						"source": "modems",
+						"value": "path",
+						"label": "name"
+					}
+				},
+				{
+					"option": "list_other",
+					"label": "Other tag",
+					"type": "text",
+					"differsFrom": {
+						"field": "ssid"
+					}
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,110 @@
+// nlbwmon-sewr: nlbwmon's accounting periods and one period's traffic,
+// for sewr-app-nlbwmon's definition (/usr/share/sewr/ext.d/nlbwmon.json),
+// over nlbwmon's own nlbw:
+//
+//   get_periods {} → { periods: [{ period }] }: `nlbw -c list`, each as
+//               YYYY-MM-DD, newest first, at most 64 (read)
+//   get_period  { period, group, order } → nlbw's JSON ({ columns, data }):
+//               `nlbw -c json -g GROUP [-o ORDER] [-t PERIOD]`, period ''
+//               the current one, order '' none (read)
+//
+// nlbwmon not running (procd has no instance of its service running, or
+// its socket isn't there: stopped, crashed with the socket left behind,
+// or not started yet, as on a fresh install) isn't a failure: no periods ({ periods: [] }) and no
+// traffic ({ columns: [], data: [] }), each with missing: "daemon".
+// INVALID_ARGUMENT: a period, group or order of other characters;
+// NOT_FOUND: nlbw failed or didn't answer with JSON.
+// Every value is checked against its form before it's in a command line.
+// uhttpd adds ubus_rpc_session to every call, so each method declares it.
+
+'use strict';
+
+import { access, popen } from 'fs';
+import { connect } from 'ubus';
+
+const NLBW = '/usr/sbin/nlbw';
+// where nlbwmon listens while it runs (nlbw's default)
+const SOCKET = '/var/run/nlbwmon.sock';
+// its service, as procd has it
+const SERVICE = 'nlbwmon';
+const OUT_MAX = 1048576;
+const PERIODS_MAX = 64;
+
+const STATUS_INVALID_ARGUMENT = 2;
+const STATUS_NOT_FOUND = 4;
+
+function fail(req, status) {
+	req.reply(null, status);
+	return null;
+}
+
+function run(cmd) {
+	const p = popen(cmd, 'r');
+	if (!p)
+		return null;
+	const t = p.read(OUT_MAX);
+	return { text: t ?? '', code: p.close() };
+}
+
+// its socket there and an instance of its service running (a socket
+// left by one that crashed: not running)
+function running() {
+	if (access(SOCKET) != true)
+		return false;
+	const ubus = connect(null, 10);
+	const list = ubus?.call('service', 'list', { name: SERVICE });
+	ubus?.disconnect();
+	const instances = list?.[SERVICE]?.instances;
+	if (type(instances) == 'object')
+		for (let k, i in instances)
+			if (i?.running == true)
+				return true;
+	return false;
+}
+
+function get_periods(req) {
+	if (!running())
+		return { periods: [], missing: 'daemon' };
+	const r = run(`${NLBW} -c list 2>/dev/null </dev/null`);
+	if (!r || r.code != 0)
+		return fail(req, STATUS_NOT_FOUND);
+	const seen = {};
+	let out = [];
+	for (let l in split(r.text, '\n')) {
+		const m = match(trim(l), /^([0-9]{4})-?([0-9]{2})-?([0-9]{2})$/);
+		if (!m)
+			continue;
+		const p = `${m[1]}-${m[2]}-${m[3]}`;
+		if (!seen[p]) {
+			seen[p] = true;
+			push(out, p);
+		}
+	}
+	out = sort(out, (a, b) => a < b ? 1 : a > b ? -1 : 0);
+	return { periods: map(slice(out, 0, PERIODS_MAX), p => ({ period: p })) };
+}
+
+const form = (v, re) => type(v) == 'string' && length(v) <= 128 && match(v, re) != null;
+
+function get_period(req) {
+	const period = req.args.period, group = req.args.group, order = req.args.order;
+	if (!(period === '' || form(period, /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/))
+		|| !form(group, /^[a-z0-9_]+(,[a-z0-9_]+)*$/)
+		|| !(order === '' || form(order, /^-?[a-z0-9_]+(,-?[a-z0-9_]+)*$/)))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (!running())
+		return { columns: [], data: [], missing: 'daemon' };
+	const r = run(`${NLBW} -c json -g ${group}${order != '' ? ` -o ${order}` : ''}${period != '' ? ` -t ${period}` : ''} 2>/dev/null </dev/null`);
+	if (!r || r.code != 0)
+		return fail(req, STATUS_NOT_FOUND);
+	let j;
+	try { j = json(r.text); } catch (e) { return fail(req, STATUS_NOT_FOUND); }
+	return type(j) == 'object' ? j : fail(req, STATUS_NOT_FOUND);
+}
+
+return {
+	'nlbwmon-sewr': {
+		get_periods: { args: { ubus_rpc_session: '' }, call: get_periods },
+		get_period: { args: { period: '', group: '', order: '', ubus_rpc_session: '' }, call: get_period },
+	},
+};

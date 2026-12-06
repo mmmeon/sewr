@@ -1,0 +1,59 @@
+{
+	"sewr": 2,
+	"id": "demo",
+	"guards": {
+		"bin": { "file": "/usr/bin/demo" },
+		"mod": { "module": "demo" }
+	},
+	"inputs": {
+		"period": { "label": "Period", "choices": [["d", "Days"], ["m", { "text": "Months", "key": "demo.months" }]] }
+	},
+	"sources": {
+		"stats": { "object": "demo-sewr", "method": "status", "parse": { "as": "json", "path": ["rows", "*"] }, "poll": 30 },
+		"hist": {
+			"object": "file", "method": "exec", "readonlyExec": true,
+			"params": { "command": "/usr/bin/vnstat", "params": ["--json", { "input": "period" }] },
+			"parse": { "as": "json" }
+		}
+	},
+	"actions": {
+		"reset": { "label": "Reset", "call": { "object": "demo-sewr", "method": "reset", "params": { "all": true, "opts": { "depth": [1, "two"] } } }, "confirm": "Reset the counters?", "refresh": ["stats"] },
+		"wake": { "label": "Wake", "call": { "object": "demo-sewr", "method": "wake", "params": { "mac": { "row": "mac" } } } }
+	},
+	"contribute": [
+		{
+			"slot": "menu", "when": ["bin"], "title": "Demo", "group": "Services", "order": 10,
+			"blocks": [
+				{ "type": "input", "input": "period" },
+				{ "type": "values", "source": "stats", "items": [{ "label": "Received", "field": "rx", "format": "bytes" }] },
+				{ "type": "table", "source": "hist", "columns": [{ "label": "Day", "field": "day" }], "limit": 31 },
+				{ "type": "actions", "actions": ["reset"] },
+				{ "type": "form" }
+			],
+			"form": {
+				"config": "demo",
+				"sections": [
+					{
+						"title": "Settings", "section": "main",
+						"fields": [
+							{ "option": "enabled", "label": "Enabled", "type": "flag" },
+							{ "option": "mode", "label": "Mode", "type": "select", "choices": [["a", "A"], ["b", "B"]] },
+							{ "option": "limit", "label": "Limit", "type": "number", "min": 1, "max": 100, "depends": { "mode": "a" } }
+						]
+					},
+					{
+						"title": "Hosts", "type": "host", "add": { "label": "Add a host" }, "remove": true,
+						"fields": [{ "option": "name", "label": "Name", "type": "text", "validate": "hostname", "unique": true }]
+					}
+				]
+			}
+		},
+		{ "slot": "status.card", "id": "demo", "title": "Demo", "blocks": [{ "type": "values", "source": "stats", "items": [{ "label": "Received", "field": "rx" }] }] },
+		{ "slot": "interfaces.proto", "proto": "demo", "label": "Demo tunnel", "fields": [{ "option": "peer", "label": "Peer", "type": "text", "validate": "host" }] },
+		{ "slot": "devices.type", "when": ["mod"], "type": "demodev", "label": "Demo device", "fields": [{ "option": "flavour", "label": "Flavour", "type": "select", "choices": [["x", "X"]] }] },
+		{ "slot": "section.fields", "when": ["bin"], "screen": "wireless.networks", "after": "ssid", "fields": [{ "option": "demo_opt", "label": "Demo", "type": "text" }] },
+		{ "slot": "dhcp.leases.column", "id": "seen", "source": "stats", "match": "mac", "label": "Seen", "field": "seen", "format": "time" },
+		{ "slot": "dhcp.leases.action", "action": "wake" },
+		{ "slot": "page.action", "page": "/system", "action": "reset" }
+	]
+}

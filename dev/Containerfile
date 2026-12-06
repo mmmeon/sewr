@@ -1,0 +1,40 @@
+# The dev container's image: an OpenWrt rootfs with what sewr's packages
+# depend on (rpcd with its ucode plugins, uhttpd with /ubus) and no LuCI.
+# Not a full router: only ubusd, procd (as a service manager), logd, rpcd
+# and uhttpd run, see entrypoint.sh. Built by ./dev.sh.
+
+ARG TAG=x86-64-25.12.5
+FROM docker.io/openwrt/rootfs:${TAG}
+
+# packages/sewr's SEWR_DEPENDS; the package lists stay in the image, for
+# the Packages page and the plugin tests
+ARG DEPS="rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-ucode ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-log uhttpd uhttpd-mod-ubus"
+# the other packages' SEWR_DEPENDS (./dev.sh passes them): each one from
+# OpenWrt's feeds, or else from FEED (a signed apk feed: FEED/packages.adb,
+# its key FEED/wrt.pem), used for that package only and not added to the
+# repositories (it has sewr's own packages too, which are linked in from
+# the source instead); the rest skipped and listed in
+# /etc/sewr-dev-unavailable (./dev.sh up names them, without trying again)
+ARG EXTRA=""
+ARG FEED=""
+
+# sewr needs apk (OpenWrt 25.12 or later)
+RUN command -v apk >/dev/null \
+	&& mkdir -p /var/lock /var/run \
+	&& apk update \
+	&& apk add $DEPS \
+	&& luci=$(grep -E '^(luci|rpcd-mod-luci)' /etc/apk/world | sed 's/[<>=~].*//') \
+	&& { [ -z "$luci" ] || apk del $luci; } \
+	&& for p in $EXTRA; do \
+		apk info -e "$p" >/dev/null 2>&1 || apk add "$p" || { \
+			[ -n "$FEED" ] \
+			&& { [ -f /etc/apk/keys/wrt.pem ] || wget -q -O /etc/apk/keys/wrt.pem "$FEED/wrt.pem"; } \
+			&& apk add --repository "$FEED/packages.adb" "$p"; \
+		} || { \
+			echo "dev image: $p isn't in the feeds, skipped"; echo "$p" >>/etc/sewr-dev-unavailable; }; \
+	done
+
+COPY entrypoint.sh /entrypoint.sh
+
+EXPOSE 80
+CMD ["/entrypoint.sh"]

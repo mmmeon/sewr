@@ -1,0 +1,25 @@
+{
+	"sewr": 2,
+	"id": "veth",
+	"guards": {
+		"module": { "module": "veth" }
+	},
+	"contribute": [
+		{
+			"slot": "devices.type",
+			"when": ["module"],
+			"type": "veth",
+			"label": { "text": "Virtual Ethernet", "key": "veth.virtual_ethernet" },
+			"peer": "peer_name",
+			"summary": [{ "option": "peer_name", "label": { "text": "peer", "key": "veth.peer" } }],
+			"fields": [
+				{
+					"option": "peer_name", "label": { "text": "Peer device name", "key": "veth.peer_device_name" }, "type": "text", "validate": "netdev", "placeholder": "veth0-peer",
+					"unique": true, "differsFrom": { "field": "name" }, "help": { "text": "The other end of the pair. Empty: the kernel names it", "key": "veth.the_other_end_of_the_pair" }
+				},
+				{ "option": "peer_macaddr", "label": { "text": "Peer MAC address", "key": "veth.peer_mac_address" }, "type": "text", "validate": "mac",
+					"help": { "text": "Empty: the kernel picks one", "key": "veth.peer_mac_address_empty" } }
+			]
+		}
+	]
+}

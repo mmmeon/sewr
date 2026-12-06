@@ -1,0 +1,69 @@
+{
+	"sewr": 2,
+	"id": "rule4-startup",
+	"sources": {
+		"services": { "object": "rule4-startup-sewr", "method": "list", "parse": { "as": "json", "path": ["services"] } },
+		"rc_local": { "object": "rule4-startup-sewr", "method": "get_rc_local", "parse": { "as": "file" } }
+	},
+	"actions": {
+		"start": {
+			"label": "Start",
+			"call": { "object": "rule4-startup-sewr", "method": "init", "params": { "name": { "row": "can_start" }, "action": "start" } },
+			"done": "Started.",
+			"refresh": ["services"]
+		},
+		"stop": {
+			"label": "Stop",
+			"call": { "object": "rule4-startup-sewr", "method": "init", "params": { "name": { "row": "can_stop" }, "action": "stop" } },
+			"confirm": { "text": "Stop it now? It stops at once (until it's started again or the router restarts).", "key": "startup.stop", "field": "name" },
+			"done": "Stopped.",
+			"refresh": ["services"]
+		},
+		"enable": {
+			"label": "Enable",
+			"call": { "object": "rule4-startup-sewr", "method": "init", "params": { "name": { "row": "can_enable" }, "action": "enable" } },
+			"done": "Enabled.",
+			"refresh": ["services"]
+		},
+		"disable": {
+			"label": "Disable",
+			"call": { "object": "rule4-startup-sewr", "method": "init", "params": { "name": { "row": "can_disable" }, "action": "disable" } },
+			"confirm": { "text": "Disable it? It won't start when the router next starts.", "key": "startup.disable", "field": "name" },
+			"done": "Disabled.",
+			"refresh": ["services"]
+		},
+		"save_rc_local": {
+			"label": "Save",
+			"call": { "object": "rule4-startup-sewr", "method": "set_rc_local", "params": {} },
+			"done": "Saved. It runs at the next boot."
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Init scripts",
+			"group": "System",
+			"blocks": [
+				{ "type": "text", "text": "The init scripts in /etc/init.d: enabled ones start when the router starts, by their start order (lowest first), and stop by their stop order. Actions take effect at once; nothing is staged or undone." },
+				{
+					"type": "table", "source": "services",
+					"columns": [
+						{ "label": "Script", "field": "name" },
+						{ "label": "Running", "field": "running", "map": { "1": "running", "0": "stopped" } },
+						{ "label": "At boot", "field": "enabled", "map": { "1": "starts at boot", "0": "disabled" } },
+						{ "label": "Start", "field": "start", "format": "number" },
+						{ "label": "Stop", "field": "stop", "format": "number" }
+					],
+					"sort": { "field": "name" },
+					"rowActions": ["start", "stop", "enable", "disable"],
+					"empty": "No init scripts."
+				},
+				{ "type": "text", "text": "The order is the script's own: its START= and STOP= lines, and its S## and K## links in /etc/rc.d. Shown here, not changed; the built-in Startup page changes it where the script's lines allow." },
+				{
+					"type": "file", "title": "Local startup (/etc/rc.local)", "read": "rc_local", "write": "save_rc_local",
+					"note": "Shell commands run as root at the end of every boot (by /etc/init.d/done). Put them before 'exit 0'. Saved at once; they run at the next boot."
+				}
+			]
+		}
+	]
+}

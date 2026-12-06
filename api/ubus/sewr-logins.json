@@ -1,0 +1,174 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-logins",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-logins",
+	"description": "rpcd's logins (the login sections of /etc/config/rpcd) and the ACL groups the router has. Changes are committed at once (rpcd reads them at each sign-in); no hash ever goes to or from the client.",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"granted": {
+			"type": "array",
+			"items": { "type": "string", "pattern": "^[A-Za-z0-9_.*?-]{1,64}$" },
+			"description": "ACL groups or rpcd globs, as the config has them (list doesn't cap them)."
+		},
+		"groups": {
+			"type": "array",
+			"maxItems": 64,
+			"items": { "type": "string", "pattern": "^[A-Za-z0-9_.*?-]{1,64}$" },
+			"description": "ACL groups or rpcd globs of them."
+		}
+	},
+	"methods": {
+		"list": {
+			"description": "The logins (no hashes: only which kind of password), the system users a login may use the password of, and the ACL groups in acl.d.",
+			"acl": [ { "group": "sewr-logins", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "logins", "users", "groups" ],
+				"additionalProperties": false,
+				"properties": {
+					"logins": {
+						"type": "array",
+						"maxItems": 64,
+						"items": {
+							"type": "object",
+							"required": [ "section", "username", "password", "read", "write" ],
+							"additionalProperties": false,
+							"properties": {
+								"section": { "type": "string", "description": "The UCI section: what set and remove take." },
+								"username": { "type": "string" },
+								"password": {
+									"enum": [ "system", "own", "none", "other" ],
+									"description": "system: a system user's ($p$USER); own: a crypt hash; none; other: something else."
+								},
+								"user": { "type": "string", "description": "With system: whose." },
+								"read": { "$ref": "#/$defs/granted" },
+								"write": { "$ref": "#/$defs/granted" }
+							}
+						}
+					},
+					"users": { "type": "array", "items": { "type": "string" }, "description": "System users with a password rpcd can check." },
+					"groups": {
+						"type": "array",
+						"maxItems": 1000,
+						"items": {
+							"type": "object",
+							"required": [ "name", "description", "read", "write" ],
+							"additionalProperties": false,
+							"properties": {
+								"name": { "type": "string" },
+								"description": { "type": "string", "maxLength": 1000 },
+								"read": { "type": "boolean", "description": "The group has a read section." },
+								"write": { "type": "boolean" }
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"set": {
+			"description": "Adds a login (no section) or changes one: username, password (hashed here) or system user, groups.",
+			"acl": [ { "group": "sewr-logins", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "username" ],
+				"properties": {
+					"section": { "type": "string", "pattern": "^([A-Za-z0-9_]{1,64})?$", "description": "The login's section; absent or '': a new login." },
+					"username": { "type": "string", "pattern": "^[A-Za-z0-9_.@][A-Za-z0-9_.@-]{0,31}$", "description": "Unique among the logins." },
+					"password": {
+						"type": "string",
+						"maxLength": 127,
+						"description": "A new password of 1-127 bytes (no control characters), stored as MD5-crypt. Not with user; absent or '' keeps it. A new login needs password or user."
+					},
+					"user": { "type": "string", "description": "A system user with a password: the login uses theirs ($p$user). Not with password; absent or '' keeps what it has." },
+					"read": { "$ref": "#/$defs/groups" },
+					"write": { "$ref": "#/$defs/groups" },
+					"force": { "type": "boolean", "description": "Allow leaving no administrator." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "set",
+						"type": "object",
+						"required": [ "section" ],
+						"additionalProperties": false,
+						"properties": { "section": { "type": "string", "description": "The login's section (a new one's as UCI named it)." } }
+					},
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "enum": [ "exists", "last_admin" ] } }
+					}
+				]
+			},
+			"statuses": [
+				{
+					"status": 2,
+					"name": "INVALID_ARGUMENT",
+					"when": "username missing; a section, username, group, password or user it doesn't take; password and user together; a new login with neither"
+				},
+				{ "status": 4, "name": "NOT_FOUND", "when": "section isn't a login" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "no random salt, or committing rpcd's config failed" }
+			],
+			"refused": [
+				{ "code": "exists", "when": "another login has this username" },
+				{ "code": "last_admin", "when": "no login with * in its write list and a password would be left, without force" }
+			],
+			"errors": [],
+			"notes": [ "Absent read or write keeps the login's; an empty list removes it. Signed-in sessions keep what they were granted." ]
+		},
+		"remove": {
+			"description": "Removes a login.",
+			"acl": [ { "group": "sewr-logins", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "section" ],
+				"properties": {
+					"section": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$", "description": "The login's section, as list gives it." },
+					"force": { "type": "boolean", "description": "Allow removing the last administrator." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "removed",
+						"type": "object",
+						"required": [ "removed" ],
+						"additionalProperties": false,
+						"properties": { "removed": { "const": true } }
+					},
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "last_admin" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "section missing, or not a UCI section name" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "section isn't a login" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "committing rpcd's config failed" }
+			],
+			"refused": [ { "code": "last_admin", "when": "it's the last administrator with a password, without force" } ],
+			"errors": []
+		}
+	}
+}

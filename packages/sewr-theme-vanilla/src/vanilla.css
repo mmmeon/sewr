@@ -1,0 +1,285 @@
+/* Vanilla's look (Vanilla framework 4.61, github.com/canonical/vanilla-framework,
+   LGPL-3.0) on sewr's markup, written against the theme contract. Vanilla
+   is Sass patterns by class (p-button, p-card, l-application); none of
+   its source is here: its values (colours, the half-rem unit, type sizes,
+   rule weights) are sewr's variables, and the rules are this theme's own,
+   for sewr's elements and role classes.
+
+   Taken as: its application layout (a dark side navigation beside the
+   page; a dark bar and a drawer when it doesn't fit), the positive button
+   for an action, the plain bordered one for .secondary, negative for
+   .danger, the link button for .link; fields on a grey ground with a rule
+   under them; tables' small capital heads; tabs with a bar under the
+   chosen one; a bordered card; a divided list for .items; a notification
+   (a bordered box, its state a bar at the left) for a confirmation and
+   the notices.
+
+   Not taken: its fonts (Ubuntu, if the system has it), its icons (a
+   notification's, a select's chevron, the ticks of its checkboxes: those
+   stay the browser's), the collapsed icon-only navigation, the drawer's
+   overlay. Its heading scale is by role, not element: a card's h2 is its
+   heading 4, an h3 its heading 5. Its caution colour is 3.3:1 on white:
+   it's --warning-mark (bars, edges), and --warning (text) is darker; its focus blue is under 3:1 on its
+   greys, so the light ring is the link colour.
+
+   --vanilla-* are the theme's own, for what base has no variable for. */
+:root {
+	--bg: #ffffff;
+	--fg: #000000;
+	--muted: #666666;
+	--line: #cccccc;
+	--control: #707070;
+	--accent: #0066cc;
+	--accent-fg: #ffffff;
+	--panel: #f7f7f7;
+	--success: #0e8420;
+	--warning: #9c5a00;
+	--warning-mark: #cc7900;
+	--current-weight: 400;
+	--rule-head: 1px solid var(--line);
+	--danger: #c7162b;
+	--vanilla-line-low: #e6e6e6; /* between rows, a list's items */
+	--vanilla-input: #f5f5f5; /* a field's ground */
+	--card-inset: 1rem; /* a card's padding and its 1px border */
+	/* Search is a field at the top of the navigation, its results under it */
+	--search: inline;
+	--vanilla-hover: #f2f2f2;
+	--vanilla-active: #ebebeb;
+	--vanilla-inactive: #404040; /* the navigation's links at rest */
+	--vanilla-visited: #7d42b8;
+	--vanilla-focus: var(--accent);
+	--vanilla-code: rgb(0 0 0 / .03);
+	--vanilla-positive: #0e8420;
+	--vanilla-positive-hover: #0c6d1a;
+	--vanilla-negative: #c7162b;
+	--vanilla-negative-hover: #b01326;
+	--vanilla-border: 1.5px; /* a button's, a field's */
+	--vanilla-shadow: 0 1px 1px 0 rgb(0 0 0 / .15), 0 2px 2px -1px rgb(0 0 0 / .15), 0 0 3px 0 rgb(0 0 0 / .2);
+	--vanilla-shadow-deep: 0 0 2rem 0 rgb(0 0 0 / .2);
+	/* the side navigation's width, and the least room the page needs beside
+	   it (with less, the bar) */
+	--vanilla-nav: 15rem;
+	--vanilla-page-min: 40rem;
+	--rule: 1px solid var(--vanilla-line-low);
+	--tint: var(--vanilla-active);
+	--edge: .1875rem; /* Vanilla's bar: a state's edge, a tab's, focus */
+	--flow: 1rem;
+	--flow-tight: .5rem;
+	--font-body: "Ubuntu variable", Ubuntu, -apple-system, "Segoe UI", Roboto, Oxygen, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+	--font-mono: "Ubuntu Mono variable", "Ubuntu Mono", Consolas, Monaco, Courier, monospace;
+	--font-size: 1rem;
+	--text-small: .875rem;
+	--text-h1: 1.5rem;
+	--text-h2: 1.5rem;
+	--text-h3: 1rem;
+}
+:root[data-darkmode="true"] {
+	--bg: #262626;
+	--fg: #ffffff;
+	--muted: #a8a8a8;
+	--line: #515151;
+	--control: #939393;
+	--accent: #6699cc;
+	--accent-fg: #000000;
+	--panel: #202020;
+	--success: #62a36c;
+	--warning: #c48831;
+	--danger: #d17b85;
+	--vanilla-line-low: #3c3c3c;
+	--vanilla-input: #2f2f2f;
+	--vanilla-hover: #313131;
+	--vanilla-active: #373737;
+	--vanilla-inactive: #c9c9c9;
+	--vanilla-visited: #a679d2;
+	--vanilla-focus: #99ccff;
+	--vanilla-code: rgb(255 255 255 / .15);
+	--vanilla-positive: #008013;
+	--vanilla-positive-hover: #00670f;
+	--vanilla-negative: #a11223;
+	--vanilla-negative-hover: #8a0f1e;
+}
+/* the navigation is Vanilla's dark panel in either scheme: the dark
+   values again, for it and everything in it (the look's choices, Sign
+   out, the search's results), and --rule and --tint again (base works
+   them out on :root, so a --line or --accent set here doesn't reach
+   them) */
+.layout:not(.login) .site-header {
+	--bg: #262626;
+	--fg: #ffffff;
+	--muted: #a8a8a8;
+	--line: #515151;
+	--control: #939393;
+	--accent: #6699cc;
+	--vanilla-line-low: #3c3c3c;
+	--vanilla-input: #2f2f2f;
+	--vanilla-hover: #313131;
+	--vanilla-active: #373737;
+	--vanilla-inactive: #c9c9c9;
+	--vanilla-focus: #99ccff;
+	--rule: 1px solid var(--vanilla-line-low);
+	--tint: var(--vanilla-active);
+	color-scheme: dark;
+	background: var(--bg);
+	color: var(--fg);
+}
+
+/* the layout (ui/README.md, "Layout"; base.css is one column): Vanilla's
+   application layout. A side navigation beside the page
+   (data-nav="rail"), as tall as the window: the router's name, Search,
+   the pages by group (scrolling on their own), the session at the foot.
+   A bar above the page (data-nav="bar"): the name and Menu, the
+   navigation a drawer from the left under it. Base has the toggle's
+   workings. */
+.layout:not(.login)[data-nav="rail"] { display: grid; grid-template-columns: var(--vanilla-nav) minmax(var(--vanilla-page-min), 1fr); min-height: 100dvh; }
+[data-nav="rail"] .site-header { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; z-index: 5; }
+[data-nav="rail"] .main { display: flex; flex-direction: column; }
+.site-header .brand { padding: 1.25rem 1rem; font-size: 1.125rem; font-weight: 550; color: var(--fg); text-decoration: none; }
+.menu { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.menu > ul { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 1rem; }
+/* a group: its label a heading, its pages under it a step in; a low line
+   between groups, from the text's edge, in the middle of the gap */
+.menu .group-label { display: block; padding: .25rem 1rem; font-weight: 550; }
+.menu-group + .menu-group::before { content: ""; display: block; margin: .75rem 0 .75rem 1rem; border-top: var(--rule); }
+.menu li > a { display: block; padding: .25rem 1rem .25rem 2rem; color: var(--vanilla-inactive); text-decoration: none; }
+.menu li > a:hover { background: var(--vanilla-hover); color: var(--fg); text-decoration: none; }
+/* the current page: the active ground and a bar at its left, not bold
+   (base's; bold moves the names) */
+.menu a[aria-current="page"] { background: var(--vanilla-active); color: var(--fg); box-shadow: inset var(--edge) 0 0 var(--fg); }
+/* Search: a field of the navigation, above the groups (--search: inline;
+   in a bar, where the menu is shut, / opens base's dialog) */
+.menu .search { padding: 0 1rem .75rem; }
+.menu .search input { width: 100%; }
+/* the results: the panel itself from under the field down, over the
+   menu and the session, as wide as the navigation, no edge between them
+   and the field; their rows full width with the menu's inset. (Without
+   anchors, base's box at the top of the window.) */
+.menu .search > [popover] > p, .menu .search .group-label, .menu .search [role="option"] { padding-inline: 1rem; }
+@supports (position-anchor: --a) {
+	.menu .search > [popover] { bottom: 0; height: auto; width: var(--vanilla-nav); max-width: 100vw; margin: 0; padding: 0 0 1rem; border: 0; overflow-y: auto; overscroll-behavior: contain; }
+	.menu .search .search-results { max-height: none; overflow: visible; }
+}
+/* the session at the foot, under a low line: the look's choices a row
+   each, the user's name and Sign out below */
+.session { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: 1rem; border-top: var(--rule); color: var(--muted); }
+.session select { grid-column: 1 / -1; width: 100%; }
+.session-user { overflow-wrap: anywhere; }
+.ext-notes { padding: 0 1rem 1rem; }
+
+[data-nav="bar"] .notices { top: var(--header-height, 0px); }
+[data-nav="bar"] .site-header { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+[data-nav="bar"] .site-header .brand { padding: .75rem var(--pad); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Menu: Vanilla's plain button on the dark panel, held down while open */
+[data-nav="bar"] .menu-toggle { margin-right: var(--pad); padding: calc(.4rem - var(--vanilla-border)) 1rem; border: var(--vanilla-border) solid var(--control); white-space: nowrap; }
+[data-nav="bar"] .menu-toggle:hover { background: var(--vanilla-hover); }
+[data-nav="bar"] .menu-toggle:has(:checked) { background: var(--vanilla-active); }
+[data-nav="bar"] .menu { position: absolute; top: 100%; left: 0; width: var(--vanilla-nav); max-width: 100%; max-height: calc(100dvh - 3.5rem); padding-top: .5rem; background: var(--bg); box-shadow: var(--vanilla-shadow-deep); }
+/* (on paper the layout is the bar: no dark band) */
+@media print {
+	.layout:not(.login) .site-header { --bg: #ffffff; --fg: #000000; }
+}
+
+/* the sign-in page: no navigation, so no panel: a card with the router's
+   name and the form */
+.login .site-header { display: block; max-width: calc(var(--field-max) + 2rem); margin: var(--pad); padding: calc(1rem - 1px); border: 1px solid var(--line); }
+.login .site-header .brand { margin: 0 0 var(--flow); padding: 0; font-size: var(--text-h2); font-weight: 300; }
+
+/* type: Vanilla's heading 4 (light) for a card's heading, its heading 5
+   for one inside; 275 there is 300 here, which system fonts have */
+h1, h2 { font-weight: 300; line-height: 2rem; }
+h3 { font-weight: 550; line-height: 1.5rem; }
+strong, b, dt { font-weight: 550; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+.page a:visited { color: var(--vanilla-visited); }
+.help { color: var(--muted); }
+/* focus: Vanilla's bar-wide ring inside the element's edge (base's is
+   outside it) */
+:focus-visible { outline-color: var(--vanilla-focus); outline-offset: calc(-1 * var(--edge)); }
+
+/* buttons: square, a border as thick as a field's rule. The action is
+   Vanilla's positive; .secondary its plain bordered one; .danger its
+   negative; .link its link. Base's own (a tab, a row's toggle) stay text:
+   the grounds under the pointer have no specificity */
+button { --vanilla-b: var(--vanilla-positive); --vanilla-b-hover: var(--vanilla-positive-hover); border: var(--vanilla-border) solid var(--vanilla-b); border-radius: 0; background: var(--vanilla-b); color: #ffffff; padding: calc(.4rem - var(--vanilla-border)) 1rem; line-height: 1.5rem; }
+:where(button:hover:enabled) { background: var(--vanilla-b-hover); border-color: var(--vanilla-b-hover); }
+button.danger { --vanilla-b: var(--vanilla-negative); --vanilla-b-hover: var(--vanilla-negative-hover); color: #ffffff; }
+button.secondary { --vanilla-b: var(--bg); --vanilla-b-hover: var(--vanilla-hover); border-color: var(--control); color: var(--fg); }
+button.secondary:hover:enabled { border-color: var(--control); }
+button.link { border: var(--vanilla-border) solid transparent; }
+button.link:hover:enabled { border-color: transparent; text-decoration: underline; text-decoration-thickness: 1px; }
+button:disabled, button[aria-disabled="true"] { cursor: not-allowed; }
+
+/* fields: on a grey ground, a rule under them only (the other edges are
+   there, clear, for an invalid field's colour); the browser's own arrow
+   and ticks (Vanilla draws its with icons) */
+input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea { border: var(--vanilla-border) solid transparent; border-bottom-color: var(--control); border-radius: 0; background: var(--vanilla-input); color: var(--fg); padding: calc(.4rem - var(--vanilla-border)) calc(1rem - var(--vanilla-border)); line-height: 1.5rem; }
+:is(input, select, textarea):hover:enabled { background-color: var(--vanilla-hover); }
+:is(input, select, textarea):focus { background-color: var(--vanilla-active); }
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* tables: cells padded at both sides; the head small capitals over a
+   line, a low line between rows */
+th, td { padding: calc(.5rem - 1px) .5rem .5rem; }
+thead th { padding-block: .75rem; font-size: .75rem; font-weight: 550; line-height: 1rem; text-transform: uppercase; }
+@container main (max-width: 40rem) {
+	table.stack td[data-label]:not([data-label=""])::before { font-size: .75rem; font-weight: 550; line-height: 1.5rem; text-transform: uppercase; }
+}
+.facts dt { font-weight: 400; color: var(--muted); }
+
+/* a card: Vanilla's, bordered and padded (base's isn't padded) */
+.card { padding: calc(var(--card-inset) - 1px); border: 1px solid var(--line); background: var(--bg); }
+/* a list of things: Vanilla's divided list, lines between items only */
+.items > li { padding-block: .5rem; }
+.items > li:first-child { border-top: 0; }
+.items > li:last-child { border-bottom: 0; }
+
+/* tabs: in one row that scrolls, a line under it; each as tall as its
+   padding, the chosen one over a bar (not bold, as base has it), one
+   under the pointer over a lighter bar */
+.tabs { flex-wrap: nowrap; gap: 0; padding-bottom: 0; overflow-x: auto; border-bottom-color: var(--line); line-height: 1.5rem; white-space: nowrap; }
+.tabs button { padding: .75rem 1rem; border: 0; color: var(--fg); }
+.tabs button:hover { box-shadow: inset 0 calc(-1 * var(--edge)) 0 var(--line); }
+.tabs button[aria-selected="true"] { box-shadow: inset 0 calc(-1 * var(--edge)) 0 var(--fg); }
+
+/* notifications: a confirmation is one, a bordered box on the page's
+   ground, its state the bar at its left (base's edge); the bar's sits
+   above it, its bar on top */
+.confirm { border: 1px solid var(--line); border-left: var(--edge) solid var(--confirm-edge); background: var(--bg); }
+.changes .confirm { border-width: var(--edge) 0 0; box-shadow: var(--vanilla-shadow); }
+/* the notices and the banner: the band a notification, the most urgent's
+   state its bar (drawn inside the band, so its text keeps the page's
+   edge); its line a title */
+.notices, .offline { --vanilla-bar: var(--control); border-bottom-color: var(--line); box-shadow: inset var(--edge) 0 0 var(--vanilla-bar); }
+.offline, .notices:has(summary > span[data-state="warn"]) { --vanilla-bar: var(--warning-mark); }
+.notices:has(summary > span[data-state="bad"]) { --vanilla-bar: var(--danger-mark); }
+.notices:has(summary > span[data-state="ok"]) { --vanilla-bar: var(--success-mark); }
+.notices summary > span[data-state] { color: var(--fg); font-weight: 550; }
+.offline { color: var(--fg); }
+.changes { border-top-color: var(--line); }
+
+/* code on Vanilla's faint ground; output as its pre */
+code { padding: calc(.25rem - var(--vanilla-border)) .25rem; background: var(--vanilla-code); }
+pre, .diag-output { padding: .5rem 1rem; background: var(--vanilla-code); }
+pre code { padding: 0; background: none; }
+/* status: Vanilla's are round */
+.dot { border-radius: 50%; }
+/* a dialog: Vanilla's modal, a shadow and no border over its dark overlay */
+.dialog { border: 0; box-shadow: var(--vanilla-shadow); }
+.dialog::backdrop { background: rgb(17 17 17 / .85); }
+.chart-tip { border-color: var(--line); box-shadow: var(--vanilla-shadow); }
+
+/* a select's open list, where the browser lets a stylesheet draw it and
+   the pointer isn't a finger (elsewhere the browser's own, and a phone's
+   system picker): Vanilla's contextual menu, a white panel under a
+   shadow, its items on the hover ground under the pointer or the keys,
+   the chosen one on the active ground */
+@supports (appearance: base-select) {
+	@media not (pointer: coarse) {
+		select, ::picker(select) { appearance: base-select; }
+		select::picker-icon { color: var(--muted); }
+		::picker(select) { padding: .5rem 0; border: 0; border-radius: 0; background: var(--bg); color: var(--fg); box-shadow: var(--vanilla-shadow); }
+		option { padding: .25rem 1rem; }
+		option:checked { background: var(--vanilla-active); }
+		option:hover, option:focus-visible { background: var(--vanilla-hover); }
+	}
+}

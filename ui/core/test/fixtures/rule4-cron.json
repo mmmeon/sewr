@@ -1,0 +1,70 @@
+{
+	"sewr": 2,
+	"id": "rule4-cron",
+	"inputs": {
+		"user": { "label": "Crontab of", "choices": [["root", "root"]], "choicesFrom": { "source": "users", "value": "name", "label": "label" } }
+	},
+	"sources": {
+		"users": { "object": "rule4-cron-sewr", "method": "get_users", "parse": { "as": "json", "path": ["users"] }, "optional": true },
+		"tasks": { "object": "rule4-cron-sewr", "method": "get_tasks", "params": { "user": { "input": "user" } }, "parse": { "as": "json", "path": ["lines"] } }
+	},
+	"actions": {
+		"add": {
+			"label": "Add task…",
+			"call": { "object": "rule4-cron-sewr", "method": "add_task", "params": { "user": { "field": "user" }, "schedule": { "field": "schedule" }, "command": { "field": "command" } } },
+			"fields": [
+				{ "name": "user", "label": "Crontab of", "type": "text", "default": "root" },
+				{ "name": "schedule", "label": "Schedule", "type": "text", "default": "0 4 * * *", "help": "Minute, hour, day, month and weekday: * is every; 1-5 a range, */15 a step, 1,15 a list." },
+				{ "name": "command", "label": "Command", "type": "text", "placeholder": "/usr/bin/some-script --quiet", "help": "Run by /bin/sh as root; output is discarded unless redirected (> /tmp/x.log 2>&1)." }
+			],
+			"done": "Task added.",
+			"refresh": ["tasks"]
+		},
+		"turn_off": {
+			"label": "Turn off",
+			"call": { "object": "rule4-cron-sewr", "method": "set_enabled", "params": { "user": { "row": "user" }, "line": { "row": "on_line" }, "raw": { "row": "raw" }, "enabled": false }, "types": { "line": "int" } },
+			"done": "Task switched off.",
+			"refresh": ["tasks"]
+		},
+		"turn_on": {
+			"label": "Turn on",
+			"call": { "object": "rule4-cron-sewr", "method": "set_enabled", "params": { "user": { "row": "user" }, "line": { "row": "off_line" }, "raw": { "row": "raw" }, "enabled": true }, "types": { "line": "int" } },
+			"done": "Task switched on.",
+			"refresh": ["tasks"]
+		},
+		"remove": {
+			"label": "Remove",
+			"call": { "object": "rule4-cron-sewr", "method": "remove_task", "params": { "user": { "row": "user" }, "line": { "row": "line" }, "raw": { "row": "raw" } }, "types": { "line": "int" } },
+			"confirm": { "text": "Remove this task? Cron stops running it at once. (\"Turn off\" keeps it in the file, commented out.)", "key": "cron.remove", "field": "command" },
+			"done": "Task removed.",
+			"refresh": ["tasks"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Cron",
+			"group": "System",
+			"blocks": [
+				{ "type": "input", "input": "user" },
+				{ "type": "text", "text": "Commands cron runs on a schedule, as the crontab's user (root's: /etc/crontabs/root). A task can do anything that user can: only add commands you trust. Changes take effect at once (cron restarts)." },
+				{
+					"type": "table", "source": "tasks", "where": { "kind": ["entry"] },
+					"columns": [
+						{ "label": "When", "field": "when", "sub": { "field": "schedule" } },
+						{ "label": "Command", "field": "command" },
+						{ "label": "On", "field": "enabled", "map": { "1": "on", "0": "off" } }
+					],
+					"rowActions": ["turn_off", "turn_on", "remove"],
+					"empty": "No scheduled tasks."
+				},
+				{
+					"type": "values", "source": "tasks", "where": { "kind": ["kept"] },
+					"items": [{ "label": "Kept as they are", "field": "text" }]
+				},
+				{ "type": "actions", "actions": ["add"] },
+				{ "type": "text", "text": "Busybox crond: no @reboot or other @ times, no variables (PATH, MAILTO) and no # in a command; a % is passed as it is. Times are the router's (System page: time zone)." }
+			]
+		}
+	]
+}

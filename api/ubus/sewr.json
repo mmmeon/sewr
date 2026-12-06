@@ -1,0 +1,958 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/rpcd/ucode/sewr",
+	"description": "Applies the session's staged UCI changes with rollback, and confirms or undoes them. The pending apply lives in LuCI's slot (the anonymous session's `rollback`), so LuCI and sewr see each other's. Calls run one at a time, in order.",
+	"see": [ "procedures.md#apply" ],
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"token": { "type": "string", "pattern": "^[0-9a-f]{32}$", "description": "The apply's token." },
+		"ended": {
+			"enum": [ "confirmed", "rolled-back", "timed-out", "not-applied", "ended" ],
+			"description": "How an apply ended: confirmed; rolled-back (undone); timed-out (rpcd's rollback timer); not-applied (an apply whose call timed out and rpcd never carried out); ended (a plain uci confirm or rollback outside sewr)."
+		},
+		"busy": {
+			"title": "busy",
+			"description": "Nothing was done; try again. what: queue (the call waited 25 s in the plugin's queue behind others and wasn't run), external (apply only: an outside tool holds the lock while it arms its rollback).",
+			"type": "object",
+			"required": [ "refused", "what" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "busy" }, "what": { "enum": [ "queue", "external" ] } }
+		},
+		"pending_refused": {
+			"title": "pending",
+			"description": "Another apply waits (anyone's, LuCI's or a plain uci apply), or with external an outside tool's rollback blocks (pending's external has it): nothing was done.",
+			"type": "object",
+			"required": [ "refused" ],
+			"additionalProperties": false,
+			"properties": {
+				"refused": { "const": "pending" },
+				"external": { "$ref": "#/$defs/tool_name", "description": "The outside tool whose rollback blocks (the first by name): sewr can't confirm or undo it; wait for the tool." }
+			}
+		},
+		"tool_name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "An outside tool's name: its file is /var/run/sewr/external/NAME.json." },
+		"external": {
+			"description": "Outside tools' pending rollbacks (docs/external-tools.md, A; procedures.md, Outside rollbacks), at most 8: those that block first, then those that count, then the stale and ignored, each in name order. Durations only, in seconds from now.",
+			"type": "array",
+			"maxItems": 8,
+			"items": {
+				"anyOf": [
+					{
+						"title": "rollback",
+						"type": "object",
+						"required": [ "tool", "id", "state", "age", "blocks", "configs" ],
+						"additionalProperties": false,
+						"properties": {
+							"tool": { "$ref": "#/$defs/tool_name" },
+							"label": { "type": "string", "maxLength": 48, "description": "What to show for the tool (text: 1-48 bytes of UTF-8, no control or bidi characters); the name when absent." },
+							"id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "The tool's own id of the run." },
+							"state": { "enum": [ "armed", "waiting", "restoring", "confirmed", "restored", "failed", "cleared" ] },
+							"age": { "type": "integer", "minimum": 0, "description": "Seconds in this state." },
+							"remaining": { "type": "integer", "minimum": 0, "description": "armed, waiting: seconds to the deadline, once the tool knows it." },
+							"remaining_max": { "type": "integer", "minimum": 0, "description": "armed, waiting, restoring: seconds until it fires at the latest." },
+							"after": { "type": "integer", "minimum": 0, "maximum": 86400, "description": "armed, waiting, deadline not known yet: the rollback fires this many seconds after the tool's apply finishes." },
+							"overdue": { "const": true, "description": "More than 60 s past its latest, and the tool hasn't said how it ended (its watchdog may have died)." },
+							"ignored": { "enum": [ "overdue", "ended" ], "description": "It no longer counts: overdue (600 s past its latest: it stops blocking), ended (an end other than failed, over 10 minutes ago). failed counts until the tool rewrites or removes the file." },
+							"blocks": { "type": "boolean", "description": "It refuses sewr's applies now." },
+							"configs": { "$ref": "#/$defs/config_names", "description": "The UCI configs it restores, at most 16." },
+							"other_files": { "type": "integer", "minimum": 0, "description": "How many files outside /etc/config it restores." }
+						}
+					},
+					{
+						"title": "unreadable",
+						"description": "A file that isn't shown: not_trusted (not a regular file only root may write: never blocks), too_big (over 4 KiB: never blocks), invalid (against the format: blocks when its state is armed, waiting or restoring and its latest an integer within its cap and not 600 s past, whatever else is wrong), stale (another boot's, by its boot_id: never blocks, whatever else it says).",
+						"type": "object",
+						"required": [ "tool", "error", "blocks" ],
+						"additionalProperties": false,
+						"properties": {
+							"tool": { "$ref": "#/$defs/tool_name" },
+							"error": { "enum": [ "invalid", "not_trusted", "too_big", "stale" ] },
+							"blocks": { "type": "boolean" }
+						}
+					}
+				]
+			}
+		},
+		"ended_reply": {
+			"title": "ended",
+			"description": "The token's apply has ended, and how.",
+			"type": "object",
+			"required": [ "ended" ],
+			"additionalProperties": false,
+			"properties": { "ended": { "$ref": "#/$defs/ended" } }
+		},
+		"value": {
+			"type": [ "string", "array", "null" ],
+			"items": { "type": "string" },
+			"description": "An option's value: a string, a list's strings, or null where the option isn't there."
+		},
+		"change": {
+			"title": "change",
+			"description": "What an apply changed in one section, or order once for a config whose sections it moved.",
+			"type": "object",
+			"required": [ "config", "op" ],
+			"additionalProperties": false,
+			"properties": {
+				"config": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+				"op": {
+					"enum": [ "added", "changed", "removed", "retyped", "order" ],
+					"description": "A section added, changed (its options), removed or retyped (its type set anew); order: the config's sections moved (no section)."
+				},
+				"section": {
+					"type": [ "string", "null" ],
+					"description": "The section's name in the committed config once confirmed (an anonymous one's cfgNNHHHH: its place and type), a removed one's old name. null: not known for certain; this sewr leaves such an apply unrecorded instead, so only a record that has it shows it. Absent for order."
+				},
+				"type": { "type": "string", "description": "The section's type (after the apply)." },
+				"was_type": { "type": "string", "description": "retyped: its type before." },
+				"anonymous": { "type": "boolean" },
+				"options": {
+					"type": "object",
+					"description": "Each option it changed: [ old, new ], null where it wasn't there (every option of an added or removed section).",
+					"additionalProperties": {
+						"type": "array",
+						"prefixItems": [ { "$ref": "#/$defs/value" }, { "$ref": "#/$defs/value" } ],
+						"minItems": 2,
+						"maxItems": 2
+					}
+				},
+				"after": {
+					"type": "object",
+					"description": "An anonymous section changed or retyped, its name known: every option it had once confirmed, to find it again by.",
+					"additionalProperties": { "type": [ "string", "array" ], "items": { "type": "string" } }
+				}
+			}
+		},
+		"config_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$", "description": "A config's name (a file of /etc/config)." },
+		"config_names": { "type": "array", "items": { "$ref": "#/$defs/config_name" } },
+		"boot_id": {
+			"description": "This boot's id (/proc/sys/kernel/random/boot_id): another one means the router restarted in between. null: it couldn't be read.",
+			"anyOf": [ { "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" } ]
+		},
+		"notices": {
+			"title": "notices",
+			"type": "object",
+			"required": [ "clock_set", "reboot_pending" ],
+			"additionalProperties": false,
+			"properties": {
+				"clock_set": { "type": "boolean", "description": "The router's clock is past 2020 (set by NTP or by hand)." },
+				"now": { "type": "integer", "description": "The router's clock (epoch s), for the parts' times (the firmware check's ran)." },
+				"reboot_pending": { "type": "boolean", "description": "sewr's package job replaced the kernel or a kernel module (kernel, kmod-*, installed before and after at another version) since the router started: a reboot loads it. A marker in /tmp, gone on reboot." },
+				"boot_id": { "$ref": "#/$defs/boot_id", "description": "This boot's id, as apply's: another than the one an apply answered with means the router restarted since. A sewr from before it leaves it out." },
+				"root_password": { "type": [ "boolean", "null" ], "description": "Only for a session that may set it (sewr-system set_password): root has a password (its /etc/shadow field isn't empty). Yes or no only. null: unreadable." },
+				"initramfs": { "type": [ "boolean", "null" ], "description": "Only for a session with sewr-firmware's read: / is the initramfs (rootfs, tmpfs or ramfs), as procd's rootfs_type initramfs. null: unreadable." },
+				"job": {
+					"description": "Only for a session with sewr-packages' read: the package job, without its output (sewr-packages job has it); null: none.",
+					"anyOf": [
+						{ "type": "null" },
+						{
+							"type": "object",
+							"required": [ "id", "running" ],
+							"additionalProperties": false,
+							"properties": {
+								"id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+								"running": { "type": "boolean" },
+								"ended": { "type": "integer", "description": "When it ended: the router's clock, epoch seconds." }
+							}
+						}
+					]
+				},
+				"upgrades": {
+					"description": "Only for a session with sewr-packages' read: luci-app-apk-upgradable's list (/var/run/apk-upgradable, written by its cron while its check is on): how many upgrades, when it was written (epoch seconds), and a hash of the list (FNV-1a, 8 hex digits) that tells one set from another. null: no list (not installed, or its check off): the clients use sewr-packages upgradable instead.",
+					"anyOf": [
+						{ "type": "null" },
+						{
+							"type": "object",
+							"required": [ "count", "mtime", "hash" ],
+							"additionalProperties": false,
+							"properties": {
+								"count": { "type": "integer", "minimum": 0 },
+								"mtime": { "type": "integer" },
+								"hash": { "type": "string", "pattern": "^[0-9a-f]{8}$" }
+							}
+						}
+					]
+				},
+				"external": {
+					"description": "Only for a session granted sewr pending (sewr-settings' read): outside tools' pending rollbacks, as pending's external ([] while there are none). null: /var/run/sewr/external isn't only root's (pending has external_error then), or its files couldn't be read (logged; pending then leaves external out).",
+					"anyOf": [ { "type": "null" }, { "$ref": "#/$defs/external" } ]
+				},
+				"unconfirmed_apply": {
+					"description": "Only for a session granted sewr pending (sewr-settings' read, and the app packages' reads): a sewr apply that a reboot or an rpcd restart left unconfirmed, its changes kept (docs/external-tools.md, C; procedures.md, Apply). Kept until a newer one replaces it or it's 30 days old. null: none (or older than 30 days).",
+					"anyOf": [
+						{ "type": "null" },
+						{
+							"type": "object",
+							"required": [ "token", "cause", "configs", "changed" ],
+							"additionalProperties": false,
+							"properties": {
+								"token": { "$ref": "#/$defs/token", "description": "The apply's; dead by now (nothing can confirm it): for the dismissal key." },
+								"cause": { "enum": [ "reboot", "rpcd_restart" ], "description": "reboot: the router restarted while the apply waited (or within a second or two after LuCI or a plain uci confirm ended it, which sewr can't see in time, or lost power right after sewr's own confirm or rollback, before the note's removal reached flash); rpcd_restart: rpcd restarted or reloaded while it waited, as rpcd's snapshot showed: nothing rolls it back now." },
+								"applied_age": { "type": "integer", "minimum": 0, "description": "Seconds since the apply, when the clock was set then and is now; for a reboot, only once the apply is older than this boot (most routers have no RTC: until NTP syncs, the clock starts from about when the note was written, which would make the age about the uptime)." },
+								"configs": { "$ref": "#/$defs/config_names", "description": "The configs the apply changed." },
+								"changed": { "$ref": "#/$defs/config_names", "description": "Of configs, those not as the apply left them when the notice was made (changed since, or gone)." },
+								"login": { "type": "string", "description": "Who applied: only for a session granted sewr history too (private-sewr-secret-history read)." },
+								"client": { "type": "string", "description": "What the applying client called itself (apply's client): likewise." }
+							}
+						}
+					]
+				},
+				"firmware": {
+					"description": "Only for a session with sewr-firmware's read: sewr-app-owut's firmware check (docs/notifications.md, The firmware check). null: sewr-app-owut isn't installed.",
+					"anyOf": [
+						{ "type": "null" },
+						{
+							"type": "object",
+							"required": [ "check", "enabled" ],
+							"additionalProperties": false,
+							"properties": {
+								"enabled": { "type": [ "boolean", "null" ], "description": "LuCI's attendedsysupgrade.client.login_check_for_upgrades; null while unset (the clients ask once)." },
+								"check": {
+									"description": "The last check (/var/run/sewr-owut.json), each field left out unless it's what it should be; null: none (never run, or turned off).",
+									"anyOf": [
+										{ "type": "null" },
+										{
+											"type": "object",
+											"additionalProperties": false,
+											"properties": {
+												"ran": { "type": "integer", "description": "When the last good check ran: epoch seconds." },
+												"installed": { "type": "string", "description": "The firmware version that runs now (owut's build.from.version)." },
+												"newest": { "type": "string", "description": "The newest release on the router's branch (owut's version_to); a snapshot's own version for a snapshot." },
+												"branch": { "type": "string" },
+												"snapshot": { "type": "boolean", "description": "The router runs a snapshot: nothing is offered." },
+												"latest": { "type": "object", "additionalProperties": { "type": "string" }, "description": "The newest release of every branch (owut's release.branches[].latest)." },
+												"series": {
+													"type": "object",
+													"required": [ "branch", "version", "board" ],
+													"additionalProperties": false,
+													"description": "The newest release series after the router's that may have the board: board true when its profiles.json lists it, null when that couldn't be read (offer nothing).",
+													"properties": { "branch": { "type": "string" }, "version": { "type": "string" }, "board": { "type": [ "boolean", "null" ] } }
+												},
+												"blocked": { "type": "boolean", "description": "owut's checks would refuse the upgrade: installed top-level or default packages with no version in newest." },
+												"missing": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
+												"failed": { "type": "string", "description": "The last run failed, and why; the other fields are the last good run's." },
+												"failed_at": { "type": "integer" },
+												"failed_since": { "type": "integer", "description": "The first of the failures in a row (a good run drops it)." }
+											}
+										}
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		"prefs_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+		"prefs_reply": {
+			"title": "prefs",
+			"description": "The login the session is, and its record: { KEY: value }, the clients' keys (ui/core/src/prefs.ts: appearance, notices_off, dismissed, asides).",
+			"type": "object",
+			"required": [ "user", "prefs" ],
+			"additionalProperties": false,
+			"properties": {
+				"user": { "type": "string" },
+				"prefs": { "type": "object", "maxProperties": 16, "propertyNames": { "$ref": "#/$defs/prefs_key" } }
+			}
+		},
+		"drift": {
+			"title": "drift",
+			"anyOf": [
+				{
+					"title": "not watching",
+					"description": "Nothing has ever been watched: no apply made with sewr apply has been confirmed with sewr confirm and checked, and nobody has started watching (drift_seen with key ''). Say nothing, or offer to start.",
+					"type": "object",
+					"required": [ "watching" ],
+					"additionalProperties": false,
+					"properties": { "watching": { "const": false } }
+				},
+				{
+					"title": "stopped",
+					"description": "The watch stopped: a mark an apply needed couldn't be written (flash full or read-only), or what's watched can't be read. Nothing is compared until drift_seen with key '' starts it again; a confirm never does. Say so.",
+					"type": "object",
+					"required": [ "watching", "stopped" ],
+					"additionalProperties": false,
+					"properties": { "watching": { "const": false }, "stopped": { "const": true } }
+				},
+				{
+					"title": "watching",
+					"type": "object",
+					"required": [ "watching", "since", "key", "added", "changed", "removed", "unsure", "unreadable" ],
+					"additionalProperties": false,
+					"properties": {
+						"watching": { "const": true },
+						"since": { "type": "integer", "description": "When every config was last watched as it was (drift_seen, or the first watch): the router's clock, epoch seconds. What changed before then isn't listed." },
+						"key": { "type": [ "string", "null" ], "pattern": "^[0-9a-f]{32}$", "description": "For drift_seen: what this reply showed, kept in RAM (the newest 4 replies'). null: it couldn't be kept (logged)." },
+						"added": { "$ref": "#/$defs/config_names", "description": "Configs there now that weren't watched (a package's, or one made by hand)." },
+						"changed": { "$ref": "#/$defs/config_names", "description": "Configs whose size or SHA-256 isn't the one watched." },
+						"removed": { "$ref": "#/$defs/config_names", "description": "Configs watched that aren't there now." },
+						"unsure": { "$ref": "#/$defs/config_names", "description": "Those of added, changed and removed that an apply made with sewr apply may have changed: it marked them, and it wasn't confirmed with sewr confirm or couldn't be checked. The others were changed by something other than an apply through sewr." },
+						"unreadable": { "$ref": "#/$defs/config_names", "description": "Configs that couldn't be hashed now, or are over 1 MiB (a link's target counted): neither changed nor not." }
+					}
+				}
+			]
+		}
+	},
+	"methods": {
+		"info": {
+			"description": "What this router's sewr has: its version, the contract's version, the sewr objects ubus has now, and what it knows of definitions. Slots, widgets and validators are the clients' own (api/README.md, Discovery).",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in step 3a; the ext part may grow (clients ignore members they don't know).",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "version", "api", "objects", "ext" ],
+				"additionalProperties": false,
+				"properties": {
+					"version": {
+						"type": [ "string", "null" ],
+						"pattern": "^([0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}-r[0-9]{1,5}|dev)$",
+						"description": "sewr's package version (X.Y.Z-rN, dev in the dev container); null if unreadable."
+					},
+					"api": {
+						"type": "integer",
+						"minimum": 1,
+						"description": "The contract's version: raised by a change an existing client would misread; additions don't raise it."
+					},
+					"objects": {
+						"type": "array",
+						"maxItems": 256,
+						"items": { "type": "string", "pattern": "^(sewr(-[a-z]+)?|[a-z0-9][a-z0-9_.-]{0,58}-sewr)$" },
+						"description": "The sewr objects ubus has now, sorted: sewr, sewr-*, and packages' ID-sewr. A part that failed to load is missing."
+					},
+					"ext": {
+						"type": "object",
+						"required": [ "format", "guards", "features" ],
+						"additionalProperties": false,
+						"properties": {
+							"format": { "type": "integer", "minimum": 1, "description": "The definition format ext.d is specified for (docs/extensions.md)." },
+							"guards": { "type": "array", "items": { "type": "string" }, "description": "The guard kinds sewr-ext guards answers." },
+							"features": {
+								"type": "array",
+								"items": { "type": "string", "pattern": "^[a-z_]+:[a-z0-9]+$" },
+								"description": "The features a feature guard may name."
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [ "Not queued behind apply: it asks rpcd nothing. Granted to every login (the sewr group), not to the anonymous session." ]
+		},
+		"apply": {
+			"description": "Applies the caller's staged changes with rollback after `timeout` seconds unless confirmed.",
+			"acl": [ { "group": "sewr-settings", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "rollback", "root-equivalent", "disconnects-clients" ],
+			"args": {
+				"type": "object",
+				"properties": {
+					"timeout": { "type": "integer", "minimum": 30, "maximum": 600, "default": 90, "description": "Seconds until rollback, 30-600; absent is 90. Another value is refused (INVALID_ARGUMENT), not changed." },
+					"client": {
+						"type": "string",
+						"default": "",
+						"description": "What the caller calls itself, for the history (sewr's clients send web or terminal): a lower-case letter, then at most 31 lower-case letters, digits and hyphens. Any other string, or none, is recorded as null, never refused. A sewr from before the history refuses the argument (INVALID_ARGUMENT, nothing applied): send the apply again without it."
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "applied",
+						"type": "object",
+						"required": [ "token", "remaining", "holdoff" ],
+						"additionalProperties": false,
+						"properties": {
+							"token": { "$ref": "#/$defs/token" },
+							"remaining": { "type": "integer", "minimum": 30, "maximum": 600, "description": "Seconds until rollback: the timeout." },
+							"holdoff": { "const": 4, "description": "Seconds before a confirm counts." },
+							"boot_id": { "$ref": "#/$defs/boot_id", "description": "This boot's id: a notices boot_id other than this one later means the router restarted since (the apply's changes were then kept, unless it had been confirmed or undone). A sewr from before it leaves it out." }
+						}
+					},
+					{ "$ref": "#/$defs/pending_refused" },
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "timeout outside 30-600 (0 included); no session (called other than through uhttpd)" },
+				{ "status": 5, "name": "NO_DATA", "when": "the session has nothing staged" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "rpcd's uci apply didn't answer within 10 s, or rpcd's own 30 s ran out: rpcd may still carry the apply out; call pending to find out"
+				},
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw; other statuses of rpcd's session and uci calls are passed on as they are" }
+			],
+			"refused": [
+				{ "code": "pending", "when": "an apply (anyone's, LuCI's or a plain uci apply) already waits for confirmation; or, with external, an outside tool's rollback blocks (its file is armed, waiting or restoring)" },
+				{ "code": "busy", "when": "the call waited 25 s in the queue unrun (what: queue), or an outside tool holds the lock while it arms its rollback (what: external)" }
+			],
+			"errors": [],
+			"notes": [
+				"While an outside tool's rollback blocks (pending's external, blocks: true), every apply is refused, not only one of the same configs: the tool may restore other files, reload services or reboot. The apply holds /var/run/sewr/external/.lock (made, with the directories, 0700 root's, if missing) from its read of those files until rpcd has answered its uci apply.",
+				"Confirm after `holdoff` seconds and before `remaining` run out, or rpcd restores the configuration and the changes are staged again.",
+				"Staged wireless changes restart Wi-Fi: its clients disconnect while it comes back (and for good if the change cuts them off, until the rollback).",
+				"An rpcd restart or reload drops rpcd's rollback timer, and a reboot rpcd's copies of the old configs: the applied changes then stay. sewr restores nothing, but tells at the next sign-in: notices' unconfirmed_apply (procedures.md, Apply). Once rpcd has taken the apply, and after the reply, the plugin writes a note of it in /etc/sewr/unconfirmed (no config text: digests), removed once the apply has ended.",
+				"For the history, what the apply changes (the configs as committed and as staged) and the session's login are read before rpcd commits: a failure there leaves the apply unrecorded (logged), never refused or held."
+			],
+			"see": [ "procedures.md#apply", "procedures.md#outside-rollbacks" ]
+		},
+		"pending": {
+			"description": "What waits for confirmation, or how the last apply ended; and in every variant, while there are any, outside tools' pending rollbacks (external, external_more, external_unnamed, or external_error), which sewr shows but can't confirm or undo.",
+			"acl": [ { "group": "sewr-settings", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "waiting",
+						"description": "An apply sewr or LuCI made waits. token only for callers whose ACL grants sewr confirm.",
+						"type": "object",
+						"required": [ "pending", "own", "remaining", "holdoff" ],
+						"additionalProperties": false,
+						"properties": {
+							"pending": { "const": true },
+							"own": { "type": "boolean", "description": "The caller's session made it." },
+							"remaining": { "type": "integer", "minimum": 0, "description": "Seconds until rollback." },
+							"holdoff": { "type": "integer", "minimum": 0, "maximum": 4, "description": "Seconds until a confirm counts." },
+							"token": { "$ref": "#/$defs/token" },
+							"external": { "$ref": "#/$defs/external" },
+							"external_more": { "type": "integer", "minimum": 1, "description": "Files not listed: past the eighth entry, and past the 64th file opened (in name order), which are counted but never opened." },
+							"external_unnamed": { "type": "integer", "minimum": 1, "description": "*.json files whose name isn't a tool's: counted, never opened, never named, never blocking." },
+							"external_error": { "const": "not_trusted", "description": "/var/run/sewr or /var/run/sewr/external isn't a directory only root may write (root's, not group- or world-writable, not a link): its files are all ignored (logged), none blocks." }
+						}
+					},
+					{
+						"title": "foreign",
+						"description": "rpcd waits for an apply made with a plain uci apply, which nobody here can confirm.",
+						"type": "object",
+						"required": [ "pending", "foreign" ],
+						"additionalProperties": false,
+						"properties": {
+							"pending": { "const": true },
+							"foreign": { "const": true },
+							"external": { "$ref": "#/$defs/external" },
+							"external_more": { "type": "integer", "minimum": 1, "description": "Files not listed: past the eighth entry, and past the 64th file opened (in name order), which are counted but never opened." },
+							"external_unnamed": { "type": "integer", "minimum": 1, "description": "*.json files whose name isn't a tool's: counted, never opened, never named, never blocking." },
+							"external_error": { "const": "not_trusted", "description": "/var/run/sewr or /var/run/sewr/external isn't a directory only root may write (root's, not group- or world-writable, not a link): its files are all ignored (logged), none blocks." }
+						}
+					},
+					{ "$ref": "#/$defs/busy" },
+					{
+						"title": "none",
+						"description": "Nothing waits. last: how the last apply ended, for callers who may confirm.",
+						"type": "object",
+						"required": [ "pending" ],
+						"additionalProperties": false,
+						"properties": {
+							"pending": { "const": false },
+							"last": {
+								"type": "object",
+								"required": [ "result", "own", "age" ],
+								"additionalProperties": false,
+								"properties": {
+									"result": { "$ref": "#/$defs/ended" },
+									"own": { "type": "boolean" },
+									"age": { "type": "integer", "minimum": 0, "description": "Seconds since it was sent." }
+								}
+							},
+							"external": { "$ref": "#/$defs/external" },
+							"external_more": { "type": "integer", "minimum": 1, "description": "Files not listed: past the eighth entry, and past the 64th file opened (in name order), which are counted but never opened." },
+							"external_unnamed": { "type": "integer", "minimum": 1, "description": "*.json files whose name isn't a tool's: counted, never opened, never named, never blocking." },
+							"external_error": { "const": "not_trusted", "description": "/var/run/sewr or /var/run/sewr/external isn't a directory only root may write (root's, not group- or world-writable, not a link): its files are all ignored (logged), none blocks." }
+						}
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 7, "name": "TIMEOUT", "when": "a call to rpcd's session or uci object didn't answer within 10 s" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw; other statuses of rpcd's session calls are passed on" }
+			],
+			"refused": [ { "code": "busy", "when": "the call waited 25 s in the queue unrun (what: queue)" } ],
+			"errors": [],
+			"notes": [
+				"Also records how an apply nobody asked about ended (a write to the anonymous session), so even this read changes state.",
+				"external is read from /var/run/sewr/external on every call (a directory listing and small files); pending never makes the directory."
+			],
+			"see": [ "procedures.md#apply", "procedures.md#outside-rollbacks" ]
+		},
+		"committed": {
+			"description": "The configs asked for as committed: the config files (the runtime overlay /var/run/uci/NAME where there is one, as uci get reads it) without staged changes, neither the caller's, another session's nor the uci command line's. A config the caller may not read (rpcd's uci read access, as uci get checks it) or that isn't there is left out; one that's there but couldn't be read has an error in its place.",
+			"acl": [ { "group": "sewr-settings", "access": "read" } ],
+			"stability": "experimental",
+			"effects": [ "reads-secrets" ],
+			"stability_note": "New for the checks before applying; the reply may grow.",
+			"args": {
+				"type": "object",
+				"required": [ "configs" ],
+				"properties": {
+					"configs": {
+						"type": "array",
+						"maxItems": 16,
+						"items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+						"description": "Config names, e.g. network."
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "configs",
+						"type": "object",
+						"required": [ "configs" ],
+						"additionalProperties": false,
+						"properties": {
+							"configs": {
+								"type": "object",
+								"maxProperties": 16,
+								"description": "By config: its sections by name, as uci get gives a whole config (.name, .type, .anonymous, .index, then the options; {} for an empty file), or an error in its place.",
+								"additionalProperties": {
+									"anyOf": [
+										{
+											"title": "error",
+											"description": "A config that's there but couldn't be had (api/README.md, Errors; logged): unreadable (the file), copy_failed (the copy to read it from), unparsable (uci couldn't parse it). detail: what failed.",
+											"type": "object",
+											"required": [ "error" ],
+											"additionalProperties": false,
+											"properties": {
+												"error": { "enum": [ "unreadable", "copy_failed", "unparsable" ] },
+												"detail": { "type": "string", "maxLength": 300 }
+											}
+										},
+										{
+											"title": "sections",
+											"type": "object",
+											"additionalProperties": {
+												"type": "object",
+												"required": [ ".name", ".type", ".anonymous" ],
+												"properties": {
+													".name": { "type": "string" },
+													".type": { "type": "string" },
+													".anonymous": { "type": "boolean" },
+													".index": { "type": "integer", "minimum": 0 }
+												},
+												"additionalProperties": { "type": [ "string", "array" ], "items": { "type": "string" } }
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "configs isn't a list of at most 16 config names, or no session" },
+				{ "status": 7, "name": "TIMEOUT", "when": "a call to rpcd's session object didn't answer within 10 s" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "no config can be read: its directories aren't only root's, or a file with its copies' name is in the way (logged); or the plugin threw. Other statuses of rpcd's session calls are passed on" }
+			],
+			"refused": [ { "code": "busy", "when": "the call waited 25 s in the queue unrun (what: queue)" } ],
+			"errors": [ { "at": "/configs/*/detail", "when": "a config that couldn't be read, copied or parsed: what failed" } ],
+			"see": [ "procedures.md#apply" ]
+		},
+		"confirm": {
+			"description": "Keeps the applied changes of the waiting apply with this token.",
+			"acl": [ { "group": "sewr-settings", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "token" ],
+				"properties": {
+					"token": { "type": "string", "minLength": 1, "description": "From apply, or pending's token." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "confirmed",
+						"type": "object",
+						"required": [ "confirmed" ],
+						"additionalProperties": false,
+						"properties": { "confirmed": { "const": true } }
+					},
+					{
+						"title": "holdoff",
+						"description": "Within the holdoff: nothing done, try again after wait seconds.",
+						"type": "object",
+						"required": [ "refused", "wait" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "holdoff" }, "wait": { "type": "integer", "minimum": 1, "maximum": 4 } }
+					},
+					{ "$ref": "#/$defs/ended_reply" },
+					{ "$ref": "#/$defs/pending_refused" },
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "token missing or ''" },
+				{ "status": 5, "name": "NO_DATA", "when": "an unknown token and nothing waits" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "rpcd's uci confirm didn't answer within 10 s, or rpcd's own 30 s ran out: rpcd may still carry it out; ask pending"
+				},
+				{
+					"status": 9,
+					"name": "UNKNOWN_ERROR",
+					"when": "the plugin threw, or rpcd refused the plugin's uci confirm (the slot names a session rpcd doesn't wait for); another status of rpcd's uci confirm is passed on as it is"
+				}
+			],
+			"refused": [
+				{ "code": "holdoff", "when": "within the first 4 s of the apply (wait: seconds left)" },
+				{ "code": "pending", "when": "another apply waits (the token isn't its), or the slot changed meanwhile (LuCI wrote its own)" },
+				{ "code": "busy", "when": "the call waited 25 s in the queue unrun (what: queue)" }
+			],
+			"errors": [],
+			"notes": [
+				"Any session whose ACL grants it may confirm another session's apply, as in LuCI.",
+				"An apply made with sewr apply and confirmed by this call is recorded in the history once the call has answered. One confirmed otherwise (LuCI, a plain uci confirm, a confirm whose reply was lost and that rpcd carried out later) isn't."
+			],
+			"see": [ "procedures.md#apply" ]
+		},
+		"rollback": {
+			"description": "Undoes the caller's own waiting apply now.",
+			"acl": [ { "group": "sewr-settings", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "token" ],
+				"properties": { "token": { "type": "string", "minLength": 1 }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "$ref": "#/$defs/ended_reply" },
+					{
+						"title": "not_own",
+						"description": "Another session's apply: only it may undo it. Nothing was done.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "not_own" } }
+					},
+					{ "$ref": "#/$defs/pending_refused" },
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "token missing or ''" },
+				{ "status": 5, "name": "NO_DATA", "when": "an unknown token and nothing waits" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "rpcd's uci rollback didn't answer within 10 s, or rpcd's own 30 s ran out: rpcd may still carry it out; ask pending"
+				},
+				{
+					"status": 9,
+					"name": "UNKNOWN_ERROR",
+					"when": "the plugin threw, or rpcd refused the plugin's uci rollback; another status of rpcd's uci rollback is passed on"
+				}
+			],
+			"refused": [
+				{ "code": "not_own", "when": "it's another session's apply" },
+				{ "code": "pending", "when": "another apply waits (the token isn't its), or the slot changed meanwhile" },
+				{ "code": "busy", "when": "the call waited 25 s in the queue unrun (what: queue)" }
+			],
+			"errors": [],
+			"notes": [ "Answers { ended: 'rolled-back' } when it undid it, or how the apply ended before." ],
+			"see": [ "procedures.md#apply" ]
+		},
+		"history": {
+			"description": "The applies made with sewr apply and confirmed with sewr confirm, newest first: when, by which login, from which client, and what each changed, with the old and new values. Kept on flash in /etc/sewr/history, a file each, written once: the last 20 at most, and at most 64 KiB of them (the newest always). Not in sewr's backups nor kept over a firmware upgrade, unless sysupgrade runs with -c or -o or /etc/sewr is listed in /etc/sysupgrade.conf: then they're carried, secrets included. Applies confirmed by LuCI or a plain uci confirm, rolled back or timed out aren't there.",
+			"acl": [ { "group": "private-sewr-secret-history", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New for the History page; a record may gain members.",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"type": "object",
+				"required": [ "records", "keep" ],
+				"additionalProperties": false,
+				"properties": {
+					"records": {
+						"type": "array",
+						"maxItems": 20,
+						"description": "Newest first.",
+						"items": {
+							"anyOf": [
+								{
+									"title": "record",
+									"type": "object",
+									"required": [ "id", "time", "login", "client", "changes" ],
+									"additionalProperties": false,
+									"properties": {
+										"id": {
+											"type": "string",
+											"pattern": "^[0-9]{8}-[0-9a-f]{32}$",
+											"description": "The record's: a sequence number and the apply's token."
+										},
+										"time": {
+											"type": "integer",
+											"description": "When it was confirmed: the router's clock, epoch seconds."
+										},
+										"login": {
+											"type": [ "string", "null" ],
+											"description": "The applying session's username (null: it couldn't be read)."
+										},
+										"client": {
+											"type": [ "string", "null" ],
+											"description": "What the applying client called itself (apply's client): web, terminal, or null."
+										},
+										"changes": {
+											"type": "array",
+											"items": { "$ref": "#/$defs/change" },
+											"description": "Empty for one too big to keep (too_big)."
+										},
+										"too_big": {
+											"const": true,
+											"description": "Its changes took more than 16 KiB, or the apply changed more than 16 configs, or its state kept in RAM until the confirm (its configs and texts as JSON) would have taken more than 256 KiB: only the configs it changed are kept."
+										},
+										"configs": {
+											"type": "array",
+											"items": { "type": "string" },
+											"description": "too_big: the configs it changed."
+										}
+									}
+								},
+								{
+									"title": "unreadable",
+									"description": "A record file that couldn't be read or parsed (a write cut short by a power loss).",
+									"type": "object",
+									"required": [ "id", "error" ],
+									"additionalProperties": false,
+									"properties": {
+										"id": {
+											"type": "string",
+											"pattern": "^[0-9]{8}-[0-9a-f]{32}$",
+											"description": "The record's: a sequence number and the apply's token."
+										},
+										"error": { "const": "unreadable" }
+									}
+								}
+							]
+						}
+					},
+					"keep": {
+						"type": "object",
+						"required": [ "records", "bytes" ],
+						"additionalProperties": false,
+						"description": "What's kept at most: records, and bytes of their files (the newest is kept whatever its size).",
+						"properties": {
+							"records": { "type": "integer", "minimum": 1 },
+							"bytes": { "type": "integer", "minimum": 1 }
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [
+				"Not queued behind apply: it reads only its own files.",
+				"An anonymous section is named as libuci names it, by its place among the config's sections and its type: it gets another name once a section before it is added or removed. An undo finds it by that name and, one it changed, by every option it had (after): the History page refuses where either differs."
+			],
+			"see": [ "procedures.md#history" ]
+		},
+		"drift": {
+			"description": "Which configs differ from what sewr watches (each config's size and SHA-256), by name: added, changed and removed since, and which of those an apply through sewr may have made (unsure). A config is watched from an apply made with sewr apply and confirmed with sewr confirm, once its file is checked to be exactly that apply's commit, and from drift_seen. luci, ucitrack and rpcd aren't watched. Names only, no values.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New for the Overview; members may be added.",
+			"args": {
+				"type": "object",
+				"properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": { "$ref": "#/$defs/drift" },
+			"statuses": [
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the configs can't be hashed (/usr/bin/sha256sum missing or failing: logged), or the plugin threw: nothing is claimed" }
+			],
+			"refused": [],
+			"errors": [],
+			"notes": [
+				"Not queued behind apply: it reads files, and writes only RAM (what it showed, for drift_seen), never flash.",
+				"A config is compared as rpcd shows it: the size and SHA-256 (busybox sha256sum, one run for every config) of its runtime overlay (/var/run/uci/NAME) where there is one, else of /etc/config/NAME. An overlay gone after a reboot shows as a change.",
+				"unsure is never a claim that sewr made the change, only that it can't say it didn't. A config listed but not in unsure was changed by something other than an apply through sewr: LuCI, the command line, a package's scripts, a restored backup, sewr's pages that write at once (Logins writes rpcd, which isn't watched)."
+			],
+			"see": [ "procedures.md#drift" ]
+		},
+		"notices": {
+			"description": "The cheap checks behind the clients' notices, in one call (docs/notifications.md): whether the clock is set and a reboot is pending, and each of the others only for a session with its grant (asked of rpcd's session access for the caller): root has a password (sewr-admin's write, which may set it), the router runs from initramfs and sewr-app-owut's firmware check (sewr-firmware's read), the package job and apk-upgradable's list (sewr-packages' read), outside tools' pending rollbacks and an apply through sewr a reboot or rpcd restart left unconfirmed (sewr pending's grant; who made that apply only with sewr history's too). A part the session hasn't the grant for is left out, not false. boot_id: this boot's id.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New for the notices; parts may be added.",
+			"args": {
+				"type": "object",
+				"properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": { "$ref": "#/$defs/notices" },
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "no session" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw: nothing is claimed" }
+			],
+			"refused": [],
+			"errors": [],
+			"notes": [
+				"Not queued behind the sewr object's other calls: its session access calls go to rpcd at once.",
+				"Never reads more than the root line's password field of /etc/shadow, and answers only whether it's empty."
+			],
+			"see": []
+		},
+		"prefs": {
+			"description": "The caller's own login's preferences for sewr's clients, as kept on this router: what the web and the terminal follow for that account (the kinds of notice turned off, the notices dismissed, the colour scheme and look a browser without its own choice starts from). Never another login's. {} without any.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New for the settings page; the keys are the clients' (ui/core/src/prefs.ts).",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": { "$ref": "#/$defs/prefs_reply" },
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "no session, or one without a login (the anonymous one)" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "rpcd's session couldn't be asked, or the plugin threw (logged)" }
+			],
+			"refused": [],
+			"errors": [],
+			"notes": [ "A record the router can't read (not root's file, not JSON) reads as {}; prefs_set refuses to write over it (unreadable)." ]
+		},
+		"prefs_set": {
+			"description": "Changes the caller's own login's preferences: set's keys put in, unset's taken out, every other key kept as it is (so two clients changing different keys don't undo each other). Only the caller's own record, so every session may: its grant is the sewr group's read.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New for the settings page.",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"properties": {
+					"set": { "type": "object", "maxProperties": 16, "propertyNames": { "$ref": "#/$defs/prefs_key" }, "default": {}, "description": "Keys and their values (any JSON the clients define)." },
+					"unset": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/prefs_key" }, "default": [], "description": "Keys taken out." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "$ref": "#/$defs/prefs_reply" },
+					{
+						"title": "invalid_key",
+						"description": "A key that isn't one (lower case letters, digits and _, a letter first, at most 32): nothing written.",
+						"type": "object",
+						"required": [ "refused", "key" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid_key" }, "key": { "type": "string" } }
+					},
+					{
+						"title": "too_big",
+						"description": "The record would be over max bytes as JSON, or over 16 keys: nothing written.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_big" }, "max": { "type": "integer" } }
+					},
+					{
+						"title": "too_many",
+						"description": "max logins have records on this router already, this one not: nothing written (one is removed by hand, in /etc/sewr/prefs/prefs.json).",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_many" }, "max": { "type": "integer" } }
+					},
+					{
+						"title": "unreadable",
+						"description": "The file isn't one the plugin can read (not root's, not JSON): left as it is, nothing written.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unreadable" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "set isn't an object or unset an array, or no session, or one without a login" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the record couldn't be written (/etc/sewr/prefs not a directory only root may use, the flash full or read-only: logged), or the plugin threw" }
+			],
+			"refused": [
+				{ "code": "invalid_key", "when": "a key that isn't one" },
+				{ "code": "too_big", "when": "the record would be over 8 KiB or 16 keys" },
+				{ "code": "too_many", "when": "32 logins have records already" },
+				{ "code": "unreadable", "when": "the file can't be read: not written over" }
+			],
+			"errors": [],
+			"notes": [ "One file, /etc/sewr/prefs/prefs.json (root's, 0600), kept across upgrades and in backups (/lib/upgrade/keep.d/sewr). Written only by prefs_set, never on a read." ]
+		},
+		"drift_seen": {
+			"description": "Watches every config as it is now and drops the marks, if it's all still what the drift reply with key showed: what's watched and the marks as they were then, and every config's digest. With nothing watched (never, or stopped), key '' starts watching. Answers as drift would now.",
+			"acl": [ { "group": "sewr-settings", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New for the Overview.",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"properties": {
+					"key": { "type": "string", "maxLength": 32, "default": "", "description": "drift's key; '' (or absent) only to start watching while nothing is." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "$ref": "#/$defs/drift" },
+					{ "$ref": "#/$defs/pending_refused" },
+					{
+						"title": "conflict",
+						"description": "Something changed since the drift reply with key (a config, what's watched, the marks), or the key isn't known any more: nothing was done. Ask drift again and show that.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "conflict" } }
+					},
+					{
+						"title": "unreadable",
+						"description": "These configs can't be hashed now, or are over 1 MiB: nothing was done.",
+						"type": "object",
+						"required": [ "refused", "configs" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "const": "unreadable" },
+							"configs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/config_name" } }
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "it waited in the queue or ran past rpcd's 30 s: it may still be carried out. Ask drift: watching with nothing listed means it was" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the watch couldn't be written (/etc/sewr/drift not a directory only root may use, the flash full or read-only: logged), the configs can't be hashed, or the plugin threw" }
+			],
+			"refused": [
+				{ "code": "pending", "when": "an apply waits, anyone's: its configs may yet go back; or, with external, an outside tool's rollback blocks" },
+				{ "code": "conflict", "when": "something changed since the drift reply with key, or the key isn't known (the newest 4 replies' are kept, in RAM: none after a reboot), or key '' while watching, or a key while nothing is watched" },
+				{ "code": "unreadable", "when": "a config can't be hashed now (configs: which)" },
+				{ "code": "busy", "when": "the call waited 25 s in the queue unrun (what: queue)" }
+			],
+			"errors": [],
+			"notes": [
+				"Writes /etc/sewr/drift on flash (each config's size and SHA-256, never its text; only root's) once, unless refused."
+			],
+			"see": [ "procedures.md#drift" ]
+		}
+	}
+}

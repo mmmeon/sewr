@@ -1,0 +1,24 @@
+{
+	"nlbwmon-sewr": {
+		"description": "nlbwmon page: traffic per host and settings (read); saving the database and changing settings (write, root-equivalent in part). Changes are applied with rollback. The database directory is where nlbwmon writes its files as root.",
+		"read": {
+			"ubus": {
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending" ],
+				"nlbwmon-sewr": [ "get_periods", "get_period" ]
+			},
+			"uci": [ "nlbwmon" ]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback" ]
+			},
+			"file": {
+				"/usr/sbin/nlbw -c commit": [ "exec" ]
+			},
+			"uci": [ "nlbwmon" ]
+		}
+	}
+}

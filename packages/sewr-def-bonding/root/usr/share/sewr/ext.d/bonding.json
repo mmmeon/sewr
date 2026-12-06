@@ -1,0 +1,58 @@
+{
+	"sewr": 2,
+	"id": "bonding",
+	"guards": {
+		"module": { "module": "bonding" }
+	},
+	"contribute": [
+		{
+			"slot": "devices.type",
+			"when": ["module"],
+			"type": "bonding",
+			"label": { "text": "Bond", "key": "bonding.bond" },
+			"on": "ports",
+			"summary": ["policy"],
+			"fields": [
+				{
+					"option": "policy", "label": { "text": "Policy", "key": "bonding.policy" }, "type": "select", "default": "balance-rr",
+					"choices": [
+						["balance-rr", { "text": "Round robin", "key": "bonding.round_robin" }],
+						["active-backup", { "text": "Active backup", "key": "bonding.active_backup" }],
+						["balance-xor", { "text": "Transmit hash (balance-xor)", "key": "bonding.transmit_hash_balance_xor" }],
+						["broadcast", { "text": "Broadcast", "key": "bonding.broadcast" }],
+						["802.3ad", { "text": "LACP (802.3ad)", "key": "bonding.lacp_802_3ad" }],
+						["balance-tlb", { "text": "Adaptive transmit load balancing", "key": "bonding.adaptive_transmit_load_balancing" }],
+						["balance-alb", { "text": "Adaptive load balancing", "key": "bonding.adaptive_load_balancing" }]
+					]
+				},
+				{ "option": "primary", "label": { "text": "Primary device", "key": "bonding.primary_device" }, "type": "select", "within": "ports", "depends": [{ "policy": ["active-backup"] }], "clearWhenHidden": true },
+				{
+					"option": "xmit_hash_policy", "label": { "text": "Hash policy", "key": "bonding.hash_policy" }, "type": "select", "default": "layer2",
+					"depends": [{ "policy": ["balance-xor", "802.3ad", "balance-tlb"] }], "clearWhenHidden": true,
+					"choices": [["layer2", { "text": "Layer 2", "key": "bonding.layer_2" }], ["layer2+3", { "text": "Layer 2+3", "key": "bonding.layer_2_3" }], ["layer3+4", { "text": "Layer 3+4", "key": "bonding.layer_3_4" }], ["encap2+3", { "text": "Encap 2+3", "key": "bonding.encap_2_3" }], ["encap3+4", { "text": "Encap 3+4", "key": "bonding.encap_3_4" }]]
+				},
+				{ "option": "lacp_rate", "label": { "text": "LACPDU rate", "key": "bonding.lacpdu_rate" }, "type": "select", "default": "slow", "depends": [{ "policy": ["802.3ad"] }], "clearWhenHidden": true, "choices": [["slow", { "text": "Slow (every 30 seconds)", "key": "bonding.slow_every_30_seconds" }], ["fast", { "text": "Fast (every second)", "key": "bonding.fast_every_second" }]] },
+				{ "option": "min_links", "label": { "text": "Fewest active links", "key": "bonding.fewest_active_links" }, "type": "number", "min": 0, "placeholder": "0", "depends": [{ "policy": ["802.3ad"] }], "clearWhenHidden": true },
+				{ "option": "ad_select", "label": { "text": "Aggregator selection", "key": "bonding.aggregator_selection" }, "type": "select", "default": "stable", "depends": [{ "policy": ["802.3ad"] }], "clearWhenHidden": true, "choices": [["stable", { "text": "Stable: the one chosen stays", "key": "bonding.stable_the_one_chosen_stays" }], ["bandwidth", { "text": "Bandwidth: the fastest", "key": "bonding.bandwidth_the_fastest" }], ["count", { "text": "Count: the most ports", "key": "bonding.count_the_most_ports" }]] },
+				{ "option": "ad_actor_sys_prio", "label": { "text": "LACP system priority", "key": "bonding.lacp_system_priority" }, "type": "number", "min": 1, "max": 65535, "placeholder": "65535", "depends": [{ "policy": ["802.3ad"] }], "clearWhenHidden": true },
+				{ "option": "ad_actor_system", "label": { "text": "LACP system MAC address", "key": "bonding.lacp_system_mac_address" }, "type": "text", "validate": "mac", "depends": [{ "policy": ["802.3ad"] }], "clearWhenHidden": true, "help": { "text": "The MAC address the bond goes by in LACP", "key": "bonding.the_mac_address_the_bond_goes" } },
+				{ "option": "packets_per_port", "label": { "text": "Packets per port", "key": "bonding.packets_per_port" }, "type": "number", "min": 0, "max": 65535, "placeholder": "0", "depends": [{ "policy": ["balance-rr"] }], "clearWhenHidden": true, "help": { "text": "How many packets go out of a port before the next: 0 picks a port at random for each", "key": "bonding.how_many_packets_go_out_of" } },
+				{ "option": "lp_interval", "label": { "text": "Learning packet interval (s)", "key": "bonding.learning_packet_interval_s" }, "type": "number", "min": 1, "placeholder": "1", "depends": [{ "policy": ["balance-tlb", "balance-alb"] }], "clearWhenHidden": true, "help": { "text": "How often the bond tells the switch which port has which address", "key": "bonding.how_often_the_bond_tells_the" } },
+				{ "option": "dynamic_lb", "label": { "text": "Dynamic load balancing", "key": "bonding.dynamic_load_balancing" }, "type": "flag", "default": "0", "depends": [{ "policy": ["balance-tlb"] }], "clearWhenHidden": true, "help": { "text": "Spreads traffic by each port's load (netifd turns it off unless set)", "key": "bonding.spreads_traffic_by_each_ports" } },
+				{ "option": "primary_reselect", "label": { "text": "Back to the primary device", "key": "bonding.back_to_the_primary_device" }, "type": "select", "default": "always", "depends": [{ "policy": ["active-backup"] }], "clearWhenHidden": true, "choices": [["always", { "text": "Always, once its link is back", "key": "bonding.always_once_its_link_is_back" }], ["better", { "text": "Only if it's faster", "key": "bonding.only_if_its_faster" }], ["failure", { "text": "Only when the active port fails", "key": "bonding.only_when_the_active_port_fails" }]] },
+				{ "option": "failover_mac", "label": { "text": "MAC address on failover", "key": "bonding.mac_address_on_failover" }, "type": "select", "default": "none", "depends": [{ "policy": ["active-backup"] }], "clearWhenHidden": true, "choices": [["none", { "text": "Every port takes the bond's", "key": "bonding.every_port_takes_the_bonds" }], ["active", { "text": "The bond takes the active port's", "key": "bonding.the_bond_takes_the_active_ports" }], ["follow", { "text": "The active port takes the bond's", "key": "bonding.the_active_port_takes_the_bonds" }]] },
+				{ "option": "resend_igmp", "label": { "text": "IGMP reports after failover", "key": "bonding.igmp_reports_after_failover" }, "type": "number", "min": 0, "max": 255, "placeholder": "1", "help": { "text": "How many IGMP reports go out when another port takes over", "key": "bonding.how_many_igmp_reports_go_out" } },
+				{ "option": "num_peer_notif", "label": { "text": "Peer notifications after failover", "key": "bonding.peer_notifications_after_failover" }, "type": "number", "min": 0, "max": 255, "placeholder": "1", "help": { "text": "How many gratuitous ARPs and neighbour advertisements go out when another port takes over", "key": "bonding.how_many_gratuitous_arps_and" } },
+				{ "option": "all_ports_active", "label": { "text": "Receive on inactive ports", "key": "bonding.receive_on_inactive_ports" }, "type": "flag" },
+				{ "option": "monitor_mode", "label": { "text": "Link monitoring", "key": "bonding.link_monitoring" }, "type": "select", "default": "mii", "choices": [["mii", { "text": "MII", "key": "bonding.mii" }], ["arp", { "text": "ARP", "key": "bonding.arp" }]] },
+				{ "option": "monitor_interval", "label": { "text": "Monitor interval (ms)", "key": "bonding.monitor_interval_ms" }, "type": "number", "min": 0, "placeholder": "0", "help": { "text": "Set it for the link to be watched: 100 is usual. 0 watches nothing.", "key": "bonding.set_it_for_the_link_to" } },
+				{ "option": "use_carrier", "label": { "text": "Link state from the driver", "key": "bonding.link_state_from_the_driver" }, "type": "flag", "default": "0", "depends": [{ "monitor_mode": ["mii"] }], "clearWhenHidden": true, "help": { "text": "On: the driver's carrier says whether a link is up; off (as netifd sets it unless on): MII registers", "key": "bonding.on_the_drivers_carrier_says" } },
+				{ "option": "updelay", "label": { "text": "Up delay (ms)", "key": "bonding.up_delay_ms" }, "type": "number", "min": 0, "placeholder": "0", "depends": [{ "monitor_mode": ["mii"], "monitor_interval": { "not": ["", "0"] } }], "clearWhenHidden": true, "help": { "text": "How long a link is up before it's used; a multiple of the monitor interval", "key": "bonding.how_long_a_link_is_up_before" } },
+				{ "option": "downdelay", "label": { "text": "Down delay (ms)", "key": "bonding.down_delay_ms" }, "type": "number", "min": 0, "placeholder": "0", "depends": [{ "monitor_mode": ["mii"], "monitor_interval": { "not": ["", "0"] } }], "clearWhenHidden": true, "help": { "text": "How long a link is down before it's left; a multiple of the monitor interval", "key": "bonding.how_long_a_link_is_down_before" } },
+				{ "option": "arp_target", "label": { "text": "ARP targets", "key": "bonding.arp_targets" }, "type": "list", "validate": "ipaddr", "depends": [{ "monitor_mode": ["arp"] }], "clearWhenHidden": true },
+				{ "option": "arp_all_targets", "label": { "text": "Every ARP target must answer", "key": "bonding.every_arp_target_must_answer" }, "type": "flag", "default": "0", "depends": [{ "monitor_mode": ["arp"] }], "clearWhenHidden": true, "help": { "text": "Off: a port is up while any one answers", "key": "bonding.off_a_port_is_up_while_any" } },
+				{ "option": "arp_validate", "label": { "text": "Validate ARP answers", "key": "bonding.validate_arp_answers" }, "type": "select", "default": "none", "depends": [{ "monitor_mode": ["arp"], "policy": ["balance-rr", "active-backup", "balance-xor", "broadcast"] }], "clearWhenHidden": true, "choices": [["none", { "text": "None", "key": "bonding.none" }], ["active", { "text": "On the active port", "key": "bonding.on_the_active_port" }], ["backup", { "text": "On the backup ports", "key": "bonding.on_the_backup_ports" }], ["all", { "text": "On every port", "key": "bonding.on_every_port" }], ["filter", { "text": "Filter: only ARP counts", "key": "bonding.filter_only_arp_counts" }], ["filter_active", { "text": "Filter on the active port", "key": "bonding.filter_on_the_active_port" }], ["filter_backup", { "text": "Filter on the backup ports", "key": "bonding.filter_on_the_backup_ports" }]] }
+			]
+		}
+	]
+}

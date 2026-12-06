@@ -1,0 +1,28 @@
+{
+	"sewr": 2,
+	"id": "rule4-dhcp-leases",
+	"sources": {
+		"leases": { "object": "dhcp", "method": "ipv4leases", "parse": { "as": "json", "path": ["device", "*", "leases"] }, "poll": 10 }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Leases",
+			"group": "Network",
+			"blocks": [
+				{
+					"type": "table", "title": "Active leases", "source": "leases",
+					"columns": [
+						{ "label": "Host", "field": "hostname", "empty": "–" },
+						{ "label": "Address", "field": "address" },
+						{ "label": "MAC", "field": "mac" },
+						{ "label": "Expires", "field": "valid", "format": "seconds", "map": { "-1": "never" } }
+					],
+					"sort": { "field": "hostname" },
+					"empty": "No active leases."
+				},
+				{ "type": "text", "text": "Left to LuCI: active DHCPv6 leases, dynamic DHCP, a DHCP server on an interface that has none, per-interface force, custom options and netmask, and static leases' DUIDs, IPv6 tokens, tags and broadcast. Also dnsmasq's instance options (several instances, authoritative, sequential IPs, lease limit, listening interfaces, logging, lease file, relays, tags, PXE, TFTP and boot entries), odhcpd's global settings (main DHCP server, lease file and trigger, log level) and PXE over IPv6." }
+			]
+		}
+	]
+}

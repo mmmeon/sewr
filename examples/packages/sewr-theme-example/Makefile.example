@@ -1,0 +1,27 @@
+#
+# A template for a sewr-theme-* package in a feed of your own: copy the
+# directory, rename it and the theme (see README.md). MIT (LICENSE).
+#
+
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=sewr-theme-example
+PKG_VERSION:=0.1.0
+PKG_RELEASE:=1
+PKG_LICENSE:=MIT
+PKG_LICENSE_FILES:=LICENSE
+
+SEWR_TITLE:=Example theme for sewr's web UI
+# the first sewr-web that loads themes at runtime; raise it when the theme
+# relies on a name of the contract a later sewr-web added
+SEWR_DEPENDS:=sewr-web (>=0.1.0)
+define SEWR_DESCRIPTION
+  A warm paper look for sewr's web UI, light and dark
+  (/www/ui/themes/example.css). Built from src/example.css with sewr's
+  sewr-theme-build before the package is compiled.
+endef
+
+# sewr's rules and checks, from sewr's feed (added to the SDK as `sewr`)
+include $(TOPDIR)/feeds/sewr/sewr.mk
+
+$(eval $(call BuildPackage,$(PKG_NAME)))

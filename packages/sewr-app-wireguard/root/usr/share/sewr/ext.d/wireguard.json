@@ -1,0 +1,157 @@
+{
+	"sewr": 2,
+	"id": "wireguard",
+	"guards": {
+		"wg": { "file": "/usr/bin/wg" }
+	},
+	"sources": {
+		"public_key": {
+			"object": "wireguard-sewr", "method": "get_public_key", "params": { "private_key": { "row": "private_key" } },
+			"parse": { "as": "json" }
+		},
+		"status": { "object": "wireguard-sewr", "method": "status", "parse": { "as": "json" } }
+	},
+	"actions": {
+		"generate_key": { "label": { "text": "Generate", "key": "wireguard.generate" }, "call": { "object": "wireguard-sewr", "method": "generate_key" }, "reply": "fill" },
+		"generate_pair": { "label": { "text": "Generate a key pair", "key": "wireguard.generate_a_key_pair" }, "call": { "object": "wireguard-sewr", "method": "generate_pair" }, "reply": "fill" },
+		"generate_psk": { "label": { "text": "Generate", "key": "wireguard.generate" }, "call": { "object": "wireguard-sewr", "method": "generate_psk" }, "reply": "fill" },
+		"export": {
+			"label": { "text": "Export configuration…", "key": "wireguard.export_configuration" }, "reply": "show", "secret": true,
+			"call": {
+				"object": "wireguard-sewr", "method": "export_peer",
+				"params": {
+					"interface": { "parent": ".name" }, "public_key": { "row": "public_key" },
+					"endpoint": { "field": "endpoint" }, "addresses": { "field": "addresses" }, "dns": { "field": "dns" }, "allowed": { "field": "allowed" }
+				}
+			},
+			"fields": [
+				{
+					"name": "endpoint", "label": { "text": "Router's address for the peer", "key": "wireguard.routers_address_for_the_peer" }, "type": "text", "validate": "host", "default": { "host": true },
+					"help": { "text": "Its public host name or address, as the peer reaches it", "key": "wireguard.its_public_host_name_or_address" }
+				},
+				{ "name": "addresses", "label": { "text": "The peer's addresses", "key": "wireguard.the_peers_addresses" }, "type": "list", "validate": "ipprefix", "default": { "row": "allowed_ips" } },
+				{ "name": "dns", "label": { "text": "DNS servers for the peer", "key": "wireguard.dns_servers_for_the_peer" }, "type": "list", "validate": "ipaddr", "help": { "text": "Optional", "key": "wireguard.optional" } },
+				{
+					"name": "allowed", "label": { "text": "Through the tunnel", "key": "wireguard.through_the_tunnel" }, "type": "list", "validate": "ipprefix", "default": ["0.0.0.0/0", "::/0"],
+					"help": { "text": "0.0.0.0/0, ::/0: everything", "key": "wireguard.everything" }
+				}
+			]
+		},
+		"import": {
+			"label": { "text": "Import a .conf…", "key": "wireguard.import_a_conf" }, "reply": "fill",
+			"call": { "object": "wireguard-sewr", "method": "parse_conf", "params": { "text": { "field": "text" } } },
+			"fields": [
+				{
+					"name": "text", "label": { "text": "Configuration", "key": "wireguard.configuration" }, "type": "textarea", "file": true, "required": true,
+					"help": { "text": "A WireGuard configuration (wg-quick's .conf): its [Interface] sets this interface (switched to WireGuard), each [Peer] becomes a new peer. Nothing is staged until you save.", "key": "wireguard.a_wireguard_configuration_wg_quicks_conf" }
+				}
+			]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "interfaces.proto", "when": ["wg"],
+			"proto": "wireguard", "label": { "text": "WireGuard VPN", "key": "wireguard.wireguard_vpn" }, "device": "own", "peer": false, "prefixes": false,
+			"fields": [
+				{
+					"option": "private_key", "label": { "text": "Private key", "key": "wireguard.private_key" }, "type": "text", "required": true, "secret": true, "validate": "key32", "generate": "generate_key",
+					"help": { "text": "This end's key; Generate has the router make one. Give its public key (below) to each peer", "key": "wireguard.this_ends_key_generate_has_the" }
+				},
+				{
+					"name": "public_key", "label": { "text": "Public key", "key": "wireguard.public_key" }, "type": "computed", "source": "public_key", "value": "public_key",
+					"help": { "text": "Worked out from the private key by the router", "key": "wireguard.worked_out_from_the_private_key" }
+				},
+				{
+					"option": "listen_port", "label": { "text": "Listen port", "key": "wireguard.listen_port" }, "type": "text", "validate": "port",
+					"help": { "text": "The UDP port peers connect to; random if empty (fine when this end only connects out)", "key": "wireguard.the_udp_port_peers_connect_to" }
+				},
+				{
+					"option": "addresses", "label": { "text": "Tunnel addresses", "key": "wireguard.tunnel_addresses" }, "type": "list", "validate": "ipprefix", "placeholder": "10.0.0.1/24",
+					"help": { "text": "This end's addresses inside the tunnel, with the prefix", "key": "wireguard.this_ends_addresses_inside_the_tunnel" }
+				},
+				{ "option": "mtu", "label": { "text": "MTU", "key": "wireguard.mtu" }, "type": "number", "min": 576, "max": 8940, "placeholder": "1420" },
+				{
+					"option": "fwmark", "label": { "text": "Firewall mark", "key": "wireguard.firewall_mark" }, "type": "text", "validate": "mark",
+					"help": { "text": "A hexadecimal mark on the tunnel's own packets, for policy routing; none if empty", "key": "wireguard.a_hexadecimal_mark_on_the_tunnels" }
+				},
+				{
+					"option": "nohostroute", "label": { "text": "No host routes to peers", "key": "wireguard.no_host_routes_to_peers" }, "type": "flag",
+					"help": { "text": "On: no route to each peer's endpoint through the uplink (only when the default route goes through the tunnel some other way)", "key": "wireguard.on_no_route_to_each_peers" }
+				}
+			],
+			"summary": ["addresses", { "option": "listen_port", "label": { "text": "port", "key": "wireguard.port" } }],
+			"children": [
+				{
+					"title": { "text": "Peers", "key": "wireguard.peers" },
+					"help": { "text": "The other ends of the tunnel. A peer's allowed IPs are the addresses it may send from and that go to it through the tunnel.", "key": "wireguard.the_other_ends_of_the_tunnel" },
+					"rowTitle": { "options": ["description", { "option": "public_key", "max": 8, "label": { "text": "Peer", "key": "wireguard.peer" } }], "fallback": { "text": "New peer", "key": "wireguard.new_peer" } },
+					"summary": ["disabled", "allowed_ips", { "option": "endpoint_host", "label": { "text": "endpoint", "key": "wireguard.endpoint" } }, { "option": "endpoint_port", "label": { "text": "port", "key": "wireguard.port" } }],
+					"add": { "label": { "text": "Add a peer", "key": "wireguard.add_a_peer" } },
+					"remove": true,
+					"empty": { "text": "No peers.", "key": "wireguard.no_peers" },
+					"fields": [
+						{ "option": "disabled", "label": { "text": "Disabled", "key": "wireguard.disabled" }, "type": "flag" },
+						{ "option": "description", "label": { "text": "Description", "key": "wireguard.description" }, "type": "text", "placeholder": "Phone", "help": { "text": "Names the peer here and in its state", "key": "wireguard.names_the_peer_here_and_in" } },
+						{
+							"option": "public_key", "label": { "text": "Public key", "key": "wireguard.public_key" }, "type": "text", "required": true, "validate": "key32", "unique": true, "generate": "generate_pair",
+							"help": { "text": "The peer's own key. Generate makes a new pair and keeps its private key below, for the peer's configuration", "key": "wireguard.the_peers_own_key_generate_makes" }
+						},
+						{
+							"option": "private_key", "label": { "text": "Private key", "key": "wireguard.private_key" }, "type": "text", "secret": true, "validate": "key32", "differsFrom": { "parent": "private_key" },
+							"help": { "text": "Only to hand the peer its configuration; the tunnel doesn't need it. Remove it once the peer has it", "key": "wireguard.only_to_hand_the_peer_its" }
+						},
+						{
+							"option": "preshared_key", "label": { "text": "Preshared key", "key": "wireguard.preshared_key" }, "type": "text", "secret": true, "validate": "key32", "generate": "generate_psk",
+							"help": { "text": "A second, shared key both ends have (optional)", "key": "wireguard.a_second_shared_key_both_ends" }
+						},
+						{
+							"option": "allowed_ips", "label": { "text": "Allowed IPs", "key": "wireguard.allowed_ips" }, "type": "list", "validate": "ipprefix", "placeholder": "10.0.0.2/32",
+							"help": { "text": "The peer's tunnel address, and the networks behind it; 0.0.0.0/0 and ::/0 send everything through it", "key": "wireguard.the_peers_tunnel_address_and_the" }
+						},
+						{ "option": "route_allowed_ips", "label": { "text": "Route the allowed IPs through the tunnel", "key": "wireguard.route_the_allowed_ips_through_the" }, "type": "flag" },
+						{
+							"option": "endpoint_host", "label": { "text": "Endpoint host", "key": "wireguard.endpoint_host" }, "type": "text", "validate": "host", "placeholder": "vpn.example.com",
+							"help": { "text": "Where the peer is reached; empty if it connects to this end", "key": "wireguard.where_the_peer_is_reached_empty" }
+						},
+						{
+							"option": "endpoint_port", "label": { "text": "Endpoint port", "key": "wireguard.endpoint_port" }, "type": "text", "validate": "port", "placeholder": "51820",
+							"depends": [{ "endpoint_host": { "not": [""] } }], "clearWhenHidden": true
+						},
+						{
+							"option": "persistent_keepalive", "label": { "text": "Persistent keepalive", "key": "wireguard.persistent_keepalive" }, "type": "number", "min": 0, "max": 65535, "placeholder": "0",
+							"help": { "text": "Seconds between keepalives; 25 keeps a tunnel through a NAT open. 0: none", "key": "wireguard.seconds_between_keepalives_25_keeps_a" }
+						}
+					]
+				}
+			],
+			"status": {
+				"source": "status", "rows": "interfaces", "match": "name",
+				"blocks": [
+					{
+						"type": "values",
+						"items": [
+							{ "label": { "text": "Public key", "key": "wireguard.public_key" }, "field": "public_key" },
+							{ "label": { "text": "Listening on", "key": "wireguard.listening_on" }, "field": "listen_port", "prefix": { "text": "port", "key": "wireguard.port" }, "empty": { "text": "no port", "key": "wireguard.no_port" } }
+						]
+					},
+					{
+						"type": "table", "title": { "text": "Peers now", "key": "wireguard.peers_now" }, "rows": "peers", "empty": { "text": "No peers.", "key": "wireguard.no_peers" },
+						"columns": [
+							{ "label": { "text": "Peer", "key": "wireguard.peer" }, "field": "title" },
+							{ "label": { "text": "Recent handshake", "key": "wireguard.recent_handshake" }, "field": "recent", "format": "state" },
+							{ "label": { "text": "Handshake", "key": "wireguard.handshake" }, "field": "handshake_age", "format": "seconds", "empty": { "text": "none yet", "key": "wireguard.none_yet" } },
+							{ "label": { "text": "Endpoint", "key": "wireguard.endpoint_label" }, "field": "endpoint", "empty": { "text": "none", "key": "wireguard.none" } },
+							{ "label": { "text": "Received", "key": "wireguard.received" }, "field": "rx", "format": "bytes" },
+							{ "label": { "text": "Sent", "key": "wireguard.sent" }, "field": "tx", "format": "bytes" },
+							{ "label": { "text": "Allowed IPs", "key": "wireguard.allowed_ips" }, "field": "allowed_ips", "empty": { "text": "none", "key": "wireguard.none" } }
+						]
+					}
+				]
+			},
+			"rowActions": [
+				{ "action": "export", "on": "children" },
+				{ "action": "import", "on": "all" }
+			]
+		}
+	]
+}

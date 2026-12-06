@@ -1,0 +1,39 @@
+{
+	"sewr": 2,
+	"id": "cname",
+	"guards": {
+		"dnsmasq": { "file": "/usr/sbin/dnsmasq" },
+		"config": { "uci": "dhcp" }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["dnsmasq", "config"],
+			"title": { "text": "DNS aliases", "key": "cname.dns_aliases" },
+			"intro": { "text": "Other names for hosts the router's DNS server (dnsmasq) knows: an alias answers with its target's addresses. The target must be a name dnsmasq answers itself, from DHCP, the hosts file or a static lease, not one it forwards.", "key": "cname.other_names_for_hosts_the_routers" },
+			"group": "Network",
+			"order": 60,
+			"blocks": [{ "type": "form" }],
+			"form": {
+				"config": "dhcp",
+				"sections": [
+					{
+						"title": { "text": "Aliases", "key": "cname.aliases" },
+						"type": "cname",
+						"rowTitle": { "option": "cname", "fallback": { "text": "New alias", "key": "cname.new_alias" } },
+						"summary": [{ "option": "target", "label": { "text": "for", "key": "cname.for" } }],
+						"add": { "label": { "text": "Add an alias", "key": "cname.add_an_alias" } },
+						"remove": true,
+						"empty": { "text": "No aliases.", "key": "cname.no_aliases" },
+						"fields": [
+							{ "option": "cname", "label": { "text": "Alias", "key": "cname.alias" }, "type": "text", "required": true, "validate": "hostname", "unique": true,
+								"placeholder": "files.lan", "help": { "text": "The new name.", "key": "cname.the_new_name" } },
+							{ "option": "target", "label": { "text": "Target", "key": "cname.target" }, "type": "text", "required": true, "validate": "hostname",
+								"placeholder": "nas.lan", "help": { "text": "The host it stands for.", "key": "cname.the_host_it_stands_for" } }
+						]
+					}
+				]
+			}
+		}
+	]
+}

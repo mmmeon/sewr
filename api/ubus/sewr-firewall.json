@@ -1,0 +1,238 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-firewall",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-firewall",
+	"description": "The firewall's custom rules (fw4 include sections): their files, a new file for the page to stage as an include's path and apply with rollback, and fw4's own check of the firewall config as the session has it staged.",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"version": { "type": "string", "pattern": "^[0-9]+-[0-9a-f]{8}$" },
+		"lines": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 4096 } }
+	},
+	"methods": {
+		"include": {
+			"description": "An include's file: one write_include made, one in /etc/nftables.d (fw4 includes those anyway), or a path an include section of the committed firewall config names.",
+			"acl": [ { "group": "sewr-settings", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in sewr 0.1.7; the Firewall page's editor of an include's file uses it.",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"required": [ "path" ],
+				"properties": { "path": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "text",
+						"type": "object",
+						"required": [ "text", "version", "exists", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"text": { "type": "string" },
+							"version": { "$ref": "#/$defs/version" },
+							"exists": { "type": "boolean" },
+							"max": { "const": 32768, "description": "Bytes write_include takes." }
+						}
+					},
+					{
+						"title": "path",
+						"description": "A path the method doesn't read: nothing read.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "path" } }
+					},
+					{
+						"title": "unreadable",
+						"description": "Not a file, a dangling link, over 32769 bytes, a file or directory that isn't root's or that others may write, or a link out of its own directory: nothing read.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unreadable" }, "max": { "const": 32768 } }
+					}
+				]
+			},
+			"statuses": [ { "status": 2, "name": "INVALID_ARGUMENT", "when": "path isn't a string" } ],
+			"refused": [
+				{ "code": "path", "when": "not a file write_include made, one in /etc/nftables.d, or one the committed config's includes name" },
+				{ "code": "unreadable", "when": "not a file, over 32769 bytes (max: what write_include takes), a file or directory not root's or writable by others, or a link out of its directory" }
+			],
+			"errors": []
+		},
+		"write_include": {
+			"description": "Writes the text to a new file in /etc/sewr/nftables, never over one in use, for the page to stage as an include's path: the apply's rollback puts the old path back, whose file is untouched.",
+			"acl": [ { "group": "sewr-settings", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in sewr 0.1.7; the Firewall page's editor of an include's file uses it.",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "text" ],
+				"properties": {
+					"text": { "type": "string", "description": "nftables rules, at most 32768 bytes with a line break added; no control characters but tabs." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "written",
+						"type": "object",
+						"required": [ "path", "version" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string", "pattern": "^/etc/sewr/nftables/[0-9a-f]{32}\\.nft$" },
+							"version": { "$ref": "#/$defs/version" }
+						}
+					},
+					{
+						"title": "invalid_line",
+						"description": "A line with a control character: nothing written. line: from 1.",
+						"type": "object",
+						"required": [ "refused", "line" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid_line" }, "line": { "type": "integer", "minimum": 1 } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "text missing, or over 32768 bytes as written" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the directory or /etc/sewr isn't root's alone, or the file can't be written" }
+			],
+			"refused": [ { "code": "invalid_line", "when": "a line with a control character (line: from 1)" } ],
+			"errors": [],
+			"notes": [ "Written 0600, /etc/sewr and its directory made 0700 if they aren't there. Files there are removed unless the committed config names them, a session stages them, an apply waiting for its confirm would roll back to them or a history record names them; of the rest the newest 16 under a day old stay." ]
+		},
+		"check": {
+			"description": "fw4's ruleset from the firewall config as the session has it staged, checked by nft -c (nothing loaded): nft's errors and fw4's warnings.",
+			"acl": [ { "group": "sewr-settings", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in sewr 0.1.7.",
+			"effects": [ "long-running" ],
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "passes",
+						"type": "object",
+						"required": [ "ok", "warnings" ],
+						"additionalProperties": false,
+						"properties": { "ok": { "const": true }, "warnings": { "$ref": "#/$defs/lines", "description": "fw4's warnings, without its [!] mark." } }
+					},
+					{
+						"title": "fails",
+						"description": "nft (or fw4, with an error of its own) refuses the ruleset: a reload leaves the running rules in place, a start (boot) leaves no firewall.",
+						"type": "object",
+						"required": [ "ok", "errors", "warnings" ],
+						"additionalProperties": false,
+						"properties": { "ok": { "const": false }, "errors": { "$ref": "#/$defs/lines" }, "warnings": { "$ref": "#/$defs/lines" } }
+					},
+					{
+						"title": "busy",
+						"description": "Another check is running.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+					},
+					{
+						"title": "unavailable",
+						"description": "nft can't check here (no netlink access, as in a container); fw4's warnings still given.",
+						"type": "object",
+						"required": [ "refused", "warnings" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unavailable" }, "warnings": { "$ref": "#/$defs/lines" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "no session of 32 hex digits" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "its directory isn't root's alone, or fw4 or nft couldn't be run (not run, timed out, killed) or failed without saying why: nothing known of the ruleset" }
+			],
+			"refused": [
+				{ "code": "busy", "when": "another check is running" },
+				{ "code": "unavailable", "when": "nft has no netlink access here" }
+			],
+			"errors": [],
+			"notes": [ "fw4 runs as a child (ucode -T /usr/share/sewr/fw4-check.uc), then nft -c, through rpcd's file exec; about a second each on a router." ]
+		},
+		"check_include": {
+			"description": "check's, with one include as the page edits it standing in (its text in a file of the check's own): the section named, or with no section a new include after the others; the answer says whether the ruleset includes it. The write group's: nft reads what the text includes, as root, and quotes it in its errors.",
+			"acl": [ { "group": "sewr-settings", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New with the Firewall page's editor of an include's file.",
+			"effects": [ "long-running" ],
+			"args": {
+				"type": "object",
+				"required": [ "type", "text" ],
+				"properties": {
+					"type": { "type": "string", "enum": [ "nftables", "script" ], "description": "Its type." },
+					"text": { "type": "string", "description": "The edited include's file text, as write_include takes it (at most 32768 bytes with a line break added; no control characters but tabs), in a file of the check's own directory." },
+					"section": { "type": "string", "pattern": "^([A-Za-z0-9_]{1,64})?$", "description": "The include section it stands in for; none: a new include after the others (fw4's warnings call it @include[new])." },
+					"position": { "type": "string", "pattern": "^([a-z]{1,16}-[a-z]{1,16})?$", "description": "Its position as fw4 takes it (chain-append and the like); empty: unset." },
+					"chain": { "type": "string", "pattern": "^([a-zA-Z_.][a-zA-Z0-9/_.-]{0,63})?$", "description": "Its chain; empty: unset." },
+					"enabled": { "type": "string", "enum": [ "", "0", "1" ], "description": "Whether it's on; empty: unset (on)." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "passes",
+						"type": "object",
+						"required": [ "ok", "warnings" ],
+						"additionalProperties": false,
+						"properties": { "ok": { "const": true }, "warnings": { "$ref": "#/$defs/lines", "description": "fw4's warnings, without its [!] mark." }, "included": { "type": "boolean", "description": "With an edited include: whether fw4's ruleset includes it (not left out as off, without a chain it needs or in one fw4 doesn't make, and the like)." }, "file": { "type": "string", "description": "With an edited include: the file its text was checked in, as nft's errors name it." } }
+					},
+					{
+						"title": "fails",
+						"description": "nft (or fw4, with an error of its own) refuses the ruleset: a reload leaves the running rules in place, a start (boot) leaves no firewall.",
+						"type": "object",
+						"required": [ "ok", "errors", "warnings" ],
+						"additionalProperties": false,
+						"properties": { "ok": { "const": false }, "errors": { "$ref": "#/$defs/lines" }, "warnings": { "$ref": "#/$defs/lines" }, "included": { "type": "boolean", "description": "With an edited include: whether fw4's ruleset includes it." }, "file": { "type": "string", "description": "With an edited include: the file its text was checked in." } }
+					},
+					{
+						"title": "busy",
+						"description": "Another check is running.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+					},
+					{
+						"title": "unavailable",
+						"description": "nft can't check here (no netlink access, as in a container); fw4's warnings still given.",
+						"type": "object",
+						"required": [ "refused", "warnings" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unavailable" }, "warnings": { "$ref": "#/$defs/lines" }, "included": { "type": "boolean", "description": "With an edited include: whether fw4's ruleset includes it." }, "file": { "type": "string", "description": "With an edited include: the file its text was checked in." } }
+					},
+					{
+						"title": "invalid line",
+						"description": "The edited include's text has a control character on this line (from 1).",
+						"type": "object",
+						"required": [ "refused", "line" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid_line" }, "line": { "type": "integer", "minimum": 1 } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "no session of 32 hex digits, or an argument wrong (text not a string or over 32768 bytes as written, a section, type, position, chain or enabled that isn't one)" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "its directory isn't root's alone, or fw4 or nft couldn't be run (not run, timed out, killed) or failed without saying why: nothing known of the ruleset" }
+			],
+			"refused": [
+				{ "code": "busy", "when": "another check is running" },
+				{ "code": "unavailable", "when": "nft has no netlink access here" },
+				{ "code": "invalid_line", "when": "the edited include's text has a control character on a line (line: from 1)" }
+			],
+			"errors": [],
+			"notes": [ "fw4 runs as a child (ucode -T /usr/share/sewr/fw4-check.uc), then nft -c, through rpcd's file exec; about a second each on a router." ]
+		}
+	}
+}

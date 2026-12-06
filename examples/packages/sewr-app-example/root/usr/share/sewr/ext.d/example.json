@@ -1,0 +1,52 @@
+{
+	"sewr": 2,
+	"id": "example",
+	"guards": {
+		"plugin": { "ubus": "example-sewr" },
+		"ntpd": { "file": "/usr/sbin/ntpd" }
+	},
+	"sources": {
+		"clock": {
+			"object": "example-sewr", "method": "status",
+			"parse": { "as": "json", "path": [] },
+			"poll": 10
+		},
+		"servers": {
+			"object": "example-sewr", "method": "status",
+			"parse": { "as": "json", "path": ["servers"] }
+		}
+	},
+	"actions": {
+		"sync": {
+			"label": { "text": "Set the clock now", "key": "example.set_the_clock_now" },
+			"call": { "object": "example-sewr", "method": "sync" },
+			"needs": ["servers"],
+			"unavailable": { "text": "No NTP servers: add some on the System page.", "key": "example.no_ntp_servers_add_some_on" },
+			"done": { "text": "A server answered with its time, which ntpd takes the clock from.", "key": "example.a_server_answered_with_its_time" },
+			"refresh": ["clock"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["plugin", "ntpd"],
+			"title": { "text": "Clock", "key": "example.clock" },
+			"intro": { "text": "The router's clock, and setting it from the NTP servers now rather than waiting for the next poll. The servers are set on the System page.", "key": "example.the_routers_clock_and_setting_it" },
+			"group": "System",
+			"order": 60,
+			"blocks": [
+				{
+					"type": "values",
+					"source": "clock",
+					"row": "first",
+					"items": [
+						{ "label": { "text": "Router time", "key": "example.router_time" }, "field": "now", "format": "time" },
+						{ "label": { "text": "Kept by NTP", "key": "example.kept_by_ntp" }, "field": "enabled", "map": { "true": { "text": "Yes", "key": "example.yes" }, "false": { "text": "No", "key": "example.no" } } },
+						{ "label": { "text": "NTP servers", "key": "example.ntp_servers" }, "field": "servers", "empty": { "text": "none", "key": "example.none" } }
+					]
+				},
+				{ "type": "actions", "actions": ["sync"] }
+			]
+		}
+	]
+}

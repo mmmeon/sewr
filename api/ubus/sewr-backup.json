@@ -1,0 +1,847 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-backup",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-backup",
+	"description": "Configuration backup (sysupgrade -b, with the installed packages' list as -k adds it) handed out in chunks, restore of an uploaded backup after checking what it holds, factory reset, /etc/sysupgrade.conf, the packages' list a restore or a flash with -k left, and raw flash partitions (/dev/mtdblockN) handed out in chunks. Files travel as base64. One command runs at a time; after a restore or reset everything that would run one answers restarting.",
+	"see": [ "procedures.md#backup", "procedures.md#uploads" ],
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+		"version": { "type": "string", "pattern": "^[0-9]+-[0-9a-f]{8}$" },
+		"incomplete": {
+			"title": "incomplete",
+			"description": "Not all of the upload's bytes are there yet: nothing done.",
+			"type": "object",
+			"required": [ "refused", "received", "size" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "incomplete" }, "received": { "type": "integer", "minimum": 0 }, "size": { "type": "integer", "minimum": 1 } }
+		},
+		"busy": {
+			"title": "busy",
+			"description": "A command of this object runs (a backup, a check, a restore): nothing done; try again.",
+			"type": "object",
+			"required": [ "refused", "what" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+		},
+		"restarting": {
+			"title": "restarting",
+			"description": "A restore or reset ran: nothing more runs (checked before anything but the arguments). rebooting false: the reboot failed, restart the router.",
+			"type": "object",
+			"required": [ "refused", "rebooting" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "restarting" }, "rebooting": { "type": "boolean" } }
+		},
+		"listing": {
+			"title": "listing",
+			"description": "What the archive holds; valid: something to restore and nothing rejected.",
+			"type": "object",
+			"required": [ "size", "files", "rejected", "valid" ],
+			"additionalProperties": false,
+			"properties": {
+				"size": { "type": "integer", "description": "Bytes of the archive." },
+				"files": {
+					"type": "array",
+					"maxItems": 4096,
+					"items": {
+						"type": "object",
+						"required": [ "path", "type", "size" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"type": { "enum": [ "file", "directory", "symlink" ] },
+							"size": { "type": "integer" },
+							"target": { "type": "string", "description": "A symlink's." }
+						}
+					}
+				},
+				"rejected": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [ "path", "why" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"why": {
+								"enum": [
+									"unreadable_name",
+									"absolute",
+									"dotdot",
+									"outside_etc",
+									"volatile",
+									"hard_link",
+									"special",
+									"setuid",
+									"under_symlink",
+									"is_directory",
+									"not_directory",
+									"dead_link",
+									"left_out",
+									"unreadable_target"
+								],
+								"description": "unreadable_name, absolute (an absolute path), dotdot (a path with ..), outside_etc (a directory entry outside etc/; older routers: any path outside etc/ their keep list didn't cover), volatile (under /proc, /sys, /dev, /tmp or /var, or led there by the router's own symlinks), hard_link, special (not a file, directory or symlink), setuid (or setgid), under_symlink (under a symlink of the archive, or with the name of one), is_directory (a file or symlink where the router has a directory, or the archive made one earlier, as an entry or the parent of one: tar stops there), not_directory (under a file, the router's or an earlier entry of the archive: tar stops there), dead_link (a path through a symlink of the router that leads nowhere: the archive may make its target first), left_out (under overlay/ or a package database, lib/apk/db, lib/apk/packages or usr/lib/opkg, which sysupgrade -o -b leaves out of a backup), unreadable_target (a link's)."
+							}
+						}
+					},
+					"description": "The entries that make it refuse the archive: each path and why, a code."
+				},
+				"kept": { "$ref": "#/$defs/kept" },
+				"outside": { "$ref": "#/$defs/outside" },
+				"valid": { "type": "boolean" }
+			}
+		},
+		"kept": {
+			"type": "array",
+			"items": { "type": "string" },
+			"description": "Paths of files (in files) outside etc/ that restoring writes because the router's live keep list covers them (/etc/sysupgrade.conf and /lib/upgrade/keep.d/*, as sysupgrade reads them: a path, a directory and everything under it, or a shell glob; never a list inside the archive), or an installed package's settings file does (/lib/apk/packages/*.conffiles_static, which sysupgrade -b saves when changed). restore checks them again. Missing from older routers, which refused every path outside etc/."
+		},
+		"outside": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "path", "exists" ],
+				"additionalProperties": false,
+				"properties": {
+					"path": { "type": "string", "description": "As in files." },
+					"exists": { "type": "boolean", "description": "The router has this path now: restoring replaces it." },
+					"package": { "type": "string", "description": "The installed package whose file it is (/lib/apk/packages/*.list)." }
+				}
+			},
+			"description": "Files (in files) outside etc/ that nothing covers (not kept): sysupgrade -r restores them, and so does restore, only when it is sent exactly these paths as outside. Missing from older routers, which refused them (outside_etc)."
+		},
+		"unreadable": {
+			"title": "invalid",
+			"description": "Not an archive this reads: why, a code (detail: tar's message for not_tar).",
+			"type": "object",
+			"required": [ "size", "invalid" ],
+			"additionalProperties": false,
+			"properties": {
+				"size": { "type": "integer" },
+				"invalid": {
+					"enum": [ "not_gzip", "not_busybox_tar", "too_slow", "too_long", "not_tar", "unreadable_entry", "empty" ],
+					"description": "not_gzip, not_busybox_tar (the router's tar isn't busybox's: restore with LuCI or SSH), too_slow (8 s, twice), too_long (more listing than rpcd hands back), not_tar (detail: tar's message), unreadable_entry (a line this can't read: another format, an odd owner, a line break in a name), empty."
+				},
+				"detail": { "type": "string", "maxLength": 300 }
+			}
+		},
+		"hostname": {
+			"title": "hostname",
+			"description": "Not the router's host name (reset_info has it): nothing done.",
+			"type": "object",
+			"required": [ "refused" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "hostname" } }
+		}
+	},
+	"methods": {
+		"backup": {
+			"description": "Makes a backup (sysupgrade -b; with packages, sysupgrade -k -b) for this session to read with backup_read, and lists what it holds.",
+			"acl": [ { "group": "private-sewr-secret-backup", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"properties": {
+					"packages": {
+						"type": "boolean",
+						"description": "Add the installed packages' list as sysupgrade -k does: etc/backup/installed_packages.txt, a line per package, its name, a tab and rom, overlay or unknown. Nothing reinstalls from it on its own (package_list reads it back)."
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "made",
+						"type": "object",
+						"required": [ "id", "size", "files", "rejected", "valid" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"size": { "type": "integer" },
+							"files": { "$ref": "#/$defs/listing/properties/files" },
+							"rejected": { "$ref": "#/$defs/listing/properties/rejected" },
+							"kept": { "$ref": "#/$defs/kept" },
+							"outside": { "$ref": "#/$defs/outside" },
+							"valid": { "type": "boolean" }
+						}
+					},
+					{
+						"title": "made_unread",
+						"description": "Made, but its listing couldn't be read; it can still be downloaded.",
+						"type": "object",
+						"required": [ "id", "size", "invalid" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"size": { "type": "integer" },
+							"invalid": {
+								"enum": [ "not_gzip", "not_busybox_tar", "too_slow", "too_long", "not_tar", "unreadable_entry", "empty" ],
+								"description": "not_gzip, not_busybox_tar (the router's tar isn't busybox's: restore with LuCI or SSH), too_slow (8 s, twice), too_long (more listing than rpcd hands back), not_tar (detail: tar's message), unreadable_entry (a line this can't read: another format, an odd owner, a line break in a name), empty."
+							},
+							"detail": { "type": "string", "maxLength": 300 }
+						}
+					},
+					{
+						"title": "too_big",
+						"description": "Over 16 MiB: removed.",
+						"type": "object",
+						"required": [ "refused", "size", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_big" }, "size": { "type": "integer" }, "max": { "const": 16777216 } }
+					},
+					{
+						"title": "no_packages",
+						"description": "packages asked for, and the router has neither apk's /lib/apk/packages nor opkg's /usr/lib/opkg/info (sysupgrade -k would fail): nothing done.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "no_packages" } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{
+						"title": "busy",
+						"description": "Another session's backup is there, not yet read to the end, discarded or expired: nothing done; try again later.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "const": "session" } }
+					},
+					{ "$ref": "#/$defs/restarting" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "packages isn't a boolean" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "the archive was gone before it was listed" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the directory isn't root-only, sysupgrade -b failed, or tar couldn't be run" }
+			],
+			"refused": [
+				{ "code": "too_big", "when": "the backup is over 16 MiB (removed)" },
+				{ "code": "no_packages", "when": "packages, and no package database to list" },
+				{ "code": "restarting", "when": "after a restore or reset" },
+				{ "code": "busy", "when": "another command of this object runs (what: command), or another session's backup is there, not yet read to the end, discarded or expired (what: session; the session's own is replaced)" }
+			],
+			"errors": [ { "at": "/detail", "when": "tar's message, when the backup's own listing is not_tar" } ],
+			"notes": [ "The backup holds password hashes and keys. It's removed once read to the end, by backup_discard, or after 5 minutes untouched." ],
+			"see": [ "procedures.md#backup" ]
+		},
+		"backup_read": {
+			"description": "Up to 256 KiB of the backup from offset, as base64.",
+			"acl": [ { "group": "private-sewr-secret-backup", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"required": [ "id", "offset" ],
+				"properties": { "id": { "type": "string" }, "offset": { "type": "integer", "minimum": 0 }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"type": "object",
+				"required": [ "data", "offset", "next", "size", "end" ],
+				"additionalProperties": false,
+				"properties": {
+					"data": { "type": "string", "description": "Base64 of up to 262144 bytes ('' at the end)." },
+					"offset": { "type": "integer", "description": "Where data starts: the offset asked for." },
+					"next": { "type": "integer", "description": "Where what follows starts: the offset to ask for next." },
+					"size": { "type": "integer", "description": "Bytes of the whole backup (backup's size)." },
+					"end": { "type": "boolean", "description": "The last chunk (next is size): the backup is removed now." }
+				}
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id or offset missing, or a negative offset" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's backup, gone, or offset past its end" }
+			],
+			"refused": [],
+			"errors": [],
+			"see": [ "procedures.md#backup" ]
+		},
+		"backup_discard": {
+			"description": "Removes the caller's backup before it was read to the end.",
+			"acl": [ { "group": "private-sewr-secret-backup", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": { "type": "object", "required": [ "discarded" ], "additionalProperties": false, "properties": { "discarded": { "const": true } } },
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's backup, or gone" }
+			],
+			"refused": [],
+			"errors": []
+		},
+		"upload_info": {
+			"description": "The limits of an upload, and the upload there is (after a reload of the page).",
+			"acl": [ { "group": "sewr-backup", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "max", "chunk", "idle" ],
+				"additionalProperties": false,
+				"properties": {
+					"max": { "const": 2097152, "description": "Bytes of an upload at most." },
+					"chunk": { "const": 36864, "description": "Bytes of a chunk at most." },
+					"idle": { "const": 300, "description": "Seconds an upload stays untouched before it's removed." },
+					"upload": {
+						"type": "object",
+						"description": "The caller's upload.",
+						"required": [ "id", "received", "size", "checked" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"size": { "type": "integer", "description": "The whole file's bytes, as the first chunk said." },
+							"checked": { "type": "boolean", "description": "Checked valid since its last chunk: restore takes it." }
+						}
+					},
+					"other_upload": {
+						"type": "object",
+						"description": "Another session's upload is there (a new upload replaces it).",
+						"required": [ "received" ],
+						"additionalProperties": false,
+						"properties": { "received": { "type": "integer" } }
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"upload": {
+			"description": "A chunk of a backup to restore: offset 0 (with size) starts a new upload, any other adds to upload id at its end. At most 2 MiB.",
+			"acl": [ { "group": "sewr-backup", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "offset", "data" ],
+				"properties": {
+					"id": { "type": "string", "description": "Every chunk but the first." },
+					"offset": { "type": "integer", "minimum": 0 },
+					"size": { "type": "integer", "minimum": 1, "description": "The whole file's bytes: required with the first chunk (offset 0), at least its bytes; no chunk may go past it." },
+					"data": { "type": "string", "maxLength": 49156, "pattern": "^[A-Za-z0-9+/]+={0,2}$", "description": "Base64 of 1 to 36864 bytes." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "added",
+						"type": "object",
+						"required": [ "id", "received", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"max": { "const": 2097152 }
+						}
+					},
+					{
+						"title": "too_big",
+						"description": "size past 2 MiB: the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_big" }, "max": { "const": 2097152 } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/restarting" }
+				]
+			},
+			"statuses": [
+				{
+					"status": 2,
+					"name": "INVALID_ARGUMENT",
+					"when": "offset or data missing, data isn't base64 of 1-36864 bytes, the first chunk without size (or a size under its bytes), not at the upload's end or past size, or no session (not called through uhttpd)"
+				},
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload (any more)" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "it can't be stored" }
+			],
+			"refused": [
+				{ "code": "too_big", "when": "size past 2 MiB (the upload is gone)" },
+				{ "code": "restarting", "when": "after a restore or reset" },
+				{ "code": "busy", "when": "another command of this object runs" }
+			],
+			"errors": [],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"discard": {
+			"description": "Removes the caller's upload (a cancelled or failed one).",
+			"acl": [ { "group": "sewr-backup", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "discarded",
+						"type": "object",
+						"required": [ "discarded" ],
+						"additionalProperties": false,
+						"properties": { "discarded": { "const": true } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/restarting" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload" }
+			],
+			"refused": [ { "code": "restarting", "when": "after a restore or reset" }, { "code": "busy", "when": "a check or restore of it runs" } ],
+			"errors": [],
+			"notes": [ "busy: the upload stays; try again." ]
+		},
+		"check_upload": {
+			"description": "Lists the uploaded archive (busybox tar -tvzf and -tzf, nothing extracted) and what restoring would refuse.",
+			"acl": [ { "group": "sewr-backup", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "$ref": "#/$defs/listing" },
+					{ "$ref": "#/$defs/unreadable" },
+					{ "$ref": "#/$defs/incomplete" },
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/restarting" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or its file is gone" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "tar couldn't be run" }
+			],
+			"refused": [
+				{ "code": "incomplete", "when": "not all of the upload's bytes are there" },
+				{ "code": "restarting", "when": "after a restore or reset" },
+				{ "code": "busy", "when": "another command of this object runs" }
+			],
+			"errors": [ { "at": "/detail", "when": "not_tar: tar's message" } ],
+			"notes": [ "Only an upload checked valid since its last chunk can be restored." ],
+			"see": [ "procedures.md#backup" ]
+		},
+		"restore": {
+			"description": "Restores the checked upload (sysupgrade -r), answers, then reboots. Files outside etc/ that nothing covers (check_upload's outside) only when outside lists exactly those paths.",
+			"acl": [ { "group": "sewr-backup", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent", "reboots" ],
+			"args": {
+				"type": "object",
+				"required": [ "id", "hostname" ],
+				"properties": {
+					"id": { "type": "string" },
+					"hostname": { "type": "string", "minLength": 1, "description": "The router's host name, as the user typed it (reset_info has it)." },
+					"outside": { "type": "array", "items": { "type": "string" }, "description": "The paths of the files outside etc/ that the user was shown and confirmed (check_upload's outside, path each): they're written too. Refused (outside) unless it is exactly the upload's current set; none for an upload with none." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "restored",
+						"type": "object",
+						"required": [ "restored", "rebooting" ],
+						"additionalProperties": false,
+						"properties": { "restored": { "const": true }, "rebooting": { "const": true } }
+					},
+					{
+						"title": "unchecked",
+						"description": "Not checked valid since its last chunk, or a path it let in now leads into /proc, /sys, /dev, /tmp or /var through the router's own symlinks: check it first.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unchecked" } }
+					},
+					{
+						"title": "not_kept",
+						"description": "A file outside etc/ that check_upload let in (kept) isn't covered by the keep list any more: nothing done, and the upload has to be checked again.",
+						"type": "object",
+						"required": [ "refused", "paths" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "not_kept" }, "paths": { "type": "array", "items": { "type": "string" } } }
+					},
+					{
+						"title": "outside",
+						"description": "The upload has files outside etc/ that nothing covers (check_upload's outside, paths here) and outside wasn't exactly their paths: nothing done; the check stands.",
+						"type": "object",
+						"required": [ "refused", "paths" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "outside" }, "paths": { "type": "array", "items": { "type": "string" } } }
+					},
+					{
+						"title": "failed",
+						"type": "object",
+						"required": [ "restored", "failed", "output" ],
+						"additionalProperties": false,
+						"properties": { "restored": { "const": false }, "failed": { "const": true }, "output": { "type": "string", "maxLength": 300 } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/restarting" },
+					{ "$ref": "#/$defs/hostname" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id or hostname missing or empty, or outside not an array of strings" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "rpcd's 30 s ran out: it may be restoring and rebooting; wait for the router to go away"
+				}
+			],
+			"refused": [
+				{ "code": "restarting", "when": "after a restore or reset (checked first)" },
+				{ "code": "hostname", "when": "not the router's host name" },
+				{ "code": "busy", "when": "another command of this object runs" },
+				{ "code": "unchecked", "when": "not checked valid since its last chunk, or the router's symlinks now lead a path of it into a volatile directory or nowhere, or a file of it is now a directory (checked again here)" },
+				{ "code": "not_kept", "when": "a kept path outside etc/ is no longer covered by the live keep list (read again here)" },
+				{ "code": "outside", "when": "outside isn't exactly the paths of the files outside etc/ nothing covers (paths: the current ones)" }
+			],
+			"errors": [ { "at": "/output", "when": "sysupgrade -r failed: its output" } ],
+			"notes": [ "No answer (or TIMEOUT) after this call means the router is restarting. The files it overwrote are gone: there's no undo." ],
+			"see": [ "procedures.md#backup" ]
+		},
+		"package_list": {
+			"description": "The installed packages' list sysupgrade -k left in /etc/backup/installed_packages.txt (a restore of a backup made with it, or a flash with -k), with whether each package is installed now.",
+			"acl": [ { "group": "sewr-backup", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "none",
+						"type": "object",
+						"required": [ "exists" ],
+						"additionalProperties": false,
+						"properties": { "exists": { "const": false } }
+					},
+					{
+						"title": "list",
+						"type": "object",
+						"required": [ "exists", "time", "packages", "skipped" ],
+						"additionalProperties": false,
+						"properties": {
+							"exists": { "const": true },
+							"time": { "type": "integer", "description": "The file's modification time (Unix seconds): when sysupgrade wrote it, as a restore keeps it." },
+							"packages": {
+								"type": "array",
+								"maxItems": 4096,
+								"items": {
+									"type": "object",
+									"required": [ "name", "from", "installed" ],
+									"additionalProperties": false,
+									"properties": {
+										"name": { "type": "string" },
+										"from": { "enum": [ "rom", "overlay", "unknown" ], "description": "rom: it came with the image the list was made on (even if upgraded since); overlay: installed later; unknown: that router had no overlay to tell." },
+										"installed": { "type": "boolean", "description": "Installed now (/lib/apk/packages/NAME.list, or opkg's control file)." }
+									}
+								},
+								"description": "By name."
+							},
+							"skipped": { "type": "integer", "minimum": 0, "description": "Lines that aren't a package name, a tab and rom, overlay or unknown (or repeat a name)." }
+						}
+					},
+					{
+						"title": "unreadable",
+						"description": "Not a regular file, or over 256 KiB: nothing read.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unreadable" }, "max": { "const": 262144 } }
+					}
+				]
+			},
+			"statuses": [],
+			"refused": [ { "code": "unreadable", "when": "not a regular file, or over 256 KiB" } ],
+			"errors": [],
+			"notes": [ "Nothing on the router reinstalls from the list: installing what's missing is sewr-packages' install, by name (the list has no versions or repositories)." ],
+			"see": [ "procedures.md#backup" ]
+		},
+		"forget_package_list": {
+			"description": "Removes /etc/backup/installed_packages.txt, the list package_list reads, so its offer goes; nothing else is touched. Only a regular file root owns is removed.",
+			"acl": [ { "group": "sewr-backup", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"properties": { "time": { "type": "integer", "description": "package_list's time: removed only if the file's modification time is still that." }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "removed",
+						"type": "object",
+						"required": [ "removed" ],
+						"additionalProperties": false,
+						"properties": { "removed": { "type": "boolean", "description": "false: there was no list." } }
+					},
+					{
+						"title": "not_file",
+						"description": "Not a regular file root owns: left as it is.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "not_file" } }
+					},
+					{
+						"title": "changed",
+						"description": "Another list than the one package_list said (time): left as it is.",
+						"type": "object",
+						"required": [ "refused", "time" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "changed" }, "time": { "type": "integer" } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/restarting" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "time not an integer" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "it couldn't be removed" }
+			],
+			"refused": [ { "code": "not_file", "when": "not a regular file root owns" }, { "code": "changed", "when": "time given, and the file's modification time isn't it" }, { "code": "busy", "when": "a backup (which may write the list) or another command runs" }, { "code": "restarting", "when": "after a restore or reset" } ],
+			"errors": [],
+			"notes": [ "Nothing installed is removed: only the list, and with it the offer to install what it has." ],
+			"see": [ "procedures.md#backup" ]
+		},
+		"flash_list": {
+			"description": "The flash partitions /proc/mtd lists (all of them, as LuCI's Save mtdblock contents offers), and whether each can be read and is mounted.",
+			"acl": [ { "group": "sewr-backup", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "partitions" ],
+				"additionalProperties": false,
+				"properties": {
+					"partitions": {
+						"type": "array",
+						"maxItems": 64,
+						"description": "In /proc/mtd's order; none without /proc/mtd (x86, eMMC, a container).",
+						"items": {
+							"type": "object",
+							"required": [ "index", "name", "size", "erasesize", "readable" ],
+							"additionalProperties": false,
+							"properties": {
+								"index": { "type": "integer", "minimum": 0, "description": "N of mtdN (/dev/mtdblockN)." },
+								"name": { "type": "string" },
+								"size": { "type": "integer", "minimum": 0, "description": "Bytes, as /proc/mtd says." },
+								"erasesize": { "type": "integer", "minimum": 0 },
+								"readable": { "type": "boolean", "description": "/dev/mtdblockN is a block device: flash_read reads it." },
+								"mounted": { "enum": [ "rw", "ro" ], "description": "Mounted (directly, or UBI on it), read-write or read-only: a copy of one mounted read-write may be caught between writes." }
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"see": [ "procedures.md#backup" ]
+		},
+		"flash_read": {
+			"description": "Up to 256 KiB of a flash partition (/dev/mtdblockN, read only) from offset, as base64.",
+			"acl": [ { "group": "private-sewr-secret-backup", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"required": [ "index", "offset" ],
+				"properties": {
+					"index": { "type": "integer", "minimum": 0, "description": "flash_list's index." },
+					"offset": { "type": "integer", "minimum": 0 },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"type": "object",
+				"required": [ "data", "offset", "next", "size", "end" ],
+				"additionalProperties": false,
+				"properties": {
+					"data": { "type": "string", "description": "Base64 of up to 262144 bytes ('' at the end)." },
+					"offset": { "type": "integer", "description": "Where data starts: the offset asked for." },
+					"next": { "type": "integer", "description": "Where what follows starts: the offset to ask for next." },
+					"size": { "type": "integer", "description": "Bytes of the whole partition (flash_list's size)." },
+					"end": { "type": "boolean", "description": "The last chunk (next is size)." }
+				}
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "index or offset missing or negative" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such partition in /proc/mtd, no block device for it, or offset past its end" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the read failed (a NAND page past its error correction, say)" }
+			],
+			"refused": [],
+			"errors": [],
+			"notes": [ "A partition can hold the settings (rootfs_data), calibration data and keys: keep a copy private. Nothing here writes flash." ],
+			"see": [ "procedures.md#backup" ]
+		},
+		"reset_info": {
+			"description": "Whether factory_reset can run here, and the host name restore and factory_reset take.",
+			"acl": [ { "group": "sewr-backup", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "supported", "hostname" ],
+				"additionalProperties": false,
+				"properties": {
+					"supported": { "type": "boolean", "description": "/ is the overlay on rootfs_data and firstboot is there." },
+					"hostname": { "type": "string" }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"factory_reset": {
+			"description": "Erases the settings (firstboot -r -y) and reboots, given the router's host name.",
+			"acl": [ { "group": "sewr-backup", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent", "reboots" ],
+			"args": {
+				"type": "object",
+				"required": [ "hostname" ],
+				"properties": { "hostname": { "type": "string", "minLength": 1 }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "title": "reset", "type": "object", "required": [ "reset" ], "additionalProperties": false, "properties": { "reset": { "const": true } } },
+					{
+						"title": "failed",
+						"type": "object",
+						"required": [ "reset", "output" ],
+						"additionalProperties": false,
+						"properties": { "reset": { "const": false }, "output": { "type": "string", "maxLength": 300 } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/restarting" },
+					{ "$ref": "#/$defs/hostname" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "hostname missing or empty" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out: it may be resetting; wait for the router to go away" },
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "no overlay on rootfs_data (ext4 images, containers): nothing runs" }
+			],
+			"refused": [
+				{ "code": "restarting", "when": "after a restore or reset (checked first)" },
+				{ "code": "hostname", "when": "not the router's host name" },
+				{ "code": "busy", "when": "another command of this object runs" }
+			],
+			"errors": [ { "at": "/output", "when": "firstboot failed: its output" } ],
+			"notes": [ "No answer may come: the router is rebooting." ]
+		},
+		"keep": {
+			"description": "/etc/sysupgrade.conf (extra files a backup keeps) and its version.",
+			"acl": [ { "group": "private-sewr-secret-backup", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"type": "object",
+						"required": [ "text", "version", "exists", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"text": { "type": "string" },
+							"version": { "$ref": "#/$defs/version" },
+							"exists": { "type": "boolean" },
+							"max": { "const": 16384, "description": "Bytes set_keep takes." }
+						},
+						"title": "text"
+					},
+					{
+						"title": "unreadable",
+						"description": "Not a file, a dangling link, or over 16385 bytes: nothing read.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unreadable" }, "max": { "const": 16384 } }
+					}
+				]
+			},
+			"statuses": [],
+			"refused": [ { "code": "unreadable", "when": "not a file, or over 16385 bytes" } ],
+			"errors": []
+		},
+		"set_keep": {
+			"description": "Writes /etc/sysupgrade.conf whole, if it's still the version read.",
+			"acl": [ { "group": "private-sewr-secret-backup", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "text", "version" ],
+				"properties": {
+					"text": {
+						"type": "string",
+						"description": "At most 16384 bytes with a line break added. New lines: a comment, blank, or one absolute path or glob without spaces, not a top-level glob, not under /proc, /sys, /dev, /tmp or /var."
+					},
+					"version": { "type": "string" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "written",
+						"type": "object",
+						"required": [ "changed", "version" ],
+						"additionalProperties": false,
+						"properties": { "changed": { "type": "boolean" }, "version": { "$ref": "#/$defs/version" } }
+					},
+					{
+						"title": "conflict",
+						"description": "The file isn't the version sent any more: nothing written.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "conflict" } }
+					},
+					{
+						"title": "invalid_line",
+						"description": "A line the file didn't have that the method doesn't take: nothing written. line: from 1.",
+						"type": "object",
+						"required": [ "refused", "line" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid_line" }, "line": { "type": "integer", "minimum": 1 } }
+					},
+					{ "$ref": "#/$defs/restarting" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "text or version missing, or text over 16384 bytes as written" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "it can't be read or written" }
+			],
+			"refused": [
+				{ "code": "conflict", "when": "the file isn't the version sent any more" },
+				{ "code": "invalid_line", "when": "a new line it doesn't take (line: from 1)" },
+				{ "code": "restarting", "when": "after a restore or reset" }
+			],
+			"errors": []
+		}
+	}
+}

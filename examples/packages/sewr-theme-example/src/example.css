@@ -1,0 +1,56 @@
+/* the example theme (sewr-theme-example), a template: a warm paper
+   palette, light and dark, on base.css's one-column layout (for a sidebar,
+   copy the layout block from sewr-theme-reference), written against
+   sewr-web's theme contract only
+   (sewr's ui/README.md, "The theme contract"; api/theme.json lists the
+   names). sewr-theme-build reads --bg from the two rules below, each at
+   the start of a line, for the browser's bar: keep them so. */
+:root {
+	--bg: #fbf8f1;
+	--fg: #2b2620;
+	--muted: #6b6257;
+	--line: #ddd5c6;
+	--control: #8f8576;
+	--accent: #8a4b14;
+	--accent-fg: #ffffff;
+	--panel: #f3eee2;
+	--success: #2f6b2a;
+	--warning: #8a5a00;
+	--danger: #b02a1f;
+	--radius: .4em;
+	--font-body: Georgia, "Times New Roman", serif;
+	/* the sizes and lines base reads: a little more air, dotted dividers,
+	   plus and minus on the rows */
+	--space: .3rem;
+	--rule: 1px dotted var(--line);
+	--mark-closed: '+';
+	--mark-open: '\2212';
+}
+:root[data-darkmode="true"] {
+	--bg: #1f1c18;
+	--fg: #e8e0d2;
+	--muted: #a99f90;
+	--line: #3d372f;
+	--control: #7a7062;
+	--accent: #e0a060;
+	--accent-fg: #1f1c18;
+	--panel: #2a2620;
+	--success: #7cc274;
+	--warning: #e3b04f;
+	--danger: #f08070;
+}
+
+/* only look */
+button { border: 0; border-radius: var(--radius); background: var(--accent); color: var(--accent-fg); }
+button.link { background: none; color: var(--accent); }
+button.secondary { background: none; color: var(--fg); box-shadow: inset 0 0 0 1px var(--control); }
+button.danger { background: var(--danger); color: var(--accent-fg); }
+input, select, textarea { border: 1px solid var(--control); border-radius: var(--radius); background: var(--bg); color: var(--fg); }
+a { color: var(--accent); }
+.card { background: var(--panel); border-radius: calc(2 * var(--radius)); padding: var(--pad); }
+.site-header .brand { font-weight: bold; color: var(--fg); text-decoration: none; }
+.menu .group-label { font-variant: small-caps; color: var(--muted); }
+.facts dt, th { color: var(--muted); }
+/* the shared parts: lists, confirmations, dialogs */
+.item-head strong { font-variant: small-caps; }
+.confirm, .dialog { border-radius: var(--radius); }

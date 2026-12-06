@@ -1,0 +1,164 @@
+/* the reference theme (the sewr-theme-reference package), sewr's
+   recommended and maintained one, and the one to start a theme from: the
+   sidebar layout, sewr's own palette, light and dark by data-darkmode
+   (plain values, for browsers without light-dark()), and the radii,
+   weights and tints that go with it. base.css works without it (one
+   column; the lines between rows, the overlays' backgrounds and the state
+   borders are base's). Every text colour is
+   WCAG AA (4.5:1) on --bg and --panel, as is --accent-fg on --accent and
+   --danger; --control is a form control's border, 3:1 on --bg and
+   --panel (--line is for dividers, which needn't be). --bg is also the
+   listing's bg, the browser's bar (ui/web/dev/themes.ts reads it). */
+:root {
+	--bg: #ffffff;
+	--fg: #1f1f1f;
+	--card-inset: var(--pad); /* a card's padding (the notices' and changes bar's text line up with it) */
+	--muted: #626262;
+	--line: #cbcbcb;
+	--accent: #0b6cb8;
+	--accent-fg: #ffffff;
+	--panel: #f3f3f3;
+	--success: #2b7a30;
+	--warning: #965900;
+	--danger: #c22a2a;
+	--marker-filter: brightness(.94) saturate(1.8);
+	--control: #8a8a8a;
+	--radius: .25em;
+	/* the sidebar: the least room the page needs beside it (with less, the
+	   bar), and the most of the width it takes, whatever its names are */
+	--page-min: 40rem;
+	--rail-max: 20rem;
+}
+:root[data-darkmode="true"] {
+	--bg: #1a1a1a;
+	--fg: #dcdcdc;
+	--muted: #9a9a9a;
+	--line: #444444;
+	--accent: #52a4e4;
+	--accent-fg: #101010;
+	--panel: #252525;
+	--success: #4dad52;
+	--warning: #e49a2c;
+	--danger: #f06a66;
+	--marker-filter: brightness(1.25) saturate(1.8);
+	--control: #757575;
+}
+
+/* the layout (ui/README.md, "Layout"; base.css is one column): a sidebar
+   beside the page (data-nav="rail"), as tall as the window, the router's
+   name, the pages by group and the session in bands, the menu scrolling on
+   its own; a bar above the page (data-nav="bar"), the name and Menu
+   across the top, the menu and the session opening over the page.
+   Base has the toggle's workings. */
+.menu { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* the outer list (the groups) scrolls */
+.menu > ul { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-bottom: var(--rule); }
+.menu li > a { display: block; padding: .2ex var(--inset); text-decoration: none; }
+.search-open { align-self: flex-start; }
+/* the session: the theme on a row of its own, the user's name and Sign out below */
+.session { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .25rem; padding: .5rem var(--inset); color: var(--muted); }
+.session select { grid-column: 1 / -1; width: 100%; padding: .25rem .5rem; }
+.ext-notes { padding: .5rem 0; }
+/* the header's inset, its parts' text from its edges: the page's in the bar */
+.site-header { --inset: .75rem; background: var(--bg); }
+.site-header .brand, .menu-toggle { padding: .5rem var(--inset); border-bottom: var(--rule); }
+.site-header .brand { font-weight: bold; font-size: 1.2rem; color: var(--fg); }
+
+.layout[data-nav="rail"] { display: grid; grid-template-columns: max-content minmax(var(--page-min), 1fr); min-height: 100dvh; }
+[data-nav="rail"] .site-header { position: sticky; top: 0; height: 100dvh; max-width: var(--rail-max); display: flex; flex-direction: column; z-index: 5; border-right: var(--rule); }
+[data-nav="rail"] .main { display: flex; flex-direction: column; }
+/* the router's name centred in a tall band */
+[data-nav="rail"] .site-header .brand { padding-block: 3.3rem; text-align: center; }
+
+/* the bar stays at the top as the page scrolls, the notices under it */
+[data-nav="bar"] .site-header { --inset: var(--pad); position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+[data-nav="bar"] .notices { top: var(--header-height, 0px); }
+[data-nav="bar"] .site-header .brand { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-nav="bar"] .menu-toggle { display: flex; align-items: center; white-space: nowrap; }
+[data-nav="bar"] .menu { position: absolute; top: 100%; right: 0; width: max-content; max-width: 100%; max-height: calc(100dvh - 3rem); text-align: right; background: var(--bg); border-left: var(--rule); border-bottom: var(--rule); }
+
+/* the sign-in page: the sidebar with the name and the form below it; in
+   the bar, the form across below the name */
+.login-form { display: flex; flex-direction: column; width: 16rem; }
+.login[data-nav="bar"] .site-header { display: block; }
+[data-nav="bar"] .login-form { width: auto; max-width: none; }
+
+/* the marker: over the current page's link (shell.tsx places it), sliding
+   there from the last one; on the sign-in page it's the button's, pulsing
+   while signing in */
+.menu > ul::before, .login-form button::before { content: ""; position: absolute; pointer-events: none; background: var(--tint); -webkit-backdrop-filter: var(--marker-filter); backdrop-filter: var(--marker-filter); }
+.menu > ul::before { z-index: 1; left: 0; right: 0; top: var(--marker-y, 0); height: var(--marker-h, 0); }
+.menu > ul[data-placed]::before { transition: top .4s ease-in-out, height .4s ease-in-out; }
+.login-form button { position: relative; }
+.login-form button::before { inset: 0; }
+.login-form button[aria-busy] { opacity: 1; }
+.login-form button[aria-busy]::before { animation: pulse .8s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) {
+	.menu > ul[data-placed]::before { transition: none; }
+	.login-form button[aria-busy]::before { animation: none; }
+}
+
+button { border: 0; border-radius: var(--radius); background: var(--accent); color: var(--accent-fg); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+/* links inside text are underlined: colour isn't the only sign */
+p a, li a, dd a { text-decoration: underline; }
+/* the menu's groups' labels small capitals, a line between entries and
+   groups but not under a group's label (luci-theme-minimal's) */
+.menu .group-label { display: block; font-size: .75em; text-transform: uppercase; color: var(--fg); padding: .25ex var(--inset) 0; }
+.menu-group + .menu-group, .menu-group li + li { border-top: var(--rule); }
+/* cards on a panel, padded inside it (base's aren't padded) */
+.card { background: var(--panel); border-radius: 8px; padding: var(--card-inset); }
+.facts dt { color: var(--muted); }
+/* small shapes and bars rounded a little */
+.dot, .chart-key { border-radius: 2px; }
+.channel-bar .bar, .bar-chart:not([data-kind]) .bar { border-radius: 0 4px 4px 0; }
+.chart-tip, .dialog, .confirm, .diag-output { border-radius: 6px; }
+th { font-weight: 600; color: var(--muted); }
+/* stacked tables (narrow columns): the labels muted */
+@container main (max-width: 40rem) {
+	table.stack td[data-label]:not([data-label=""])::before { color: var(--muted); }
+}
+button.secondary { background: none; color: var(--fg); box-shadow: inset 0 0 0 1px var(--control); }
+button.danger { background: var(--danger); color: var(--accent-fg); }
+.field > label { font-weight: 600; }
+.field input:disabled, .field select:disabled { color: var(--muted); }
+.field-choices legend { font-weight: 600; }
+.row-toggle::before { color: var(--muted); }
+.diag-output { background: var(--panel); }
+details summary { color: var(--accent); }
+
+/* the sign-in form: inputs and button edge to edge, lines above and below
+   only, each overlapping the one above it (base's flow, at -1px); the
+   button plain, its colour the marker's; focus tints what has it */
+.login-form { --flow: -1px; }
+.login-form input, .login-form button { width: 100%; border-radius: 0; border-inline: 0; }
+.login-form button { background: var(--bg); color: var(--fg); border-block: 1px solid var(--control); }
+.login-form > input:first-child { border-top: 0; }
+.login-form :focus-visible { outline: none; background: var(--panel); }
+.login-form p { padding: .5rem var(--inset); }
+
+/* a select's open list in the theme's look, where the browser lets a
+   stylesheet draw it (appearance: base-select) and the pointer isn't a
+   finger: elsewhere the browser's own list, as before, and a phone keeps
+   its system picker. Above or under its field, whichever has more room (the
+   browser's choice: told to prefer under, it squeezes a list into a
+   sliver at the window's bottom); the chosen one tinted,
+   the one under the pointer or the keys on the panel; it fades
+   in and out. */
+@supports (appearance: base-select) {
+	@media not (pointer: coarse) {
+		select, ::picker(select) { appearance: base-select; }
+		select::picker-icon { color: var(--muted); }
+		::picker(select) { margin-block: 2px; padding: 0; border: 1px solid var(--control); border-radius: var(--radius); background: var(--bg); color: var(--fg); opacity: 0; transition: opacity .12s, overlay .12s allow-discrete, display .12s allow-discrete; }
+		::picker(select):popover-open { opacity: 1; }
+		@starting-style { ::picker(select):popover-open { opacity: 0; } }
+		option { padding: var(--space) var(--space-2); }
+		option:checked { background: var(--tint); }
+		option:hover, option:focus-visible { background: var(--panel); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		::picker(select) { transition: none; }
+	}
+}

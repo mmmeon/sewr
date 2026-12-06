@@ -1,0 +1,237 @@
+// sewr-diag: ping, traceroute and nslookup from the router, for the
+// diagnostics page, without giving the page a way to run commands.
+//
+// The caller names a tool and a target, nothing else. The target is checked
+// here (the page checks the same rules first): an IPv4 address, an IPv6
+// address (no zone id), or a host name per RFC 1123 (letters, digits and
+// hyphens, dots between labels, at most 253 characters), so it can't start
+// with '-' and has no spaces, quotes, $, ; or anything a shell or an option
+// parser would read. Each tool has a fixed argument vector with the target
+// last: counts, waits and hop limits can't be chosen.
+//
+// The command runs through rpcd's own `file exec` (rpcd-mod-file): fork and
+// execv with that argument vector, no shell anywhere; rpcd collects stdout
+// and stderr (up to 256 KiB, else NOT_SUPPORTED) and kills the command after
+// its exec timeout (-t, 30 s). The call here passes no ubus_rpc_session, so
+// rpcd checks no file ACL: the caller's own ACL never grants `file exec`;
+// what it grants is this object (the sewr-diag group: run for logins with
+// write access), and this object only ever runs the commands below.
+//
+// file is rpcd's own object: a plain ubus.call() to it from here would wait
+// for rpcd, which waits for this script. So the call is ubus.defer(), and
+// the reply comes from its callback. This is a separate object from sewr
+// with its own connection: a diagnostic never waits in, or holds up, the
+// apply queue.
+//
+// Limits: each tool's own (ping: 5 echoes, at most 10 s; traceroute: 20
+// hops, 1 probe of at most 1 s each, numeric), well within rpcd's 30 s for
+// a call, name resolution included; one diagnostic at a time per session,
+// RUNNING_MAX at a time in all; output cut at OUTPUT_MAX bytes per stream.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { access } from 'fs';
+import { syslog, LOG_ERR } from 'log';
+import { connect } from 'ubus';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_NOT_SUPPORTED, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+import * as common from 'sewr.common';
+
+// rpcd answers a request itself after 30 s; the command's own limits end
+// it well before that, and the call to file exec gives up after 28 s
+const SUBCALL_TIMEOUT = 28;
+const RUNNING_MAX = 4;
+const OUTPUT_MAX = 16384;
+
+const ubus = connect(null, SUBCALL_TIMEOUT);
+
+// --- the target
+
+const IPV4 = /^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$/;
+const LABEL = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+
+const is_ipv4 = s => match(s, IPV4) != null;
+
+// an IPv6 address: groups of 1-4 hex digits, one :: at most, an embedded
+// IPv4 address last; no zone id (%), no brackets
+function is_ipv6(s) {
+	if (!match(s, /^[0-9A-Fa-f:.]+$/))
+		return false;
+	let groups = s, extra = 0;
+	const v4 = match(s, /^(.*:)([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)$/);
+	if (v4) {
+		if (!is_ipv4(v4[2]))
+			return false;
+		groups = v4[1] + '0';
+		extra = 1;
+	}
+	const halves = split(groups, '::');
+	if (length(halves) > 2)
+		return false;
+	const parts = h => h == '' ? [] : split(h, ':');
+	const all = [ ...parts(halves[0]), ...(length(halves) == 2 ? parts(halves[1]) : []) ];
+	for (let g in all)
+		if (!match(g, /^[0-9A-Fa-f]{1,4}$/))
+			return false;
+	const n = length(all) + extra;
+	return length(halves) == 2 ? n <= 7 : n == 8;
+}
+
+// RFC 1123 host names (a trailing dot allowed). A last label of digits only
+// or 0x and hex digits makes it an address to libc (inet_aton reads
+// 2130706433, 0, 127.1 and 0x7f.0.0.1 as IPv4), not a name
+function is_hostname(s) {
+	const name = match(s, /\.$/) ? substr(s, 0, length(s) - 1) : s;
+	if (!length(name) || length(name) > 253)
+		return false;
+	const labels = split(name, '.');
+	if (match(labels[length(labels) - 1], /^([0-9]+|0[xX][0-9A-Fa-f]*)$/))
+		return false;
+	for (let l in labels)
+		if (!match(l, LABEL))
+			return false;
+	return true;
+}
+
+// only letters, digits, '.', ':' and '-', byte by byte (whatever a regular
+// expression would make of other bytes, a NUL included)
+function charset_ok(s) {
+	for (let i = 0; i < length(s); i++) {
+		const c = ord(s, i);
+		if (!((c >= 48 && c <= 58) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 45 || c == 46))
+			return false;
+	}
+	return true;
+}
+
+// what kinds of target each tool takes: 4 IPv4, 6 IPv6, 0 either
+function target_ok(s, family) {
+	if (type(s) != 'string' || length(s) == 0 || length(s) > 253 || !charset_ok(s) || substr(s, 0, 1) == '-')
+		return false;
+	if (is_hostname(s))
+		return true;
+	if (family != 6 && is_ipv4(s))
+		return true;
+	if (family != 4 && is_ipv6(s))
+		return true;
+	return false;
+}
+
+// --- the tools
+
+// where a tool may be, in the order of rpcd's PATH
+const DIRS = [ '/usr/sbin/', '/usr/bin/', '/sbin/', '/bin/' ];
+
+// the fixed argument vectors, the target last
+const TOOLS = {
+	ping: { family: 4, args: t => [ '-4', '-c', '5', '-W', '1', '-w', '10', t ] },
+	ping6: { family: 6, args: t => [ '-c', '5', '-W', '1', '-w', '10', t ] },
+	traceroute: { family: 4, args: t => [ '-4', '-n', '-q', '1', '-w', '1', '-m', '20', t ] },
+	traceroute6: { family: 6, args: t => [ '-n', '-q', '1', '-w', '1', '-m', '20', t ] },
+	nslookup: { family: 0, args: t => [ t ] },
+};
+
+// the tool's executable, or null if the router doesn't have it
+function command(name) {
+	for (let d in DIRS)
+		if (access(d + name, 'x'))
+			return d + name;
+	return null;
+}
+
+// --- running one
+
+const busy = {}; // sessions with a diagnostic running
+let running = 0;
+
+function cut(s) {
+	return type(s) == 'string' && length(s) > OUTPUT_MAX ? substr(s, 0, OUTPUT_MAX) : s ?? '';
+}
+
+
+function run(req) {
+	const sid = req.args.ubus_rpc_session, name = req.args.tool, target = req.args.target;
+	if (type(sid) != 'string' || !length(sid) || type(name) != 'string' || !exists(TOOLS, name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const tool = TOOLS[name];
+	if (!target_ok(target, tool.family))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const cmd = command(name);
+	if (!cmd)
+		return fail(req, STATUS_NOT_SUPPORTED);
+	if (busy[sid])
+		return { refused: 'busy', what: 'session' };
+	if (running >= RUNNING_MAX)
+		return { refused: 'busy', what: 'limit' };
+
+	busy[sid] = true;
+	running++;
+	let done = false, replied = false;
+	// the one answer; one after rpcd's (its timer ran out) is logged
+	const answer = (data, status) => {
+		if (replied)
+			return;
+		replied = true;
+		try {
+			if (status)
+				req.reply(null, status);
+			else
+				req.reply(data);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr-diag: %s', e);
+		}
+	};
+	// a throw in here answers UNKNOWN_ERROR (common.exec's reply)
+	const finish = (status, r) => {
+		if (done)
+			return;
+		done = true;
+		delete busy[sid];
+		running--;
+		// NOT_FOUND here is rpcd's file object missing (rpcd-mod-file),
+		// not the tool, which was found above: the page would say so;
+		// NOT_SUPPORTED (more output than file exec hands back) would read
+		// as no tool
+		if (status)
+			return answer(null, status == STATUS_NOT_FOUND || status == STATUS_NOT_SUPPORTED ? STATUS_UNKNOWN_ERROR : status);
+		const out = cut(r?.stdout), err = cut(r?.stderr);
+		const reply = { tool: name, target, code: r?.code ?? -1, stdout: out, stderr: err };
+		if (out != (r?.stdout ?? '') || err != (r?.stderr ?? ''))
+			reply.truncated = true;
+		answer(reply);
+	};
+	// a call that can't be sent (no file object, a failed send) has
+	// answered by now, maybe from ucode calling back at once: no defer then
+	common.exec(ubus, cmd, tool.args(target), finish, 'sewr-diag', answer);
+	return replied ? null : req.defer();
+}
+
+const methods = {
+	// The tools this router has, and their limits
+	tools: {
+		args: { ubus_rpc_session: '' },
+		call: req => {
+			const tools = [];
+			for (let name in TOOLS)
+				if (command(name))
+					push(tools, name);
+			return { tools, count: 5, hops: 20 };
+		},
+	},
+
+	// Runs a tool against a target: { tool, target, code, stdout, stderr,
+	// truncated? } once it's done; busy ({ refused: 'busy', what: 'session'
+	// }) while this session's last one runs, or (what: 'limit') too many
+	// do. INVALID_ARGUMENT: an unknown tool, or a target it doesn't take;
+	// NOT_SUPPORTED: the router hasn't the tool; TIMEOUT: it ran too long.
+	// api/ubus/sewr-diag.json has every reply.
+	run: {
+		args: { tool: '', target: '', ubus_rpc_session: '' },
+		call: run,
+	},
+};
+
+return { 'sewr-diag': methods };

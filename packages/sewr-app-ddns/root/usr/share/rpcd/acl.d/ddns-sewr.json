@@ -1,0 +1,34 @@
+{
+	"ddns-sewr": {
+		"description": "Dynamic DNS page: services and settings, passwords included (read); controlling and changing them (write, root-equivalent). Changes are applied with rollback. A service's address script (ip_script) runs as root.",
+		"read": {
+			"ubus": {
+				"file": [ "list" ],
+				"rc": [ "list" ],
+				"network.interface": [ "dump" ],
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending" ],
+				"ddns-sewr": [ "get_service" ]
+			},
+			"file": {
+				"/var/run/ddns": [ "list" ],
+				"/usr/share/ddns/default": [ "list" ]
+			},
+			"uci": [ "ddns" ]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback" ],
+				"ddns-sewr": [ "reload_service" ]
+			},
+			"file": {
+				"/etc/init.d/ddns start": [ "exec" ],
+				"/etc/init.d/ddns restart": [ "exec" ],
+				"/etc/init.d/ddns stop": [ "exec" ]
+			},
+			"uci": [ "ddns" ]
+		}
+	}
+}

@@ -1,0 +1,32 @@
+{
+	"sewr": 2,
+	"id": "rule4-kernel-log",
+	"sources": {
+		"lines": { "object": "rule4-kernel-log-sewr", "method": "get_lines", "parse": { "as": "json", "path": ["lines"] }, "poll": 10 }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Kernel messages",
+			"group": "Status",
+			"blocks": [
+				{ "type": "text", "text": "Newest 64 KiB of dmesg. Times are estimated from each line's age." },
+				{
+					"type": "table", "source": "lines", "newestFirst": true,
+					"columns": [
+						{ "label": "Time", "field": "ago", "format": "ago" },
+						{ "label": "Level", "field": "priority", "format": "priority", "sub": { "field": "boot", "format": "number", "prefix": "boot +" } },
+						{ "label": "Message", "field": "msg", "format": "message" }
+					],
+					"filter": { "placeholder": "Filter" },
+					"least": {
+						"field": "priority", "label": "Severity",
+						"values": [["debug", "All"], ["notice", "Notices and worse"], ["warn", "Warnings and worse"], ["err", "Errors and worse"]]
+					},
+					"state": { "field": "priority", "problem": ["err", "crit", "alert", "emerg"], "warning": ["warn"] },
+					"empty": "No lines."
+				}
+			]
+		}
+	]
+}

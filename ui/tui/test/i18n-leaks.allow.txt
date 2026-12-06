@@ -1,0 +1,206 @@
+                                    + add
+                                    0–0 of 0
+                                    Africa/Abidjan
+                                    Africa/Accra
+                                    Africa/Addis Ababa
+                                    Africa/Algiers
+                                    Africa/Asmara
+                                    Africa/Bamako
+                                    UTC
+                                    enter çĥåñĝé · d ŕéɱöṽé · esc ðöñé
+              0 days
+              0 hours
+       ip = '0.0.0.0'
+       mac = '0:0:0e:0:0:0'
+       name = 'printer'
+     dhcp.printer: ñéŵ host šéçţîöñ
+     system.ntp.enable_server: '0' → '0'
+     ÎÞṽ0 ŕöûţîñĝ ţåƀļé               main
+     Ðéṽîçé *                         br-lan (ƀŕîðĝé)
+     Ûšéŕ: root
+     Ĥöšţ     Åððŕéšš       MAC
+     Ļéṽéļ: daemon.notice
+     Ţîɱé: 0:0:0
+     Ƒîŕéŵåļļ žöñé                    lan
+     Ƒîŕéŵåļļ žöñé: lan · ÐĤÇÞ šéŕṽéŕ: öñ
+     Ṁéššåĝé: netifd: Interface 'loopback' is now up
+     Ṁéɱöŕý: 0 KiB
+   /…       ## This file contains files and directories that should, ## be preserved during an upgrade., # /…, # /…
+   0.0 GiB┤                                                                           0%┤
+   Period     0 days
+   [ Download LibreSpeed server list ]
+   [ Run LibreSpeed test ]
+   [ Run iperf0 test ]
+   laptop  0.0.0.0  0:0:0e:0:0:0  0h 0m  Ṁåķé šţåţîç
+   laptop  fd0:db0:d::0a0  0ea0e0  0     0h 0m  Ṁåķé šţåţîç
+   system ĥåš çĥåñĝéš šţåĝéð: åþþļý öŕ ŕéṽéŕţ ţĥéɱ ƒîŕšţ.
+   ÑŢÞ šéŕṽéŕš                      0.openwrt.pool.ntp.org, 0.openwrt.pool.ntp.org, 0.openwrt.pool.ntp.org, 0.openwrt.pool.ntp.org
+   Ĥöšţ    Åððŕéšš        MAC                Éẋþîŕéš  Šţåţîç ļéåšé
+   Ĥöšţ    Åððŕéššéš        DUID                          IAID  Éẋþîŕéš  Šţåţîç ļéåšé
+   Ĥöšţ ñåɱé *                      leaktest
+   Ĥöšţ ñåɱé öŕ åððŕéšš   é.ĝ. openwrt.org öŕ 0.0.0.0
+   Ļöçåļ ðöɱåîñ                     lan
+   Ŕûñš åţ 0:0 öñ Sunday.
+   Ţîɱé žöñé                        UTC
+   ▸   0    root  S      0 KiB   –      /… -s /…
+   ▸   0    root  S      0 KiB   –      /… /…
+   ▸   0   root  S      0 KiB   –      /… -s /…
+   ▸   0  root  R      0.0 MiB  –      /… -s /… -t 0
+   ▸   0  root  S      0 KiB   –      /… -S 0
+   ▸   0  root  S      0 KiB   –      /… -f -c /… -l 0
+   ▸   0  root  S      0 KiB   –      sleep 0
+   ▸   0  root  S      0.0 MiB  –      /…
+   ▸   0  root  S      0.0 MiB  –      /… -f -h /… -r OpenWrt -x /… -u /… -t 0 -T 0 -k 0 -A 0 -n 0 -N 0 -R -p 0.0.0.0:0 -p […
+   ▸   0:0:0  daemon.notice  netifd: Interface 'loopback' has link connectivity
+   ▸   0:0:0  daemon.notice  netifd: Interface 'loopback' is enabled
+   ▸   0:0:0  daemon.notice  netifd: Interface 'loopback' is now up
+   ▸   0:0:0  daemon.notice  netifd: Interface 'loopback' is setting up now
+   ▸   0:0:0  daemon.notice  netifd: Network device 'lo' link is up
+   ▸   0:0:0  user.notice    : Added device handler type: 0ad
+   ▸   0:0:0  user.notice    : Added device handler type: 0q
+   ▸   0:0:0  user.notice    : Added device handler type: Network device
+   ▸   0:0:0  user.notice    : Added device handler type: bonding
+   ▸   0:0:0  user.notice    : Added device handler type: bridge
+   ▸   0:0:0  user.notice    : Added device handler type: macvlan
+   ▸   0:0:0  user.notice    : Added device handler type: tunnel
+   ▸   0:0:0  user.notice    : Added device handler type: veth
+   ▸   0:0:0  user.notice    : Added device handler type: vrf
+   ▸   0:0:0  user.notice    sewr-recording: a notice for the log page
+   ▸ ! 0:0:0  daemon.warn    netifd: Wireless module not found
+   ▸ ! 0:0:0  daemon.warn    sewr-recording: a warning for the log page
+   ▸ 0 0:0 · root ŵîţĥ ţĥé ŵéƀ þåĝé · 0 šéçţîöñ îñ dhcp
+   ▸ br-lan · eth0
+   ▸ ca-bundle 0-r0 → 0-r0 · 0 KiB
+   ▸ cgi-io 0.0.0~0c-r0 → 0.0.0~0cb0c0-r0 · 0.0 KiB
+   ▸ cron             ● ŕûññîñĝ  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ dnsmasq          ● šţöþþéð  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ dnsmasq 0.0-r0 → 0.0-r0 · 0 KiB
+   ▸ done                        šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ dropbear         ● šţöþþéð  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+   ▸ firewall         ● šţöþþéð  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ jshn 0.0.0~0dd0-r0 → 0.0.0~ff0b0e-r0 · 0.0 KiB
+   ▸ led                         šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ libblobmsg-json0 0.0.0~0dd0-r0 → 0.0.0~ff0b0e-r0 · 0.0 KiB
+   ▸ libiwinfo-data 0.0.0~f0dd0a0-r0 → 0.0.0~0bdd0a0-r0 · 0.0 KiB
+   ▸ libiwinfo0 0.0.0~f0dd0a0-r0 → 0.0.0~0bdd0a0-r0 · 0.0 KiB
+   ▸ libjson-script0 0.0.0~0dd0-r0 → 0.0.0~ff0b0e-r0 · 0.0 KiB
+   ▸ log              ● ŕûññîñĝ  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+   ▸ network          ● ŕûññîñĝ  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+   ▸ odhcpd           ● šţöþþéð  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+   ▸ printer  0.0.0.0  0:0:0e:0:0:0
+   ▸ rpcd             ● ŕûññîñĝ  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ sysctl                      šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ sysfixtime                  šţåŕţš åţ ƀööţ (0)   šţåŕţ 0 · šţöþ 0
+   ▸ sysntpd          ● šţöþþéð  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ system           ● šţöþþéð  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ uhttpd           ● ŕûññîñĝ  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+   ▸ umount                      ðîšåƀļéð             šţöþ 0
+   ▸ urngd            ● šţöþþéð  šţåŕţš åţ ƀööţ (0)   šţåŕţ 0
+   ▸ wan        ÐĤÇÞ öƒƒ
+   ▸ ✗ 0:0:0  cron.err       crond[0]: crond (busybox 0.0.0) started, log level 0
+   ▾ 0 0:0 · root ŵîţĥ ţĥé ţéŕɱîñåļ · 0 šéçţîöñ îñ system
+   ▾ boot                        šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+   ▾ lan        0.0.0.0 – 0.0.0.0  0h         RA, DHCPv0
+   ▾ ● lan · Šţåţîç åððŕéšš · 0.0.0.0/0 · br-lan · žöñé lan · ÎÞṽ0 /…
+  0 Speed test
+  Period: ţýþé ţö ƒîļţéŕ · enter çĥööšé · esc ķééþ
+  Þåššŵöŕðš  Ļöĝîñš  SSH  Ŵéƀ  Ŵéƀ çöñţéñţ  Ŵéƀ ļîɱîţš   t/T ţåƀ
+  Ķéŕñéļ ţĥŕéåðš: ţýþé ţö ƒîļţéŕ · enter çĥööšé · esc ķééþ
+  Šéṽéŕîţý: ţýþé ţö ƒîļţéŕ · enter çĥööšé · esc ķééþ
+  Ţîɱé žöñé: ţýþé ţö ƒîļţéŕ · enter çĥööšé · esc ķééþ
+  Ţööļ: ţýþé ţö ƒîļţéŕ · enter çĥööšé · esc ķééþ
+ 0         from all lookup local
+ 0     from all lookup default
+ 0     from all lookup main
+ 0 MiB öƒ 0.0 GiB (0%); ţĥé ŕéšţ îš ƒŕéé öŕ çåçĥé ţĥé ķéŕñéļ çåñ ðŕöþ        Åļļ çöŕéš ţöĝéţĥéŕ, öṽéŕ éåçĥ îñţéŕṽåļ (šéŵŕ'š öŵñ ŕéǫûéšţš îñçļûðéð)
+ 0 ŕéǫûéšţ, 0 ɱš · ûþðåţéð 0:0:0
+ 0 ŕéǫûéšţ, 0 ɱš · ûþðåţéð 0:0:0 · r ŕéƒŕéšĥ
+ 0.0 KiB/s┤                                                                          0.0┤
+ 0:0:0  Ŝéŵŕ ŵîļļ ŕöļļ ƀåçķ c0, c0, c0, 0 ɱöŕé çöñƒîĝš and 0 öţĥéŕ ƒîļéš ûñļéšš îţ çöñƒîŕɱš. šéŵŕ çåñ'ţ çöñƒîŕɱ öŕ ûñðö îţ.
+ Downloads the server lists configured below, so a fixed server can be chosen.
+ History
+ Install the iperf0 package to run iperf0 tests.
+ Latency
+ Latest results
+ LibreSpeed
+ LibreSpeed servers
+ No results in this period.
+ No runs in this period.
+ No test running.
+ Run a test
+ Running now
+ Schedule and history
+ Scheduled and manual LibreSpeed and iperf0 tests of the internet connection, from speedtest-monitor. Each run downloads and uploads at full speed for its
+ Speed test
+ Throughput
+ Unencrypted, so far lighter on the router than LibreSpeed: the better measure of a fast line. Install the iperf0 package to run iperf0 tests; its settings ar…
+ duration: about line speed × duration of data in each direction.
+ iperf0 has no idle ping: its idle latency is the lowest TCP round trip of the upload. Failed runs aren't charted; the history below lists them. A long range
+ laptop  0.0.0.0  0:0:0e:0:0:0  0h 0m
+ q ǫûîţ · ←→ þåĝéš · tab ĝŕöûþš · 0-0 · g åļļ þåĝéš · /… šéåŕçĥ · ! 0
+ shows only its newest results (0 KiB of them, about a thousand runs): rpcd answers no more at once.
+ Åððŕéšš    Ĥöšţ  MAC                Ðéṽîçé  Šţåţé
+ Çåñ'ţ ļöåð ţĥîš: ţĥé ŕöûţéŕ çåñ'ţ ŕéåð îţ (dmesg: klogctl: Operation not permitted)
+ Ðéṽîçé    Intel(R) Celeron(R) N0 @ 0.0GHz (sewr-dev-container)
+ Ûþţîɱé 0h 0m   Ļöåð 0.0 0.0 0.0   Ṁéɱöŕý 0 MiB öƒ 0.0 GiB (0%)   Šţöŕåĝé 0.0 MiB öƒ 0 MiB (0%)   Ļöçåļ ţîɱé 0/0/0, 0:0:0
+ Ĥöšţ    Åððŕéšš        MAC                Éẋþîŕéš
+ ŔÅṀ ƒŕéé  0.0 MiB (åñ îɱåĝé îš ķéþţ îñ ŔÅṀ ûñţîļ ţĥé ûþĝŕåðé)
+ Ŕûññîñĝ   OpenWrt 0.0.0 r0-f0dae0ece0
+ Šîɱûļåţéð îñšţåļļîñĝ whois · ţööķ 0s · éñðéð 0:0:0
+ Šţåţûš  Ñéţŵöŕķ  Šýšţéɱ  Þļûĝîñš                                                                   ÐÉṀÖ · OpenWrt · Intel(R) Celeron(R) N0 @ 0.0GHz · root
+ Ţĥé þåššŵöŕð öƒ root, ƒöŕ šîĝñîñĝ îñ ĥéŕé, îñ ĻûÇÎ åñð öṽéŕ ŠŠĤ. Îţ çĥåñĝéš åţ öñçé (îţ îšñ'ţ šţåĝéð, åñð ñöţĥîñĝ ûñðöéš îţ); šîĝñéð-îñ šéššîöñš šţåý.
+ Ţĥé ŕöûţéŕ ķééþš ţĥé ļåšţ 0 (åţ ɱöšţ 0 KiB öƒ ţĥéɱ), ñöţ öṽéŕ å ƒîŕɱŵåŕé ûþĝŕåðé.
+ ţýþé · enter ðöñé · esc ûñðö · tab ñéẋţ
+ Ṁéɱöŕý ûšéð  0 MiB                                                            ÇÞÛ  0%
+ Ṁéɱöŕý ûšéð  0 MiB (0%)          ▃▃▃▃▃▃▃▃▃▃▃▄▃▃▄▃▃▃▃▃▃▃
+ Ṁéɱöŕý ûšéð  0 MiB (0%)       ▃▃▃▃▃▃▃▃▃▃▃▄▄▄▃▃▃▃▃▃▃▃  ▃
+ Ṁöðéļ Intel(R) Celeron(R) N0 @ 0.0GHz   Ƒîŕɱŵåŕé OpenWrt 0.0.0 r0-f0dae0ece0   Ķéŕñéļ 0.0.0
+ › Period     0 days
+ › [ Run LibreSpeed test ]
+ › [ Run iperf0 test ]
+ › Ĥöšţ ñåɱé *                      leaktest
+ › Ļöçåļ ðöɱåîñ                     lan
+ › Ţîɱé žöñé                        UTC
+ › ▸ 0 0:0 · root ŵîţĥ ţĥé ţéŕɱîñåļ · 0 šéçţîöñ îñ system
+ › ▸ boot                        šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+ › ▸ åţ 0:0 öñ Sunday · /…
+ › ▸ ● lan · Šţåţîç åððŕéšš · 0.0.0.0/0 · br-lan · žöñé lan · ÎÞṽ0 /…
+ › ▾   0    root  S      0 KiB   –      /… /…
+ › ▾   0:0:0  daemon.notice  netifd: Interface 'loopback' is now up
+ › ▾ 0 0:0 · root ŵîţĥ ţĥé ţéŕɱîñåļ · 0 šéçţîöñ îñ system
+ › ▾ 0 0:0 · root ŵîţĥ ţĥé ŵéƀ þåĝé · 0 šéçţîöñ îñ dhcp
+ › ▾ boot                        šţåŕţš åţ ƀööţ (0)  šţåŕţ 0 · šţöþ 0
+ › ▾ cron             ● ŕûññîñĝ  šţåŕţš åţ ƀööţ (0)  šţåŕţ 0
+ › ▾ åţ 0:0 öñ Sunday · /…
+ › ▾ ● lan · Šţåţîç åððŕéšš · 0.0.0.0/0 · br-lan · žöñé lan · ÎÞṽ0 /…
+ ↑/↓ çĥööšé · enter ðö îţ · d ðîšɱîšš · esc ƀåçķ
+ ↑/↓ ɱöṽé · enter Ðîšåƀļé · r ŕéƒŕéšĥ · t öŕðéŕ
+ ↑/↓ ɱöṽé · enter Ðöŵñļöåð ƀåçķûþ
+ ↑/↓ ɱöṽé · enter Ûñðö ţĥîš åþþļý · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter Ûþðåţé ļîšţš · r ŕéƒŕéšĥ · t/T ţåƀ
+ ↑/↓ ɱöṽé · enter çĥåñĝé
+ ↑/↓ ɱöṽé · enter çĥåñĝé · S šöŕţ · D ðîŕéçţîöñ · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter çĥåñĝé · n ñéŵ · d ŕéɱöṽé
+ ↑/↓ ɱöṽé · enter çĥåñĝé · n ñéŵ · d ŕéɱöṽé · enter öñ å ļéåšé: ɱåķé îţ šţåţîç
+ ↑/↓ ɱöṽé · enter çĥåñĝé · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter çĥåñĝé · r ŕéƒŕéšĥ · t/T ţåƀ
+ ↑/↓ ɱöṽé · enter çĥåñĝé · s šåṽé · R ŕéšéţ · ûñšåṽéð éðîţš
+ ↑/↓ ɱöṽé · enter çĥåñĝé · t/T ţåƀ
+ ↑/↓ ɱöṽé · enter çļöšé · S šöŕţ · D ðîŕéçţîöñ · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter çļöšé · n ñéŵ ţåšķ · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter çļöšé · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter çļöšé · r ŕéƒŕéšĥ · t öŕðéŕ
+ ↑/↓ ɱöṽé · enter öþéñ · n ñéŵ ţåšķ · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter öþéñ · r ŕéƒŕéšĥ
+ ↑/↓ ɱöṽé · enter öþéñ · r ŕéƒŕéšĥ · t öŕðéŕ
+ ↑/↓ ɱöṽé · enter Ŕûñ
+ ↑/↓ ɱöṽé · enter ţûŕñ öñ öŕ öƒƒ · r ŕéƒŕéšĥ · t/T ţåƀ
+ │ Run a LibreSpeed test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.                 │
+ │ y Run LibreSpeed test · n çåñçéļ                                                                                                                           │
+ │ y Ðîšåƀļé boot · n çåñçéļ                                                                                                                                  │
+ │ y Šţåŕţ lan · n çåñçéļ                                                                                                                                     │
+ │ Ðîšåƀļé boot ñöŵ? boot îš þåŕţ öƒ ĥöŵ ţĥé ŕöûţéŕ šţåŕţš: ŵîţĥöûţ îţ, îţ ɱåý ñöţ çöɱé ûþ þŕöþéŕļý.                                                          │
+ │ Šţåŕţ lan ñöŵ? Ţĥîš ĥåþþéñš åţ öñçé, ñöţ ŵĥéñ ýöû åþþļý. Îţ çöɱéš ûþ ŵîţĥ ţĥé šéţţîñĝš åš åþþļîéð.                                                         │
+ ○ lan (br-lan)  šţåţîç    –          –        –
+  Šéŕṽéŕš  Ļéåšéš  dnsmasq  Ţåĝš åñð ƀööţ  odhcpd   t/T ţåƀ
+ ↑/↓ ɱöṽé · enter çĥåñĝé · n ñéŵ · d ŕéɱöṽé · t/T ţåƀ

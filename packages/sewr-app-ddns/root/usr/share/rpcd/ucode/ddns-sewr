@@ -1,0 +1,85 @@
+// ddns-sewr: a ddns service's state and LuCI's per-service reload, for
+// sewr-app-ddns's definition (/usr/share/sewr/ext.d/ddns.json), over
+// ddns-scripts' own status files and dynamic_dns_lucihelper.sh:
+//
+//   get_service    { service } → { service, address, updated?, running }:
+//                  the status directory's SERVICE.ip (the registered
+//                  address, first line), SERVICE.update's mtime (the last
+//                  update sent), whether SERVICE.pid names a live process
+//                  (read)
+//   reload_service { service } → { code }: `dynamic_dns_lucihelper.sh -S
+//                  SERVICE -- start`, the service a `service` section of
+//                  the ddns config (write)
+//
+// INVALID_ARGUMENT: not a section name; NOT_FOUND: no such service section.
+// A name is checked (letters, digits, _) before it's in a path or a
+// command line. One self-contained file (docs/extensions.md, Packages).
+// uhttpd adds ubus_rpc_session to every call, so each method declares it.
+
+'use strict';
+
+import { readfile, stat } from 'fs';
+import { cursor } from 'uci';
+
+const CONFDIR = '/etc/config';
+const RUNDIR = '/var/run/ddns';
+const HELPER = '/usr/lib/ddns/dynamic_dns_lucihelper.sh';
+const PROC = '/proc';
+
+const STATUS_INVALID_ARGUMENT = 2;
+const STATUS_NOT_FOUND = 4;
+
+const NAME = /^[A-Za-z0-9_]{1,64}$/;
+
+function fail(req, status) {
+	req.reply(null, status);
+	return null;
+}
+
+const named = (v) => type(v) == 'string' && match(v, NAME) != null;
+
+// the status directory: the config's, if it's a plain absolute path, else the default
+function rundir() {
+	const d = cursor(CONFDIR).get('ddns', 'global', 'ddns_rundir');
+	if (type(d) != 'string' || !match(d, /^\/[A-Za-z0-9_.\/-]+$/))
+		return RUNDIR;
+	for (let p in split(substr(d, 1), '/'))
+		if (p == '' || p == '.' || p == '..')
+			return RUNDIR;
+	return d;
+}
+
+function get_service(req) {
+	const name = req.args.service;
+	if (!named(name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const dir = rundir();
+	const ip = readfile(`${dir}/${name}.ip`, 4096);
+	const up = stat(`${dir}/${name}.update`);
+	const pid = trim(readfile(`${dir}/${name}.pid`, 32) ?? '');
+	const out = {
+		service: name,
+		address: ip ? trim(split(ip, '\n')[0]) : '',
+		running: match(pid, /^[0-9]{1,10}$/) != null && stat(`${PROC}/${pid}`) != null,
+	};
+	if (up?.type == 'file')
+		out.updated = up.mtime;
+	return out;
+}
+
+function reload_service(req) {
+	const name = req.args.service;
+	if (!named(name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (cursor(CONFDIR).get('ddns', name) != 'service')
+		return fail(req, STATUS_NOT_FOUND);
+	// (the updater it starts runs on in the background: nothing of it is waited for)
+	return { code: system(`${HELPER} -S ${name} -- start </dev/null >/dev/null 2>&1`) };
+}
+
+return {
+	'ddns-sewr': {
+		get_service: { args: { service: '', ubus_rpc_session: '' }, call: get_service },
+		reload_service: { args: { service: '', ubus_rpc_session: '' }, call: reload_service },
+	},
+};

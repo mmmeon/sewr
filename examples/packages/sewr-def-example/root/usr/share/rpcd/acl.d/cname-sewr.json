@@ -1,0 +1,19 @@
+{
+	"cname-sewr": {
+		"description": "DNS aliases (CNAME records of dnsmasq) in sewr (/usr/share/sewr/ext.d/cname.json): the dhcp config, read (read access); changing it, applied with rollback (write access). The write grant covers the whole dhcp config: DHCP and DNS settings as well as the aliases",
+		"read": {
+			"ubus": {
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending" ]
+			},
+			"uci": [ "dhcp" ]
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback" ]
+			},
+			"uci": [ "dhcp" ]
+		}
+	}
+}

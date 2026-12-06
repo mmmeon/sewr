@@ -1,0 +1,51 @@
+{
+	"name": "@sewr/client",
+	"version": "0.1.0",
+	"description": "Client for sewr's ubus objects on OpenWrt: sessions, UCI staging, apply with rollback, uploads, jobs, typed calls",
+	"keywords": [
+		"openwrt",
+		"ubus",
+		"uci",
+		"rpcd",
+		"json-rpc",
+		"router",
+		"sewr"
+	],
+	"license": "MIT",
+	"homepage": "https://github.com/mmmeon/sewr/tree/main/ui/client#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/mmmeon/sewr.git",
+		"directory": "ui/client"
+	},
+	"bugs": "https://github.com/mmmeon/sewr/issues",
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"src",
+		"README.md",
+		"LICENSE"
+	],
+	"engines": {
+		"node": ">=22.18"
+	},
+	"sewr": {
+		"api": 1,
+		"format": "sewr-ubus/1"
+	},
+	"scripts": {
+		"build": "node build.ts",
+		"prepack": "node build.ts"
+	},
+	"devDependencies": {
+		"esbuild": "^0.28.2"
+	}
+}

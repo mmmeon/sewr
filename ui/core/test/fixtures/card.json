@@ -1,0 +1,21 @@
+{
+	"sewr": 2,
+	"id": "card",
+	"guards": { "tool": { "file": "/usr/bin/tool" } },
+	"inputs": { "span": { "label": "Span", "choices": [["3600", "An hour"], ["86400", "A day"]], "default": "86400" } },
+	"sources": {
+		"state": { "object": "tool", "method": "status", "parse": { "as": "json" }, "poll": 10, "then": ["log"] },
+		"log": { "object": "file", "method": "exec", "params": { "command": "/usr/bin/tool", "params": ["history", { "input": "span" }] }, "parse": { "as": "tsv", "from": "stdout", "columns": ["ts", "name", "value"] }, "readonlyExec": true },
+		"never": { "object": "tool", "method": "get", "parse": { "as": "json" } }
+	},
+	"contribute": [
+		{ "slot": "status.card", "when": ["tool"], "id": "first", "title": "Tool", "order": 10, "blocks": [
+			{ "type": "text", "text": "Before the built-in cards." },
+			{ "type": "values", "source": "state", "items": [{ "label": "State", "field": "state" }] }
+		] },
+		{ "slot": "status.card", "when": ["tool"], "id": "second", "title": "Tool's log", "blocks": [
+			{ "type": "table", "title": "Runs", "source": "log", "columns": [{ "label": "Name", "field": "name" }, { "label": "Value", "field": "value", "format": "number" }], "empty": "No runs." },
+			{ "type": "chart", "source": "log", "x": "ts", "series": [{ "field": "value", "label": "Value" }], "format": "number", "span": { "input": "span" } }
+		] }
+	]
+}

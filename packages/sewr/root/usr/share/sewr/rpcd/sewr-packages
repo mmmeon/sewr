@@ -1,0 +1,1413 @@
+// sewr-packages: the Packages page's package list, search and actions
+// around apk (apk-tools 3, OpenWrt 25.12).
+//
+// Reading (the read part of the sewr-packages ACL group; a package list
+// is no secret):
+//   list        installed packages: `apk query --from installed
+//               --installed`, as JSON (name, version, installed size,
+//               description, reverse dependencies), and which ones
+//               /etc/apk/world names; past rpcd's limit without
+//               descriptions, then too many
+//   upgradable  `apk query --upgradable`: installed packages with a newer
+//               version in the package lists (no network), each with the
+//               feed it comes from (sewr.apk's feed_of: OpenWrt's own by
+//               name, or ''); kept until the installed database, the
+//               lists or the feeds change
+//   search      `apk query --available --match name,description` of
+//               *TERM* (TERM: 2 to 64 letters, digits, '.', '_', '+', '-',
+//               not starting with '-'); with descriptions while their
+//               output fits rpcd's file exec (256 KiB), else names and
+//               versions only, else too many
+//   job         the last action: what, whether it runs, apk's exit status
+//               and its output from an offset (URLs masked: common.mask_urls)
+//   info        one package (NAME, as start takes it), installed or in
+//               the lists: `apk query --fields …` of NAME, its version,
+//               licence, sizes, what it depends on and provides, what
+//               depends on it and, installed, its files (FILES_MAX at
+//               most; without them past rpcd's limit)
+//   translations  LuCI's translations for a LuCI package NAME (sewr.apk's
+//               i18n_pattern): the ones the lists have (`apk query
+//               --available` of the pattern), the installed LuCI packages
+//               (`apk query --installed` of luci-*: which languages are
+//               there, and for luci-i18n-base-LANG which packages) and
+//               the configured language (uci luci.main.lang: LuCI 25.12
+//               itself uses only the installed luci-i18n-base-* and en;
+//               the configured one is sewr's addition); which of them go
+//               with an install is ui/core's
+//   feeds       the feeds LuCI's package manager edits: /etc/apk/
+//               repositories.d/customfeeds.list and distfeeds.list, and
+//               /etc/apk/repositories if there's one, each with its
+//               version (common.version) to write it back by (the
+//               private-sewr-secret-feeds group's read part, not
+//               sewr-packages': a feed's URL can hold credentials)
+// Each apk query runs with a fixed argument vector through rpcd's file
+// exec (fork and exec, no shell), without a session (the caller needs no
+// file exec grant). None goes online. One runs at a time (each is an apk
+// with all the package lists loaded, some MiB of RAM): the same query
+// asked again meanwhile shares its answer, QUERY_WAIT_MAX others wait
+// their turn, and more answer { refused: 'busy', what: 'limit' }.
+//
+// Acting (the write part: installing a feed's package runs its scripts as
+// root, so the grant is root-equivalent):
+//   start       update (apk update), install NAME (apk add), remove NAME
+//               (apk del) or upgrade NAME or several (names: apk upgrade
+//               --preupgrade=no),
+//               with the argument vectors in sewr.apk: NAME checked
+//               (sewr.apk's name_ok: apk's package name characters, no
+//               leading '-', no constraint syntax, no .apk file, at most
+//               128 bytes) and passed after `--`; upgrade_all (apk
+//               upgrade) and install_file (an upload) as well;
+//               install takes names too (a package and its translations,
+//               as LuCI installs them). Never the
+//               caller's own options, repositories or keys: only the
+//               fixed options below. sewr, sewr-web and apk itself are never removed, nor a
+//               package other installed packages depend on (apk del then
+//               only takes it out of world, can upgrade it, and exits 0
+//               as if it had removed it).
+//               Options (sewr.apk's OPTIONS, each a fixed argument, each
+//               only for the actions that take it): simulate
+//               (--simulate), overwrite (--force-overwrite: install),
+//               dependents (remove: del -r, refused when what goes with
+//               it would take sewr or apk along). upgrade_all is a plain
+//               `apk upgrade`. install_file installs the caller's upload
+//               (by its id, checked since its last chunk) only if apk
+//               verify trusts its signature.
+//   start_untrusted  the same for install_file only, with
+//               --allow-untrusted: a package no key the router has signed
+//               (its own ACL group, sewr-packages-untrusted: such a
+//               package's scripts run as root unchecked)
+//   stop        ends the running job: its runner and apk, and whatever
+//               apk started (a package's scripts)
+//   set_feed    writes one of feeds' files (by its id) through
+//               common.update_text: only if it's still the version read,
+//               new lines a repository line apk takes (feed_line_ok)
+//   upload      a package file in chunks (sewr.upload, as the firmware's
+//               image), at most UPLOAD_MAX bytes and only while RAM has
+//               RESERVE to spare, into UPLOAD_DIR/up-TOKEN.apk (a new
+//               random name each time; only the session that started it
+//               may use it); gone after IDLE_MAX s untouched, after a
+//               real install (the runner removes it, as LuCI does), on
+//               discard, on a new upload, and when the plugin loads
+//   check_upload  `apk verify` (trusted, untrusted or not a package),
+//               `apk adbdump`'s info block (name, version, depends, …)
+//               and its sha256 (busybox), kept with the upload until its
+//               next chunk
+//   discard     removes the caller's upload
+//   fetch       downloads a package from a URL (https; http only with
+//               http: true; sewr.apk's url_error) as a job (the runner's
+//               fetch: uclient-fetch, at most UPLOAD_MAX bytes and what
+//               RAM has to spare beyond RESERVE when it starts), into
+//               UPLOAD_DIR under a new name; once it ended whole, the file
+//               is the caller's upload (the id fetch answered with, as if
+//               uploaded: the same check_upload, the same install_file
+//               and its signature rule; replaced by the next upload or
+//               download). A download that failed, was stopped or went
+//               past its limit leaves nothing. A new download replaces the
+//               upload there is, as a new upload does.
+//
+// An action can take longer than rpcd's 30 s for a call (downloads, a
+// slow flash), and rpcd's file exec kills its command then. So an action
+// runs as a job of its own: start writes the job's file and starts
+// /usr/libexec/sewr/apk-job through `start-stop-daemon -b` (detached in
+// a session of its own, stdout and stderr appended to the output file,
+// its pid in a file, working directory an empty one: apk add opens an
+// argument with a '.' as a file if the directory has one of that name),
+// which returns at once; the runner runs apk and writes its exit status.
+// The page polls `job` for the output and the end. Everything about a job
+// is in files under /var/run/rpcd/sewr-packages (root only, like
+// sewr-backup's), not in this script's memory, so an rpcd reload (an
+// upgrade of sewr or rpcd itself runs one) doesn't lose it. The output
+// is kept to its last OUTPUT_KEEP bytes once it's over OUTPUT_MAX (checked
+// whenever job is called, read-only as that is: a write of the job's own
+// output file, nothing else; and by a timer while the job runs, where
+// ucode's uloop module is there). Each cut counts up the output's
+// generation, which job hands out and takes back: an offset of another
+// generation starts from 0, as offsets before a cut mean nothing after.
+//
+// One job at a time: start answers { refused: 'busy', what: 'job', job } while one runs.
+// sewr-app-owut's firmware upgrade (owut-sewr upgrade) is a job in the same
+// files, action owut_upgrade, run by its own runner (sewr.apk's
+// OWUT_RUNNER): job reads it and stop ends it as apk's.
+// apk holds its own lock too: an apk run elsewhere (SSH, LuCI) makes the
+// job end at once with apk's "Unable to lock database" (exit status 99),
+// which job reports as locked; nothing waits or queues.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { access, lsdir, lstat, open, readfile, stat, unlink } from 'fs';
+import { cursor } from 'uci';
+import { syslog, LOG_ERR, LOG_INFO, LOG_WARNING } from 'log';
+import * as common from 'sewr.common';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_NO_DATA, STATUS_NOT_SUPPORTED, STATUS_TIMEOUT, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+import * as apk from 'sewr.apk';
+import * as uploads from 'sewr.upload';
+
+const TAG = 'sewr-packages';
+const SSD = '/sbin/start-stop-daemon';
+const KILL = '/bin/kill';
+const UCODE = '/usr/bin/ucode';
+const RUNNER = apk.RUNNER;
+const WORLD = '/etc/apk/world';
+const INSTALLED_DB = apk.INSTALLED_DB;
+// where apk keeps the package lists: /etc/apk/cache if there's one (a
+// persistent cache), else /var/cache/apk
+const CACHE_DIRS = [ '/etc/apk/cache', '/var/cache/apk' ];
+// the feeds: a change there makes other lists
+const FEEDS = [ '/etc/apk/repositories', '/etc/apk/repositories.d' ];
+const WORLD_MAX = 65536;
+const OUTPUT_CHUNK = 65536;      // bytes of output per job call
+const OUTPUT_MAX = 1048576;      // bytes of output kept at most …
+const OUTPUT_KEEP = 262144;      // … as its last this many
+const EARLY_MS = 250;            // how often start looks for the job's pid file
+const DESCRIPTION_MAX = 300;     // bytes of a description in list and search
+const QUERY_WAIT_MAX = 3;        // apk queries waiting for the one that runs
+const QUERY_SHARE_MAX = 8;       // callers sharing one query
+// busy, as the answer to a query
+const BUSY = -1;
+const BUSYBOX = '/bin/busybox';
+const MEMINFO = '/proc/meminfo';
+const UPLOAD_MAX = apk.UPLOAD_MAX; // bytes of an uploaded or downloaded package
+const FETCH_MIN = 65536;         // bytes a download may take at least, or it's refused as no_room
+const RESERVE = 8388608;         // bytes of RAM left available with the whole upload in /var/run
+const IDLE_MAX = 600;            // s an upload stays untouched
+const FILES_MAX = 2000;          // a package's files in info
+const LIST_MAX = 256;            // dependencies, provides, … in info and check_upload
+const FIELD_MAX = 512;           // bytes of one of them, or of a licence, origin, …
+const FEED_MAX = 16384;          // bytes of a feeds file
+const FEED_LINE_MAX = 1024;
+// the feeds LuCI's package manager edits (repositories only if it's there)
+const FEED_FILES = [
+	{ id: 'customfeeds', path: '/etc/apk/repositories.d/customfeeds.list' },
+	{ id: 'distfeeds', path: '/etc/apk/repositories.d/distfeeds.list' },
+	{ id: 'repositories', path: '/etc/apk/repositories', if_there: true },
+];
+// what info asks apk for (contents: the files, installed packages only)
+const INFO_FIELDS = 'name,version,description,license,origin,maintainer,url,installed-size,file-size,depends,provides,reverse-depends,install-if';
+
+const P = common.plugin(TAG);
+const short = common.short;
+
+// --- text
+
+// s up to its last whole UTF-8 character: a sequence cut off at the end
+// (a chunk cut at max bytes, or output apk is still writing) goes
+function whole_chars(s) {
+	let end = length(s);
+	// back off continuation bytes, then the lead byte they belong to
+	let i = end - 1, n = 0;
+	while (i >= 0 && n < 3 && (ord(s, i) & 0xc0) == 0x80) {
+		i--;
+		n++;
+	}
+	if (i >= 0 && ord(s, i) >= 0xc0) {
+		const need = ord(s, i) >= 0xf0 ? 3 : ord(s, i) >= 0xe0 ? 2 : 1;
+		if (n < need)
+			end = i;
+	}
+	return substr(s, 0, end);
+}
+
+// a description, cut (at a character) after DESCRIPTION_MAX bytes
+const description = s => type(s) != 'string' ? '' : length(s) > DESCRIPTION_MAX ? whole_chars(substr(s, 0, DESCRIPTION_MAX)) + '…' : s;
+
+// --- the package lists
+
+// { updated, now }: when the lists were last fetched (the newest APKINDEX
+// in apk's cache), null if there are none (after a restart, until "Update
+// lists": /var/cache is in RAM), and the router's time
+function lists() {
+	for (let dir in CACHE_DIRS) {
+		if (stat(dir)?.type != 'directory')
+			continue;
+		let updated = null;
+		for (let f in lsdir(dir) ?? [])
+			if (match(f, /^APKINDEX\..*\.tar\.gz$/)) {
+				const s = stat(dir + '/' + f);
+				if (s?.type == 'file' && (updated == null || s.mtime > updated))
+					updated = s.mtime;
+			}
+		return { updated, now: time() };
+	}
+	return { updated: null, now: time() };
+}
+
+// the newest change to the feeds (the files and the directory)
+function feeds_changed() {
+	let t = 0;
+	for (let path in FEEDS) {
+		const s = stat(path);
+		if (!s)
+			continue;
+		t = max(t, s.mtime);
+		if (s.type == 'directory')
+			for (let f in lsdir(path) ?? [])
+				t = max(t, stat(path + '/' + f)?.mtime ?? 0);
+	}
+	return t;
+}
+
+// the names /etc/apk/world asks for ("name", "name=version", …)
+function world() {
+	const out = {};
+	for (let w in split(readfile(WORLD, WORLD_MAX) ?? '', /[ \t\n]+/)) {
+		const m = match(w, /^([A-Za-z0-9][A-Za-z0-9._+-]*)/);
+		if (m)
+			out[m[1]] = true;
+	}
+	return out;
+}
+
+// --- apk queries, one at a time
+
+// The same query asked meanwhile shares the answer (common.shared,
+// QUERY_SHARE_MAX callers at most); other queries wait their turn behind
+// the one that runs, QUERY_WAIT_MAX at most.
+const shared_query = common.shared(QUERY_SHARE_MAX, reply => reply(BUSY), TAG, done => done(STATUS_UNKNOWN_ERROR));
+let querying = null;  // the query that runs: { args, done }
+const queue = [];     // those waiting, in turn
+
+// w.cb(status, list); a throw in it answers w.reply
+function answer(w, status, l) {
+	try {
+		w.cb(status, l);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		w.reply(null, STATUS_UNKNOWN_ERROR);
+	}
+}
+
+function next_query() {
+	if (querying || !length(queue))
+		return;
+	querying = shift(queue);
+	const q = querying;
+	// a throw past answer's own catch answers every caller and lets the
+	// next query run, unless one runs already (the callback started it):
+	// that one keeps its place
+	const failed = () => {
+		if (querying == q)
+			querying = null;
+		q.done(STATUS_UNKNOWN_ERROR);
+		next_query();
+	};
+	P.exec(failed, apk.APK, q.args, (status, r) => {
+		querying = null;
+		let l = null;
+		try {
+			if (!status && r?.code != 0) {
+				syslog(LOG_ERR, sprintf('%s: apk query failed (%d): %s', TAG, r?.code, short(r?.stderr)));
+				status = STATUS_UNKNOWN_ERROR;
+			}
+			if (!status) {
+				l = json(r.stdout);
+				if (type(l) != 'array')
+					die('not a list');
+			}
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('%s: apk query printed something that isn\'t a JSON list', TAG));
+			status = STATUS_UNKNOWN_ERROR;
+			l = null;
+		}
+		q.done(status, l);
+		next_query();
+	});
+}
+
+// apk query with options, for pattern (after `--`): cb(status, list)
+// with the JSON array it printed; NOT_SUPPORTED: more output than rpcd's
+// file exec hands back; BUSY: too many queries wait already. reply is the
+// deferred method's, which a throw in cb answers.
+function query(reply, options, pattern, cb) {
+	const args = [ 'query', ...options, '--format', 'json', '--', pattern ];
+	const w = { cb, reply };
+	shared_query(join('\n', args), (status, l) => answer(w, status, l), done => {
+		if (length(queue) >= QUERY_WAIT_MAX)
+			return done(BUSY);
+		push(queue, { args, done });
+		next_query();
+	});
+}
+
+const valid = p => type(p?.name) == 'string' && apk.name_ok(p.name) && type(p.version) == 'string';
+
+// the installed packages that depend on p (apk's reverse-depends)
+const required_by = p => sort(filter(type(p?.['reverse-depends']) == 'array' ? p['reverse-depends'] : [], n => apk.name_ok(n) && n != p.name));
+
+// a query's status as the method's answer
+// Busy (api/README.md, Errors): too many queries wait (limit), or a job
+// runs (job, with it)
+const busy_queries = { refused: 'busy', what: 'limit' };
+// a job's times are the router's clock: every reply with a job has now
+const busy_job = j => ({ refused: 'busy', what: 'job', job: j, now: time() });
+const query_failed = (reply, status) => status == BUSY ? reply(busy_queries) : reply(null, STATUS_UNKNOWN_ERROR);
+
+function list(req) {
+	const done = (reply, l) => {
+		const w = world(), packages = [];
+		for (let p in l)
+			if (valid(p))
+				push(packages, {
+					name: p.name, version: p.version, ...(p.description != null ? { description: description(p.description) } : {}),
+					...(type(p['installed-size']) == 'int' ? { size: p['installed-size'] } : {}),
+					...(w[p.name] ? { world: true } : {}),
+					required_by: required_by(p),
+				});
+		reply({ packages, lists: lists() });
+	};
+	return P.deferred(req, reply => {
+		const run = (fields, cb) => query(reply, [ '--from', 'installed', '--installed', '--fields', fields ], '*', cb);
+		run('name,version,installed-size,description,reverse-depends', (status, l) => {
+			if (!status)
+				return done(reply, l);
+			if (status != STATUS_NOT_SUPPORTED)
+				return query_failed(reply, status);
+			// too much to hand back with descriptions: what removing needs stays
+			run('name,version,installed-size,reverse-depends', (status, l) => {
+				if (!status)
+					return done(reply, l);
+				if (status != STATUS_NOT_SUPPORTED)
+					return query_failed(reply, status);
+				reply({ packages: [], too_many: true, lists: lists() });
+			});
+		});
+	});
+}
+
+// what upgradable said last, and for which installed database, lists and
+// feeds
+let upgrades = null;
+
+
+function upgradable(req) {
+	const l = lists();
+	if (l.updated == null)
+		return { packages: [], lists: l };
+	const db = stat(INSTALLED_DB);
+	const key = sprintf('%d:%d:%d:%d', db?.mtime ?? 0, db?.size ?? 0, l.updated, feeds_changed());
+	if (upgrades?.key == key)
+		return { packages: upgrades.packages, lists: l };
+	return P.deferred(req, reply => query(reply, [ '--upgradable', '--fields', 'name,version,repositories' ], '*', (status, r) => {
+		if (status)
+			return query_failed(reply, status);
+		const dist = filter(FEED_FILES, f => f.id == 'distfeeds')[0];
+		const packages = [], official = apk.official_urls(common.read_text(dist.path, FEED_MAX + 1)?.text ?? '');
+		for (let p in r)
+			if (valid(p))
+				push(packages, { name: p.name, version: p.version, feed: apk.feed_of(p.repositories, official) });
+		upgrades = { key, packages };
+		reply({ packages, lists: l });
+	}));
+}
+
+function search(req) {
+	const term = req.args.term;
+	if (!apk.term_ok(term))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const l = lists();
+	if (l.updated == null)
+		return { packages: [], lists: l };
+	const glob = '*' + term + '*';
+	const done = (reply, r, descriptions) => {
+		const seen = {}, packages = [];
+		for (let p in r)
+			if (valid(p) && !seen[p.name]) {
+				seen[p.name] = true;
+				push(packages, { name: p.name, version: p.version, ...(descriptions ? { description: description(p.description) } : {}) });
+			}
+		reply({ packages, descriptions, lists: l });
+	};
+	return P.deferred(req, reply => {
+		const run = (fields, cb) => query(reply, [ '--available', '--match', 'name,description', '--fields', fields ], glob, cb);
+		run('name,version,description', (status, r) => {
+			if (!status)
+				return done(reply, r, true);
+			if (status != STATUS_NOT_SUPPORTED)
+				return query_failed(reply, status);
+			// too much to hand back with descriptions: names only
+			run('name,version', (status, r) => {
+				if (!status)
+					return done(reply, r, false);
+				if (status != STATUS_NOT_SUPPORTED)
+					return query_failed(reply, status);
+				reply({ packages: [], too_many: true, lists: l });
+			});
+		});
+	});
+}
+
+// --- one package
+
+// a short text apk printed: control characters as spaces, FIELD_MAX bytes
+const field = s => type(s) == 'string' ? whole_chars(substr(replace(s, /[[:cntrl:]]/g, ' '), 0, FIELD_MAX)) : null;
+// a list of them, LIST_MAX at most
+const fields = l => type(l) == 'array' ? filter(map(slice(l, 0, LIST_MAX), field), s => s != null && s != '') : [];
+
+function info(req) {
+	const name = req.args.name;
+	if (!apk.name_ok(name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// p: what apk said of it (installed: from the installed database)
+	const done = (reply, p, installed, files_cut) => {
+		const out = {
+			name: p.name, version: p.version, installed,
+			description: description(p.description),
+			depends: fields(p.depends), provides: fields(p.provides), install_if: fields(p['install-if']),
+			required_by: installed ? required_by(p) : [],
+		};
+		for (let k in [ 'license', 'origin', 'maintainer', 'url' ])
+			if (field(p[k]))
+				out[k] = field(p[k]);
+		if (type(p['installed-size']) == 'int')
+			out.size = p['installed-size'];
+		if (type(p['file-size']) == 'int')
+			out.file_size = p['file-size'];
+		if (installed) {
+			if (files_cut)
+				out.files_too_many = true;
+			else {
+				const c = type(p.contents) == 'array' ? p.contents : [];
+				out.files = map(filter(slice(c, 0, FILES_MAX), f => type(f) == 'string'), f => '/' + field(f));
+				if (length(c) > FILES_MAX) {
+					out.files_cut = true;
+					out.files_count = length(c);
+				}
+			}
+		}
+		reply({ package: out, lists: lists() });
+	};
+	const named = l => filter(l, p => valid(p) && p.name == name)[0];
+	// not installed: the newest the lists have (apk exits 1 when asked for
+	// the files, or the status, of a package that isn't installed)
+	const available = reply => query(reply, [ '--available', '--fields', INFO_FIELDS ], name, (status, l) => {
+		if (status)
+			return query_failed(reply, status);
+		const p = named(l);
+		if (!p)
+			return reply({ not_found: true, lists: lists() });
+		done(reply, p, false, false);
+	});
+	return P.deferred(req, reply => {
+		const run = (f, cb) => query(reply, [ '--from', 'installed', '--installed', '--fields', f ], name, cb);
+		const found = (reply, l, cut) => named(l) ? done(reply, named(l), true, cut) : available(reply);
+		run(INFO_FIELDS + ',contents', (status, l) => {
+			if (!status)
+				return found(reply, l, false);
+			if (status != STATUS_NOT_SUPPORTED)
+				return query_failed(reply, status);
+			// too many files to hand back: the rest without them
+			run(INFO_FIELDS, (status, l) => status ? query_failed(reply, status) : found(reply, l, true));
+		});
+	});
+}
+
+// --- LuCI's translations
+
+// LuCI's configured language (luci.main.lang: auto, or a code such as de
+// or zh_cn), or null without one
+function luci_lang() {
+	const v = cursor()?.get('luci', 'main', 'lang');
+	return type(v) == 'string' && match(v, /^[A-Za-z0-9_-]{1,32}$/) ? v : null;
+}
+
+function translations(req) {
+	const name = req.args.name;
+	if (!apk.name_ok(name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const pattern = apk.i18n_pattern(name), lang = luci_lang(), l = lists();
+	if (!pattern)
+		return { luci: false, lang, installed: [], available: [], lists: l };
+	return P.deferred(req, reply => query(reply, [ '--from', 'installed', '--installed', '--fields', 'name' ], 'luci-*', (status, inst) => {
+		if (status)
+			return query_failed(reply, status);
+		const installed = sort(uniq(map(filter(inst, p => type(p?.name) == 'string' && apk.name_ok(p.name)), p => p.name)));
+		if (l.updated == null)
+			return reply({ luci: true, lang, installed, available: [], lists: l });
+		query(reply, [ '--available', '--fields', 'name,version' ], pattern, (status, r) => {
+			if (status)
+				return query_failed(reply, status);
+			const seen = {}, available = [];
+			for (let p in r)
+				if (valid(p) && !seen[p.name]) {
+					seen[p.name] = true;
+					push(available, { name: p.name, version: p.version });
+				}
+			reply({ luci: true, lang, installed, available, lists: l });
+		});
+	}));
+}
+
+// --- the feeds
+
+const feed_file = id => filter(FEED_FILES, f => f.id == id)[0];
+
+// a repository line apk-repositories(5) has: [@TAG] [v2|v3] URL
+// [COMPONENT...], the URL http(s), ftp or file, or an absolute path; a
+// comment; or nothing
+function feed_line_ok(l) {
+	if (length(l) > FEED_LINE_MAX || !common.control_free(replace(l, /\t/g, ' ')))
+		return false;
+	const t = trim(l);
+	if (t == '' || substr(t, 0, 1) == '#')
+		return true;
+	const w = split(t, /[ \t]+/);
+	let i = 0;
+	if (match(w[i], /^@[A-Za-z0-9._-]+$/))
+		i++;
+	if (w[i] == 'v2' || w[i] == 'v3')
+		i++;
+	if (!match(w[i] ?? '', /^((https?|ftp|file):\/\/[^ \t]+|\/[^ \t]*)$/))
+		return false;
+	for (let j = i + 1; j < length(w); j++)
+		if (!match(w[j], /^[A-Za-z0-9._-]+$/))
+			return false;
+	return true;
+}
+
+function feeds(req) {
+	const out = [];
+	for (let f in FEED_FILES) {
+		const t = common.read_text(f.path, FEED_MAX + 1);
+		if (f.if_there && t?.text == null)
+			continue;
+		if (!t)
+			push(out, { id: f.id, path: f.path, error: 'unreadable' });
+		else
+			push(out, { id: f.id, path: f.path, text: t.text ?? '', version: common.version(t.text ?? ''), exists: t.text != null });
+	}
+	return { files: out, max: FEED_MAX };
+}
+
+function set_feed(req) {
+	const f = feed_file(req.args.id), text = req.args.text, ver = req.args.version;
+	if (!f || type(text) != 'string' || type(ver) != 'string' || length(common.as_written(text)) > FEED_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (f.if_there && !lstat(f.path))
+		return fail(req, STATUS_NOT_FOUND);
+	const r = common.update_text(f.path, FEED_MAX, text, ver, feed_line_ok, 0644);
+	if (!r)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	if (r.path) {
+		syslog(LOG_INFO, sprintf('%s: wrote %s', TAG, r.path));
+		delete r.path;
+	}
+	return r;
+}
+
+// --- uploaded packages
+
+// MemAvailable in bytes, or null if the kernel doesn't say
+function mem_available() {
+	const m = match(readfile(MEMINFO, 8192) ?? '', /(^|\n)MemAvailable: *([0-9]+) kB/);
+	return m ? +m[2] * 1024 : null;
+}
+
+// a new upload's path (a token of its own: the runner's argument), or null
+function new_upload() {
+	const t = common.random_id();
+	return t ? apk.upload_path(t) : null;
+}
+
+// the token in an upload's path
+const token_of = path => match(path ?? '', /\/up-([0-9a-f]{32})\.apk$/)?.[1];
+
+const upload_dir = () => common.private_dir(apk.RUN_DIR, apk.DIR, TAG) && common.private_dir(apk.DIR, apk.UPLOAD_DIR, TAG);
+
+// the upload (sewr.upload's; checked: check_upload's verdict)
+const upload = uploads.store({
+	path: new_upload, max: UPLOAD_MAX, idle: IDLE_MAX, dir: upload_dir,
+	room: needed => {
+		const available = mem_available();
+		return available != null && available - needed < RESERVE ? { refused: 'no_room', needed, available, reserve: RESERVE } : null;
+	},
+});
+
+// --- jobs
+
+// the job's directory, its runner and state: sewr.apk's (sewr.notices
+// reads the state too)
+const dir_ok = apk.dir_ok, runner_pid = apk.runner_pid, job_state = apk.job_state;
+
+// how often job id's output has been cut: its offsets are of the file
+// after that many cuts (CUT: { id, generation })
+function generation(id) {
+	const c = common.read_json(apk.CUT);
+	return c?.id == id && type(c.generation) == 'int' ? c.generation : 0;
+}
+
+// job id's output kept to its last OUTPUT_KEEP bytes (from a line's
+// start) once it's over OUTPUT_MAX, and its generation counted up. apk
+// appends (O_APPEND), so it writes on at the new end; what it writes
+// while this runs may go. Also from a read-only job call: a write of the
+// job's own output file, nothing else
+function cap_output(id) {
+	const size = lstat(apk.OUTPUT)?.size ?? 0;
+	if (size <= OUTPUT_MAX)
+		return;
+	const f = open(apk.OUTPUT, 'r+');
+	if (!f)
+		return;
+	f.seek(size - OUTPUT_KEEP);
+	let tail = f.read(OUTPUT_KEEP) ?? '';
+	const nl = index(tail, '\n');
+	if (nl >= 0)
+		tail = substr(tail, nl + 1);
+	f.truncate(0);
+	f.seek(0);
+	f.write(sprintf('[sewr: the output went over %d KiB; the start of it is cut]\n', OUTPUT_MAX / 1024) + tail);
+	f.close();
+	common.write_text(apk.CUT, sprintf('%J\n', { id, generation: generation(id) + 1 }), 0600);
+}
+
+// and by a timer while the job runs, where there's ucode's uloop module
+// (rpcd runs uloop); when it no longer runs (it ended, or another job's file
+// replaced it), ended settles what it left (below)
+let watched = null;
+let ended = null;
+let fetching = null; // (set below, with the downloads)
+const timer = common.repeat(5000, () => {
+	const j = job_state();
+	if (j?.id == watched && j.running) {
+		cap_output(watched);
+		return true;
+	}
+	ended();
+	return false;
+}, TAG + ' (the job\'s output)');
+const watch = id => {
+	watched = id;
+	timer();
+};
+
+function job(req) {
+	let offset = req.args.offset ?? 0, id = req.args.id ?? '', gen = req.args.generation ?? 0;
+	if (type(offset) != 'int' || offset < 0 || type(id) != 'string' || type(gen) != 'int')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const j = job_state();
+	if (!j)
+		return { job: null, now: time() };
+	if (j.running)
+		cap_output(j.id);
+	else if (fetching != null)
+		ended();
+	const size = lstat(apk.OUTPUT)?.size ?? 0, cuts = generation(j.id);
+	// another job's offset, or one of the output before a cut: from the start
+	if ((id != '' && id != j.id) || gen != cuts || offset > size)
+		offset = 0;
+	let output = '';
+	const f = offset < size ? open(apk.OUTPUT, 'r') : null;
+	if (f) {
+		f.seek(offset);
+		output = f.read(OUTPUT_CHUNK) ?? '';
+		f.close();
+		// a character apk is still writing, or cut by the chunk, comes next
+		// time; so does a word not yet ended (a URL is masked whole), unless
+		// there's no space or line break to end at
+		if (j.running || length(output) == OUTPUT_CHUNK) {
+			output = whole_chars(output);
+			const end = max(rindex(output, ' '), rindex(output, '\t'), rindex(output, '\n'));
+			if (end >= 0)
+				output = substr(output, 0, end + 1);
+		}
+	}
+	// the feeds' URLs masked (they can hold credentials; job is a read of
+	// sewr-packages, the feeds private-sewr-secret-feeds'): next counts the
+	// bytes read, not the masked text's
+	const read = length(output);
+	return { job: j, output: common.mask_urls(output), offset, next: offset + read, size, generation: cuts, now: time() };
+}
+
+// Starts the job (reply: start's answer), unless one runs; checked here
+// again, in the same turn as the job's file is written, so two starts
+// can't both get past it.
+// names: a list, for an upgrade of several; opts: the options on
+// (sewr.apk's opts_on); upload: an uploaded package's token (install_file:
+// the runner's argument; name is then the package's, for its title)
+// extra: more of the job's fields (fetch: url, limit, http)
+function launch(action, name, names, reply, opts, upload, extra) {
+	const cur = job_state();
+	if (cur?.running)
+		return reply(busy_job(cur));
+	const id = common.random_id();
+	if (!id)
+		return reply(null, STATUS_UNKNOWN_ERROR);
+	for (let f in [ apk.STATUS, apk.PID, apk.OUTPUT, apk.CUT ])
+		unlink(f);
+	const on = apk.opts_on(opts);
+	const j = {
+		id, action, ...(names ? { names } : name != '' ? { name } : {}), ...(upload ? { upload } : {}),
+		...(length(on) ? { opts: on } : {}), ...(extra ?? {}), started: time(),
+	};
+	if (!common.write_text(apk.JOB, sprintf('%J\n', j), 0600))
+		return reply(null, STATUS_UNKNOWN_ERROR);
+	const given = upload ? [ upload ] : names ?? (name != '' ? [ name ] : []);
+	syslog(LOG_INFO, sprintf('%s: %s%s%s', TAG, action, action == 'fetch' ? ' ' + common.mask_urls(extra.url) : upload ? ' (upload) ' + name : length(given) ? ' ' + join(' ', given) : '',
+		length(on) ? ' ' + join(' ', apk.opts_args(action, on)) : ''));
+	const params = [ '-S', '-b', '-m', '-p', apk.PID, '-O', apk.OUTPUT, '-d', apk.EMPTY, '-x', UCODE, '--', RUNNER, id, action, ...given ];
+	// rpcd's file exec can miss the end of a command that leaves a process
+	// behind, as start-stop-daemon -b does, and answer only at its 30 s
+	// timeout (seen in about half the calls on a router with rpcd
+	// 2026.10.04: the pipes' hang-up comes without a read, and the exit
+	// isn't seen either), by which time uhttpd has cut the reply. So the
+	// pid file answers too: once start-stop-daemon wrote it, the runner
+	// began, and start says so without waiting (checked every
+	// EARLY_MS where ucode's uloop module is there; file exec's answer,
+	// whichever comes first, is otherwise as before)
+	let answered = false;
+	const early = common.repeat(EARLY_MS, () => {
+		if (answered)
+			return false;
+		if (!lstat(apk.PID))
+			return true;
+		answered = true;
+		watch(id);
+		reply({ started: true, job: job_state(), now: time() });
+		return false;
+	}, TAG + ' (start: the pid file)');
+	early();
+	P.exec(reply, SSD, params, (status, r) => {
+		if (answered)
+			return;
+		answered = true;
+		// no answer in time (rpcd busy, e.g. while apk restarts a service it
+		// upgraded) says nothing of start-stop-daemon: if it wrote the pid,
+		// the runner began and writes how the job ended itself (maybe
+		// already has); if not, it may still run once rpcd does
+		const timed_out = status == STATUS_TIMEOUT;
+		if (timed_out && lstat(apk.PID)) {
+			syslog(LOG_WARNING, sprintf('%s: start-stop-daemon answered late; the job started', TAG));
+			watch(id);
+			return reply({ started: true, job: job_state(), now: time() });
+		}
+		if (status || r?.code != 0) {
+			const why = short(r?.stderr) || short(r?.stdout);
+			syslog(LOG_ERR, sprintf('%s: start-stop-daemon failed (%s): %s', TAG, status || r?.code, why));
+			// the job ended before it began, so it doesn't count as running
+			if (!timed_out)
+				common.write_text(apk.STATUS, sprintf('%J\n', { id, code: -1, ended: time() }), 0600);
+			return reply(null, STATUS_UNKNOWN_ERROR);
+		}
+		watch(id);
+		reply({ started: true, job: job_state(), now: time() });
+	});
+}
+
+// the jobs' working directory: there, root's only, and empty
+function empty_dir() {
+	if (!common.private_dir(apk.RUN_DIR, apk.DIR, TAG) || !common.private_dir(apk.DIR, apk.EMPTY, TAG))
+		return false;
+	if (length(lsdir(apk.EMPTY) ?? [ 'unreadable' ])) {
+		syslog(LOG_ERR, sprintf('%s: %s is not empty; not starting jobs', TAG, apk.EMPTY));
+		return false;
+	}
+	return true;
+}
+
+// the upload of a job that runs (its file is apk's now)
+const in_use = u => {
+	const j = common.read_json(apk.JOB);
+	return u != null && type(j?.upload) == 'string' && j.upload == token_of(u.path) && job_state()?.running == true;
+};
+
+// the download that runs or last ran from here: { sid, id (the upload's
+// id it becomes), token (its file's) }, until it ended (declared above, where job reads it)
+
+// the timer that removes an upload left untouched (below; settle starts
+// it for a download that became one)
+let watch_upload = null;
+
+// A download that ended: whole (exit status 0, the bytes the runner
+// said), the file becomes the caller's upload (no upload can begin while
+// a download runs); else it goes. So does a download's file nobody here
+// started (an rpcd that ran before), unless it is the upload there is.
+function settle() {
+	const j = job_state();
+	if (j?.action != 'fetch' || j.running)
+		return;
+	const f = common.read_json(apk.JOB), path = apk.upload_path(f?.upload);
+	if (!path || f.id != j.id)
+		return;
+	const mine = fetching?.token == f.upload ? fetching : null;
+	if (mine)
+		fetching = null;
+	const s = lstat(path);
+	if (mine && j.code === 0 && s?.type == 'file' && s.size > 0 && s.size <= UPLOAD_MAX && s.size == j.size) {
+		upload.adopt(mine.sid, mine.id, path, s.size, { url: j.url });
+		watch_upload();
+		return;
+	}
+	if (upload.current()?.path != path)
+		unlink(path);
+}
+
+// Removes the files in the upload directory that are neither the upload
+// there is nor the file of the job that runs (a download's, or an
+// install's): what a download left that settle didn't see (another job's
+// file replaced its own, or rpcd restarted). Not the file of a download
+// from here that settle hasn't seen end yet: one that ended between
+// settle's look and this one would go before it became the upload.
+function sweep() {
+	if (!common.root_only(lstat(apk.DIR)) || !common.root_only(lstat(apk.UPLOAD_DIR)))
+		return;
+	const j = common.read_json(apk.JOB), running = job_state()?.running;
+	const keep = [ upload.current()?.path, running && type(j?.upload) == 'string' ? apk.upload_path(j.upload) : null, fetching ? apk.upload_path(fetching.token) : null ];
+	for (let f in lsdir(apk.UPLOAD_DIR) ?? []) {
+		const path = apk.UPLOAD_DIR + '/' + f;
+		if (index(keep, path) < 0)
+			unlink(path);
+	}
+}
+
+// an upload untouched for IDLE_MAX s goes, and one whose file is gone
+// (installed: the runner removed it)
+function expire() {
+	settle();
+	sweep();
+	const u = upload.current();
+	if (u && !in_use(u) && (upload.stale(time()) || lstat(u.path)?.type != 'file'))
+		upload.drop();
+}
+
+watch_upload = common.repeat(IDLE_MAX * 1000 + 1000, () => {
+	expire();
+	return upload.current() != null;
+}, TAG + ' (the upload\'s expiry)');
+ended = expire;
+
+// What removing name with what depends on it takes along (the installed
+// packages that depend on it, and on those, …), from installed (apk's
+// name and reverse-depends of each)
+function dependents(installed, name) {
+	const by = {};
+	// (asked for names and reverse-depends only: no version to check)
+	for (let p in installed)
+		if (type(p?.name) == 'string' && apk.name_ok(p.name))
+			by[p.name] = required_by(p);
+	const going = {}, todo = [ name ];
+	while (length(todo)) {
+		const n = shift(todo);
+		for (let d in by[n] ?? [])
+			if (!going[d] && d != name) {
+				going[d] = true;
+				push(todo, d);
+			}
+	}
+	return sort(keys(going));
+}
+
+// start and start_untrusted (untrusted: install_file with
+// --allow-untrusted, the action implied; name, names and dependents are
+// none of its arguments)
+function start_job(req, untrusted) {
+	const action = untrusted ? 'install_file' : req.args.action, name = req.args.name ?? '', names = req.args.names, uid = req.args.upload ?? '';
+	const opts = {
+		simulate: req.args.simulate ?? false, overwrite: req.args.overwrite ?? false, dependents: req.args.dependents ?? false,
+		...(untrusted ? { untrusted: true } : {}),
+	};
+	const file = action == 'install_file';
+	// names: several at once (upgrade), instead of name; an upload by its id
+	if ((names != null && name != '') || type(uid) != 'string' || (file ? name != '' || names != null || uid == '' : uid != ''))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	expire();
+	const u = file ? upload.own(req, uid) : null;
+	if (file && !u)
+		return fail(req, STATUS_NOT_FOUND);
+	const token = u ? token_of(u.path) : null;
+	const args = apk.argv(action, file ? token : names ?? (name == '' ? null : name), opts);
+	if (!args)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (action == 'remove' && apk.kept(name))
+		return { refused: 'kept' };
+	if (file) {
+		const part = upload.incomplete(u);
+		if (part)
+			return part;
+		if (!u.checked)
+			return { refused: 'unchecked' };
+		if (!u.checked.valid)
+			return { refused: 'invalid' };
+		if (!u.checked.trusted && !untrusted)
+			return { refused: 'untrusted' };
+	}
+	if (!access(SSD, 'x') || !access(UCODE, 'x') || !access(apk.APK, 'x') || !access(RUNNER, 'r'))
+		return fail(req, STATUS_NOT_SUPPORTED);
+	if (!empty_dir())
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	const cur = job_state();
+	if (cur?.running)
+		return busy_job(cur);
+	return P.deferred(req, reply => {
+		if (file) {
+			u.used = time();
+			return launch(action, u.checked.name ?? '', null, reply, opts, token);
+		}
+		if (action != 'remove')
+			return launch(action, name, names, reply, opts);
+		// apk del of a package others need only takes it out of world
+		// (and may upgrade it), and says it went fine: refused here, unless
+		// they're to go too (-r), and then not if sewr or apk would
+		const asked = [ '--from', 'installed', '--installed', '--fields', 'name,reverse-depends' ];
+		query(reply, asked, opts.dependents ? '*' : name, (status, l) => {
+			if (status)
+				return query_failed(reply, status);
+			const p = filter(l, x => x?.name == name)[0];
+			if (!p)
+				return reply({ refused: 'not_installed' });
+			const by = required_by(p);
+			if (length(by) && !opts.dependents)
+				return reply({ refused: 'required', required_by: by });
+			if (opts.dependents) {
+				const kept = filter(dependents(l, name), apk.kept);
+				if (length(kept))
+					return reply({ refused: 'kept', kept });
+			}
+			launch(action, name, null, reply, opts);
+		});
+	});
+}
+
+const start = req => start_job(req, false);
+const start_untrusted = req => start_job(req, true);
+
+// --- uploads: the methods
+
+// sewr.upload's, with the RAM: what's available, and what has to stay so
+function upload_info(req) {
+	expire();
+	return { ...upload.info(req), reserve: RESERVE, mem_available: mem_available() };
+}
+
+function upload_chunk(req) {
+	const c = upload.parse(req);
+	expire();
+	if (!c)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// a new upload would remove the one apk is installing, and a download
+	// that runs is to become the upload there is
+	if (in_use(upload.current()) || (c.offset == 0 && job_state()?.action == 'fetch' && job_state().running))
+		return busy_job(job_state());
+	const r = upload.add(req, c);
+	if (r?.id)
+		watch_upload();
+	return r;
+}
+
+// the lines of `apk adbdump`'s info block: { name, version, description,
+// arch, license, origin, size, depends, provides } (what it has of them)
+function adb_info(text) {
+	const out = {};
+	let key = null, block = false;
+	for (let l in split(text ?? '', '\n')) {
+		if (l == 'info:') {
+			block = true;
+			continue;
+		}
+		if (!block)
+			continue;
+		if (l != '' && substr(l, 0, 1) != ' ')
+			break;
+		let m = match(l, /^  ([a-z-]+):[ ]?(.*)$/);
+		if (m) {
+			key = m[1];
+			const v = trim(m[2]);
+			if (v == '|' || v == '|-' || v == '>' || v == '')
+				out[key] = '';
+			else if (substr(v, 0, 1) == '#')
+				out[key] = [];
+			else
+				out[key] = replace(v, /^'(.*)'$/, '$1');
+			continue;
+		}
+		m = match(l, /^    - (.*)$/);
+		if (m && type(out[key]) == 'array') {
+			if (length(out[key]) < LIST_MAX)
+				push(out[key], replace(trim(m[1]), /^'(.*)'$/, '$1'));
+			continue;
+		}
+		if (key && type(out[key]) == 'string' && match(l, /^    /))
+			out[key] = trim(out[key] + ' ' + trim(l));
+	}
+	const r = {};
+	for (let k in [ 'name', 'version', 'arch', 'license', 'origin' ])
+		if (field(out[k]))
+			r[k] = field(out[k]);
+	if (r.name && !apk.name_ok(r.name))
+		delete r.name;
+	if (type(out.description) == 'string')
+		r.description = description(out.description);
+	if (match(out['installed-size'] ?? '', /^[0-9]+$/))
+		r.size = +out['installed-size'];
+	r.depends = fields(out.depends);
+	r.provides = fields(out.provides);
+	return r;
+}
+
+// The caller's upload, checked: { size, sha256, signature: trusted |
+// untrusted | bad, valid, trusted, package?: adb_info's, messages }
+function check_upload(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	expire();
+	const u = upload.own(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	const part = upload.incomplete(u);
+	if (part)
+		return part;
+	if (in_use(u))
+		return busy_job(job_state());
+	u.used = time();
+	u.checked = null;
+	const path = u.path, size = u.received;
+	return P.deferred(req, reply => {
+		const v = { size };
+		let left = 3;
+		const done = () => {
+			if (--left > 0)
+				return;
+			// still the same upload, the same bytes
+			if (upload.current() != u || lstat(path)?.size != size)
+				return reply(null, STATUS_NOT_FOUND);
+			v.valid = v.signature != 'bad' && v.sha256 != null;
+			v.trusted = v.signature == 'trusted';
+			u.checked = { size, sha256: v.sha256, valid: v.valid, trusted: v.trusted, name: v.package?.name };
+			if (type(u.url) == 'string')
+				v.url = u.url;
+			// the versions of it the lists have (OpenWrt 25.12 signs its
+			// lists, not each package: one of its own reads as untrusted
+			// here, and installs checked by its name)
+			const name = v.package?.name;
+			if (!name || lists().updated == null)
+				return reply(v);
+			query(reply, [ '--available', '--fields', 'name,version' ], name, (status, l) => {
+				if (!status)
+					v.listed = slice(uniq(map(filter(l, p => valid(p) && p.name == name), p => p.version)), 0, 8);
+				reply(v);
+			});
+		};
+		P.exec(reply, apk.APK, [ 'verify', '--no-interactive', '--', path ], (status, r) => {
+			const said = (r?.stdout ?? '') + (r?.stderr ?? '');
+			v.signature = !status && r?.code == 0 ? 'trusted' : !status && index(said, 'UNTRUSTED signature') >= 0 ? 'untrusted' : 'bad';
+			v.messages = field(trim(replace(said, path, 'the upload')));
+			done();
+		});
+		P.exec(reply, apk.APK, [ 'adbdump', '--', path ], (status, r) => {
+			if (!status && r?.code == 0)
+				v.package = adb_info(r.stdout);
+			done();
+		});
+		P.exec(reply, BUSYBOX, [ 'sha256sum', path ], (status, r) => {
+			const m = !status && r?.code == 0 ? match(r.stdout ?? '', /^([0-9a-f]{64})  /) : null;
+			v.sha256 = m?.[1];
+			done();
+		});
+	});
+}
+
+// Downloads url into a new upload of the caller's: { started: true, job,
+// upload: { id }, limit } (the job's; check_upload and install_file take
+// that id once it ended whole), busy, { refused: 'http' } (http without
+// http: true), { refused: 'credentials' } (a user name or password in
+// the URL), { refused: 'no_room', available, reserve } (not FETCH_MIN
+// bytes to spare)
+function fetch(req) {
+	const url = req.args.url, http = req.args.http ?? false;
+	if (type(url) != 'string' || type(http) != 'bool' || common.sid_of(req) == '')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const why = apk.url_error(url, http);
+	if (why == 'invalid')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (why)
+		return { refused: why };
+	expire();
+	const cur = job_state();
+	if (cur?.running)
+		return busy_job(cur);
+	if (!access(SSD, 'x') || !access(UCODE, 'x') || !access(apk.FETCH, 'x') || !access(RUNNER, 'r'))
+		return fail(req, STATUS_NOT_SUPPORTED);
+	if (!empty_dir() || !upload_dir())
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	// a new download replaces the upload there is (anyone's), as a new
+	// upload does; what's left in RAM beyond RESERVE is its limit
+	upload.drop();
+	const available = mem_available();
+	const limit = available == null ? UPLOAD_MAX : min(UPLOAD_MAX, available - RESERVE);
+	if (limit < FETCH_MIN)
+		return { refused: 'no_room', available, reserve: RESERVE };
+	const id = common.random_id(), token = common.random_id();
+	if (!id || !token || lstat(apk.upload_path(token)))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	// before the job starts: settle may see it end before start answers
+	const mine = { sid: common.sid_of(req), id, token };
+	fetching = mine;
+	return P.deferred(req, reply => launch('fetch', '', null, (r, status) => {
+		if (r?.started !== true) {
+			if (fetching == mine)
+				fetching = null;
+			return reply(r, status);
+		}
+		reply({ ...r, upload: { id }, limit });
+	}, {}, token, { url, limit, ...(http ? { http: true } : {}) }));
+}
+
+function discard(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	expire();
+	const u = upload.own(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	if (in_use(u))
+		return busy_job(job_state());
+	upload.drop();
+	return { discarded: true };
+}
+
+// When the plugin loads: an upload is from an rpcd that ran before, which
+// nobody can use now, unless a job that still runs installs it.
+sweep();
+
+// Ends the running job: SIGTERM to its process group (start-stop-daemon
+// -b put the runner in a session of its own, so the group is the runner,
+// apk or owut and what they started, nothing else), then STATUS says
+// stopped, unless the job ended meanwhile. owut's runner outlives the
+// signal and says itself how owut ended; owut handing the image over
+// between the check here and the signal, stop is refused as flashing
+// (the runner says whether sysupgrade took it).
+const OWUT_STOP_WAIT = 10; // ticks of 200 ms stop's reply waits for owut's runner
+
+function stop(req) {
+	const j = job_state();
+	// nothing to act on
+	if (!j?.running)
+		return fail(req, STATUS_NO_DATA);
+	const pid = runner_pid(j.id);
+	if (!pid)
+		return { refused: 'starting', job: j, now: time() };
+	// owut checked the image and calls sysupgrade (it runs under procd,
+	// outside the job's group): killing owut wouldn't stop the flash
+	const owut = j.action == 'owut_upgrade';
+	const handed = () => owut && match(apk.output_tail(65536), apk.OWUT_HANDED_OVER) != null;
+	if (handed())
+		return { refused: 'flashing', job: j, now: time() };
+	// the runner's process group and session, and rpcd's group
+	const st = common.stat_fields(readfile('/proc/' + pid + '/stat', 1024));
+	const pgrp = st?.f?.[2], own = common.stat_fields(readfile('/proc/self/stat', 1024))?.f?.[2];
+	if (!pgrp || !match(pgrp, /^[0-9]+$/) || pgrp != st.f[3] || +pgrp <= 1 || pgrp == own) {
+		syslog(LOG_ERR, sprintf('%s: the job\'s runner (%s) isn\'t in a session of its own; not stopping it', TAG, pid));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	syslog(LOG_WARNING, sprintf('%s: stopping %s%s', TAG, j.action, j.name ? ' ' + j.name : ''));
+	return P.deferred(req, reply => P.exec(reply, KILL, [ '-TERM', '-' + pgrp ], (status, r) => {
+		// the job ended by itself since it was checked: nothing to stop
+		if (!status && r?.code != 0 && index(r?.stderr ?? '', 'No such process') >= 0)
+			return reply({ stopped: false, ended: true, job: job_state(), now: time() });
+		if (status || r?.code != 0) {
+			syslog(LOG_ERR, sprintf('%s: kill failed (%s): %s', TAG, status || r?.code, short(r?.stderr)));
+			return reply(null, STATUS_UNKNOWN_ERROR);
+		}
+		// owut's: the runner says how it ended; the reply waits for that a
+		// little (at most OWUT_STOP_WAIT ticks of 200 ms), then says what
+		// it wrote (stopped; flashing, or handed over: refused, too late;
+		// ended otherwise), or, the runner still at it, whether owut had
+		// handed over (refused) or not (stopped, the runner to say it)
+		if (owut) {
+			let n = 0;
+			const said = () => {
+				const s = job_state();
+				const end = s?.id == j.id && !s.running;
+				if (!end && ++n < OWUT_STOP_WAIT)
+					return true;
+				if (end && s.stopped)
+					reply({ stopped: true, job: s, now: time() });
+				else if (end ? s.flashing || handed() : handed())
+					reply({ refused: 'flashing', job: s, now: time() });
+				else
+					reply(end ? { stopped: false, ended: true, job: s, now: time() } : { stopped: true, job: s, now: time() });
+				return false;
+			};
+			if (said())
+				common.repeat(200, said, TAG + ' (stop: the job\'s end)')();
+			return;
+		}
+		if (common.read_json(apk.STATUS)?.id != j.id)
+			common.write_text(apk.STATUS, sprintf('%J\n', { id: j.id, code: null, stopped: true, ended: time() }), 0600);
+		// an upload being installed goes, as the runner would have removed it
+		const f = common.read_json(apk.JOB);
+		// (so does a download's part)
+		if (f?.id == j.id && (j.action == 'fetch' || (j.action == 'install_file' && !f.opts?.simulate)) && apk.upload_path(f.upload))
+			unlink(apk.upload_path(f.upload));
+		reply({ stopped: true, job: job_state(), now: time() });
+	}));
+}
+
+const methods = {
+	// Installed packages: { packages: [{ name, version, description, size?
+	// (bytes installed), world? (asked for, not only a dependency),
+	// required_by (installed packages that depend on it) }], lists:
+	// { updated, now } }, or { refused: 'busy', what: 'limit' } (too many queries wait)
+	list: {
+		args: { ubus_rpc_session: '' },
+		call: list,
+	},
+
+	// Installed packages with a newer version in the lists: { packages:
+	// [{ name, version (the newer one) }], lists: { updated, now } } (none
+	// without lists: update them first), or { refused: 'busy', what: 'limit' }
+	upgradable: {
+		args: { ubus_rpc_session: '' },
+		call: upgradable,
+	},
+
+	// Packages in the lists whose name or description has term: { packages:
+	// [{ name, version, description? }], descriptions, too_many?, lists },
+	// or { refused: 'busy', what: 'limit' }. INVALID_ARGUMENT: not a term it takes
+	search: {
+		args: { term: '', ubus_rpc_session: '' },
+		call: search,
+	},
+
+	// One package: { package: { name, version, installed, description,
+	// license?, origin?, maintainer?, url?, size? (installed), file_size?
+	// (the .apk), depends, provides, install_if, required_by (installed
+	// packages that depend on it), files? (installed: absolute paths, at
+	// most 2000; files_cut and files_count past that; files_too_many: more
+	// than rpcd hands back) }, lists }, { not_found: true, lists } or
+	// { refused: 'busy', what: 'limit' }. INVALID_ARGUMENT: not a name start takes
+	info: {
+		args: { name: '', ubus_rpc_session: '' },
+		call: info,
+	},
+
+	// LuCI's translations for name: { luci (false: not a LuCI package that
+	// has any), lang (luci.main.lang, or null), installed (installed
+	// luci-* names), available: [{ name, version }] (the lists' packages
+	// of sewr.apk's i18n_pattern), lists }, or { refused: 'busy', what:
+	// 'limit' }. INVALID_ARGUMENT: not a name start takes
+	translations: {
+		args: { name: '', ubus_rpc_session: '' },
+		call: translations,
+	},
+
+	// The feeds files: { files: [{ id (customfeeds, distfeeds,
+	// repositories), path, text, version, exists } or { id, path, error:
+	// 'unreadable' } (not a file, or over max)], max (bytes) }
+	feeds: {
+		args: { ubus_rpc_session: '' },
+		call: feeds,
+	},
+
+	// The last action: { job: null } or { job: { id, action, name?, names?,
+	// file? (an uploaded package), opts? ({ simulate?, overwrite?,
+	// dependents?, untrusted? }: those on), started, running, code?,
+	// ended?, lost?, locked?, stopped? }, output
+	// (from offset, at most 64 KiB; from 0 if id isn't the job's, or
+	// generation isn't how often its output has been cut since), offset,
+	// next, size, generation, now (the router's time) }
+	job: {
+		args: { id: '', offset: 0, generation: 0, ubus_rpc_session: '' },
+		call: job,
+	},
+
+	// Starts an action (update, install, remove, upgrade, upgrade_all,
+	// install_file; name for install, remove and upgrade, or for install
+	// and upgrade names: a list of 1 to 256, none twice, the job has names then;
+	// upload: install_file's, by its id) with the options it takes (simulate: all but
+	// update; overwrite: install, install_file; dependents: remove):
+	// { started: true, job } (job null if its file wasn't read back yet:
+	// ask job), or a refusal: busy (what: job, with the job that runs; or
+	// limit, from remove's query), kept (sewr or apk itself, from remove;
+	// with kept: those that would go with it, with dependents), and from
+	// remove not_installed, required (with required_by: installed packages
+	// depend on it, apk del would only take it out of world; not with
+	// dependents); from install_file unchecked, incomplete (received, size),
+	// invalid (not a package apk reads) or untrusted (signed by no key the
+	// router has: start_untrusted's). api/ubus/sewr-packages.json has every
+	// reply.
+	// INVALID_ARGUMENT: an unknown action, a name or an option it doesn't
+	// take; NOT_FOUND: not this session's upload; NOT_SUPPORTED: no apk,
+	// ucode or start-stop-daemon here
+	start: {
+		args: { action: '', name: '', names: [], upload: '', simulate: false, overwrite: false, dependents: false, ubus_rpc_session: '' },
+		call: start,
+	},
+
+	// start's install_file of upload with --allow-untrusted, and nothing
+	// else (no action: it's install_file): start's answers
+	start_untrusted: {
+		args: { upload: '', simulate: false, overwrite: false, ubus_rpc_session: '' },
+		call: start_untrusted,
+	},
+
+	// Writes feeds file id (as feeds names it) if it's still version: { changed: true,
+	// version }, { changed: false, version } (the same text), { refused:
+	// 'conflict' } (changed since), { refused: 'invalid_line', line } (a
+	// new line that's not a repository line apk takes). INVALID_ARGUMENT: not a file it writes,
+	// or over max; NOT_FOUND: /etc/apk/repositories, which isn't there
+	set_feed: {
+		args: { id: '', text: '', version: '', ubus_rpc_session: '' },
+		call: set_feed,
+	},
+
+	// { max, chunk, idle, reserve, mem_available, upload?: { id, received,
+	// size, checked } (the caller's), other_upload?: { received } (another
+	// session's: the RAM it takes, which a new upload frees) }
+	upload_info: {
+		args: { ubus_rpc_session: '' },
+		call: upload_info,
+	},
+
+	// A chunk of a package file: offset 0 (with size, the whole file's
+	// bytes) starts a new one, any other adds to upload id at its end.
+	// { id, received, max }, { refused: 'too_big', max }, { refused:
+	// 'no_room', needed, available, reserve } (the upload is gone), {
+	// refused: 'busy', what: 'job', job } (a job installs the upload there
+	// is). INVALID_ARGUMENT: not base64 of 1 to 36 KiB, not at the end or
+	// past size, no session; NOT_FOUND: not this session's upload
+	upload: {
+		args: { id: '', offset: 0, size: 0, data: '', ubus_rpc_session: '' },
+		call: upload_chunk,
+	},
+
+	// Checks upload id: { size, sha256, signature (trusted, untrusted,
+	// bad), valid, trusted, messages (what apk verify said), package?:
+	// { name?, version?, description?, arch?, license?, origin?, size?,
+	// depends, provides } (apk adbdump's) }, or { refused: 'incomplete',
+	// received, size }, busy (what: job, with it). NOT_FOUND: not this
+	// session's upload
+	check_upload: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: check_upload,
+	},
+
+	// Downloads a package from url as a job, into an upload of the
+	// caller's: fetch's answers above. INVALID_ARGUMENT: not a URL it takes
+	// (sewr.apk's url_error), no session; NOT_SUPPORTED: no uclient-fetch,
+	// ucode or start-stop-daemon here
+	fetch: {
+		args: { url: '', http: false, ubus_rpc_session: '' },
+		call: fetch,
+	},
+
+	// Removes upload id: { discarded: true }, { refused: 'busy', what: 'job', job }
+	discard: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: discard,
+	},
+
+	// Stops the running job: { stopped: true, job, now }, { stopped: false,
+	// ended: true, job, now } (it ended by itself meanwhile), or { refused:
+	// 'starting', job, now } (it has no pid yet: try again), { refused:
+	// 'flashing', job, now } (owut's upgrade handed the image to sysupgrade). NO_DATA: none
+	// runs
+	stop: {
+		args: { ubus_rpc_session: '' },
+		call: stop,
+	},
+};
+
+return { 'sewr-packages': methods };

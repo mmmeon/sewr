@@ -1,0 +1,28 @@
+{
+	"sewr": 2,
+	"id": "macvlan",
+	"guards": {
+		"module": { "module": "macvlan" }
+	},
+	"contribute": [
+		{
+			"slot": "devices.type",
+			"when": ["module"],
+			"type": "macvlan",
+			"label": { "text": "MAC VLAN", "key": "macvlan.mac_vlan" },
+			"on": "base",
+			"summary": ["mode"],
+			"fields": [
+				{
+					"option": "mode", "label": { "text": "Mode", "key": "macvlan.mode" }, "type": "select", "required": true,
+					"choices": [
+						["vepa", { "text": "VEPA (through the switch it's on)", "key": "macvlan.vepa_through_the_switch_its_on" }],
+						["bridge", { "text": "Bridge (MAC VLANs reach each other directly)", "key": "macvlan.bridge_mac_vlans_reach_each_other" }],
+						["private", { "text": "Private (MAC VLANs don't reach each other)", "key": "macvlan.private_mac_vlans_dont_reach_each" }],
+						["passthru", { "text": "Pass-through (one MAC VLAN, the device's own)", "key": "macvlan.pass_through_one_mac_vlan_the" }]
+					]
+				}
+			]
+		}
+	]
+}

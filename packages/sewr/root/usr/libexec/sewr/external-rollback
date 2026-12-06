@@ -1,0 +1,205 @@
+#!/usr/bin/ucode
+// The file an outside tool keeps while a rollback of its own is pending,
+// written for it (docs/external-tools.md, A; docs/api.md, "Outside
+// rollbacks"):
+//
+//   external-rollback set TOOL ID STATE [--deadline T] [--latest T] [--after S]
+//                     [--label TEXT] [--configs "a b"] [--other-files N]
+//   external-rollback end TOOL ID confirmed|restored|failed|cleared
+//
+// STATE for set: armed, waiting or restoring. Every run starts with
+// `set … armed`; any other call needs this tool's file of the same run
+// (ID) and boot, so the order a tool must keep can't be skipped. T is an
+// uptime (seconds since boot, cut -d. -f1 /proc/uptime) or +N, N seconds
+// from now. It fills in boot_id and since (now, or kept while the state
+// stays the same), keeps what the run's file has and this call doesn't
+// give (latest, deadline while armed or waiting, after, label, configs,
+// other_files; end keeps label, configs and other_files),
+// checks the file against the rules sewr reads it with (sewr.external),
+// makes the directory if needed (0700, root's), and writes it whole
+// (a temporary file renamed over it).
+//
+// `set … armed` takes the lock sewr's apply holds, asks rpcd whether an
+// apply waits (uci apply with rollback for the anonymous session, through
+// ubus directly: its status, PERMISSION_DENIED or NO_DATA, read as it is,
+// whatever stderr is) and writes, in this one process, which ends at once:
+// nothing the tool keeps running holds the lock. Take the snapshot only
+// once it has exited 0. The file's JSON is made by ucode's encoder (%J),
+// never by hand.
+//
+// Exit status: 0 written; 1 failed (not root, the directory isn't only
+// root's or its lock can't be used, the uptime or boot id can't be read,
+// a write failed, rpcd gave no answer: not armed); 2 a wrong call (nothing
+// written); 3 busy: an apply waits in rpcd (sewr's, LuCI's or a plain uci
+// apply) or the lock is held (sewr is applying, or another tool arms):
+// not armed, try again later; 4 no file of this tool with this ID (set
+// waiting or restoring, or end, without set … armed first).
+//
+// Root only, as the file must be root's.
+
+'use strict';
+
+import { chmod, lstat, open, readfile, rename, unlink } from 'fs';
+import { connect } from 'ubus';
+import * as x from 'sewr.external';
+
+const ANONYMOUS = '00000000000000000000000000000000';
+const STATUS_NO_DATA = 5, STATUS_PERMISSION_DENIED = 6;
+const UBUS_SOCKET = null; // ubus's own
+
+function quit(code, msg) {
+	if (msg)
+		warn(sprintf('external-rollback: %s\n', msg));
+	exit(code);
+}
+
+const usage = msg => quit(2, (msg ? msg + '\n' : '') +
+	'usage: external-rollback set TOOL ID armed|waiting|restoring [--deadline T] [--latest T] [--after S] [--label TEXT] [--configs "a b"] [--other-files N]\n' +
+	'       external-rollback end TOOL ID confirmed|restored|failed|cleared');
+
+const verb = ARGV[0], tool = ARGV[1], id = ARGV[2], state = ARGV[3];
+if (verb != 'set' && verb != 'end')
+	usage();
+if (type(tool) != 'string' || !match(tool, x.NAME_RE))
+	usage('TOOL: a lower-case letter or digit, then at most 31 of those and -');
+if (type(id) != 'string' || !match(id, x.ID_RE))
+	usage('ID: 1-64 of A-Z a-z 0-9 . _ -');
+if (verb == 'set' ? index(x.ACTIVE, state) < 0 : index(x.ENDS, state) < 0)
+	usage(sprintf('STATE: one of %s', join(', ', verb == 'set' ? x.ACTIVE : x.ENDS)));
+
+// root only: the file must be root's (and another user can't read the
+// directory, which would read as no file)
+if (!match(readfile('/proc/self/status', 4096) ?? '', /\nUid:[ \t]+0[ \t]/))
+	quit(1, 'run it as root');
+
+// the uptime and this boot's id; not readable: nothing can be judged
+let now, boot;
+try {
+	now = x.uptime();
+	boot = x.boot_id();
+}
+catch (e) {
+	quit(1, sprintf('%s', e?.message ?? e));
+}
+
+// the options, each once
+const opt = {};
+const OPTS = verb == 'set' ? [ '--deadline', '--latest', '--after', '--label', '--configs', '--other-files' ] : [];
+for (let i = 4; i < length(ARGV); i += 2) {
+	const k = ARGV[i];
+	if (index(OPTS, k) < 0 || exists(opt, k) || i + 1 >= length(ARGV))
+		usage(sprintf('%s: not an option here, or given twice, or without its value', k));
+	opt[k] = ARGV[i + 1];
+}
+
+// T: an uptime or +N
+function uptime_arg(k) {
+	const m = match(opt[k], /^(\+?)([0-9]{1,10})$/);
+	if (!m)
+		usage(sprintf('%s: an uptime, or +N seconds from now', k));
+	return m[1] ? now + +m[2] : +m[2];
+}
+function count_arg(k) {
+	if (!match(opt[k], /^[0-9]{1,10}$/))
+		usage(sprintf('%s: a whole number', k));
+	return +opt[k];
+}
+
+const path = x.DIR + '/' + tool + '.json';
+
+// the file there now, if it's this tool's, run and boot, and root's
+let prev = null;
+const st = lstat(path);
+if (st?.type == 'file' && st.uid == 0 && !(st.mode & 0022) && st.size <= x.FILE_MAX) {
+	try {
+		const v = json(readfile(path, x.FILE_MAX) ?? '');
+		if (type(v) == 'object' && v.tool == tool && v.id == id && v.boot_id == boot)
+			prev = v;
+	}
+	catch (e) {
+		prev = null;
+	}
+}
+if (state != 'armed' && !prev)
+	quit(4, sprintf('no file of %s for run %s: set %s %s armed first', tool, id, tool, id));
+
+const f = { format: 1, tool };
+const keep = k => { if (prev && exists(prev, k)) f[k] = prev[k]; };
+if (exists(opt, '--label'))
+	f.label = opt['--label'];
+else
+	keep('label');
+f.id = id;
+f.boot_id = boot;
+f.state = state;
+f.since = prev?.state == state && type(prev?.since) == 'int' ? prev.since : now;
+if (verb == 'set') {
+	if (state == 'armed' || state == 'waiting') {
+		f.deadline = null;
+		if (exists(opt, '--deadline'))
+			f.deadline = uptime_arg('--deadline');
+		else
+			keep('deadline');
+	}
+	if (exists(opt, '--latest'))
+		f.latest = uptime_arg('--latest');
+	else
+		keep('latest');
+	if (exists(opt, '--after'))
+		f.after = count_arg('--after');
+	else
+		keep('after');
+}
+if (exists(opt, '--configs'))
+	f.configs = filter(split(opt['--configs'], /[ \t\n]+/), c => c != '');
+else if (prev && type(prev.configs) == 'array')
+	f.configs = prev.configs;
+else
+	f.configs = [];
+if (exists(opt, '--other-files'))
+	f.other_files = count_arg('--other-files');
+else
+	keep('other_files');
+
+if (verb == 'set' && !exists(f, 'latest'))
+	usage('--latest is needed (this run has none yet)');
+const why = x.invalid(f, tool, now);
+if (why)
+	usage(why);
+
+if (!x.ready())
+	quit(1, sprintf('%s isn\'t a directory only root may write', x.DIR));
+
+// armed: under the lock, only while rpcd waits for no apply
+let held = null;
+if (state == 'armed') {
+	held = x.lock();
+	if (held === false)
+		quit(3, 'the lock is held: sewr is applying, or another tool arms');
+	if (!held)
+		quit(1, sprintf('%s isn\'t a directory only root may write, or its lock can\'t be used (logged)', x.DIR));
+	const ubus = connect(UBUS_SOCKET, 10);
+	if (!ubus)
+		quit(1, 'ubus can\'t be reached: not armed');
+	ubus.call('uci', 'apply', { ubus_rpc_session: ANONYMOUS, rollback: true, timeout: 30 });
+	const status = ubus.error(true);
+	if (status == STATUS_PERMISSION_DENIED)
+		quit(3, 'an apply waits in rpcd: not armed');
+	if (status != STATUS_NO_DATA)
+		quit(1, sprintf('rpcd gave no answer whether an apply waits (%s): not armed', ubus.error() ?? status));
+}
+
+const tmp = sprintf('%s/.%s.json.%s', x.DIR, tool, hexenc(readfile('/dev/urandom', 6) ?? ''));
+const text = sprintf('%J\n', f);
+const out = open(tmp, 'wx', 0644);
+if (!out)
+	quit(1, sprintf('%s can\'t be made', tmp));
+const ok = out.write(text) == length(text) && out.flush();
+out.close();
+const t = lstat(tmp);
+if (!ok || !chmod(tmp, 0644) || t?.uid != 0 || !rename(tmp, path)) {
+	unlink(tmp);
+	quit(1, sprintf('%s can\'t be written (run as root)', path));
+}
+x.unlock(held);
+exit(0);

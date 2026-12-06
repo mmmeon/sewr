@@ -1,0 +1,759 @@
+// sewr-monitor: what the status pages read from /proc and a few fixed
+// commands, killing a process, and scanning for Wi-Fi networks.
+//
+// Reading (each method answers in one call; the page parses the text in
+// the browser, so the router only reads files):
+//   stats       /proc/net/dev, /proc/loadavg, /proc/meminfo, the cpu line
+//               of /proc/stat and /proc/uptime: the live graphs, one call
+//               per poll (sewr-monitor group, read)
+//   history     the same, sampled every RING_INTERVAL s while rpcd runs,
+//               as numbers: the last RING_SIZE (10 minutes), so the graphs
+//               show a trend when they open (sewr-monitor, read)
+//   routes      /proc/net/route (the main IPv4 table) and
+//               /proc/net/ipv6_route (every IPv6 table) (sewr-monitor,
+//               read)
+//   tables      /etc/iproute2/rt_tables: the routing tables' names
+//               (sewr-monitor, read)
+//   policy      `ip -4 rule show` and `ip -4 route show table all`: IPv4's
+//               rules and its tables besides main (sewr-monitor, read)
+//   helpers     /usr/share/firewall4/helpers: fw4's conntrack helpers, and
+//               which of their kernel modules are loaded (sewr-monitor, read)
+//   dmesg       the kernel's log buffer: busybox `dmesg -r -s 65536` (its
+//               last 64 KiB) through rpcd's file exec (sewr-monitor, read)
+//   processes   per process in /proc: the stat fields the page shows, the
+//               owner and the command line with secret-like arguments
+//               masked (mask below), the user names, rpcd's own pid; and
+//               when asked (services: true, the Health page), which are
+//               procd services' main processes (the name of the service
+//               and instance only: procd's `service list`, asked here as
+//               root, has every service's command line and environment
+//               unmasked), one procd call shared by callers at the same
+//               time (private-sewr-watch-processes: command lines aren't
+//               the router's status)
+//   neighbours  /proc/net/arp and `ip neigh show` (busybox's or ip-full's,
+//               IPv4 and IPv6 with their state) (private-sewr-watch-hosts)
+//   conntrack   /proc/net/nf_conntrack up to CONNTRACK_MAX (256 KiB) in whole
+//               lines, and the kernel's count and limit (private-sewr-watch-hosts)
+// The hosts group shows the LAN's devices and whom each talks to; it and
+// the processes group are private ones (see the ACL): their names don't
+// start with sewr, so a login granted sewr* doesn't get them.
+//
+// Acting:
+//   kill        { pid, signal: TERM | KILL, start, force? } (sewr-kill,
+//               write; root-equivalent: killing dropbear or uhttpd locks
+//               the way in out): `/bin/kill -s SIGNAL PID` through file
+//               exec, only if /proc/PID/stat still has the start time the
+//               page saw (start: its digits as a string; past 2^31 ticks,
+//               248 days at 100 Hz, a number would be an INT64 rpcd
+//               refuses) and PID is a process, not a thread of one. That
+//               narrows the window for a reused pid; it doesn't close it
+//               (the pid can end and be reused between the check and the
+//               kill). Never pid 1, a kernel thread or rpcd itself; rpcd,
+//               uhttpd, procd, ubusd, netifd and dropbear only with force
+//               (the page asks strongly first). One kill at a time.
+//   scan        { device } (sewr-scan, write): rpcd's iwinfo scan of an
+//               interface `iwinfo devices` lists. One at a time, and at
+//               most one per SCAN_INTERVAL s (busy, or { refused:
+//               'interval', wait: s }):
+//               rpcd runs the scan in its own process and answers nothing
+//               else until it's done, and where the driver can't add a
+//               second interface, iwinfo takes the access point down,
+//               scans, brings it up and has hostapd reload: every client
+//               of that radio disconnects.
+//
+// Every command has a fixed argument vector (nothing from the caller but a
+// pid checked to be an integer and a signal from a fixed set) and runs
+// through rpcd's file exec without a session, so the caller needs no file
+// exec grant. dmesg and ip run one at a time each: a second caller
+// meanwhile shares the answer, WAIT_MAX at most, then busy ({ refused:
+// 'busy', what: 'limit' }).
+// Output is bounded everywhere (see the _MAX constants).
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { access, lsdir, open, readfile, readlink, stat } from 'fs';
+import { syslog, LOG_ERR, LOG_INFO } from 'log';
+import { connect } from 'ubus';
+import * as common from 'sewr.common';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+
+const TAG = 'sewr-monitor';
+const PROC = '/proc';
+const NET_DEV = '/proc/net/dev';
+const LOADAVG = '/proc/loadavg';
+const MEMINFO = '/proc/meminfo';
+const STAT = '/proc/stat';
+const UPTIME = '/proc/uptime';
+const ROUTE = '/proc/net/route';
+const ROUTE6 = '/proc/net/ipv6_route';
+const ARP = '/proc/net/arp';
+const RT_TABLES = '/etc/iproute2/rt_tables';
+const FW4_HELPERS = '/usr/share/firewall4/helpers';
+const CONNTRACK = '/proc/net/nf_conntrack';
+const CONNTRACK_COUNT = '/proc/sys/net/netfilter/nf_conntrack_count';
+const CONNTRACK_LIMIT = '/proc/sys/net/netfilter/nf_conntrack_max';
+const PASSWD = '/etc/passwd';
+const KILL = '/bin/kill';
+const DMESG = '/bin/dmesg';
+// where ip may be: busybox's applet or ip-full
+const IP = [ '/sbin/ip', '/usr/sbin/ip', '/bin/ip' ];
+// rpcd's iwinfo object
+const IWINFO = 'iwinfo';
+// procd's object with the services' instances (list)
+const SERVICE = 'service';
+
+const SMALL_MAX = 4096;         // /proc/loadavg, /proc/uptime, /proc/meminfo, a stat line
+const NETDEV_MAX = 32768;       // /proc/net/dev (about 130 bytes a device)
+const ROUTE_MAX = 65536;        // each route table (128 bytes an IPv4 route, 150 an IPv6 one)
+const ARP_MAX = 32768;
+const NEIGH_MAX = 65536;        // ip neigh's output
+const RULES_MAX = 32768;        // ip rule's output (about 40 bytes a rule)
+const RT_TABLES_MAX = 16384;
+const HELPERS_MAX = 16384;      // fw4's helpers file (about 150 bytes a helper)
+const CONNTRACK_MAX = 262144;   // about 1400 connections (about 185 bytes each), an estimated 0.1 s on a single-core MIPS router
+const DMESG_SIZE = 65536;       // dmesg -s: the newest this many bytes of the buffer
+const PROCESS_MAX = 1024;
+const CMDLINE_MAX = 512;
+const PASSWD_MAX = 16384;
+const WAIT_MAX = 8;             // callers sharing one dmesg or ip run
+const SCAN_INTERVAL = 30;       // s from the end of one scan to the next
+const SCAN_MAX = 256;           // networks in a scan's answer
+const SERVICE_TIMEOUT = 3;      // s procd has to list its services
+const SERVICES_MAX = 256;       // services procd lists, instances a service has
+
+// asks strongly first on the page, and needs force here
+const CRITICAL = { rpcd: true, uhttpd: true, procd: true, ubusd: true, netifd: true, dropbear: true };
+const SIGNALS = { TERM: true, KILL: true };
+// the kernel's PF_KTHREAD in a stat line's flags
+const PF_KTHREAD = 0x00200000;
+const PID_MAX = 4194304;
+
+const P = common.plugin(TAG);
+const short = common.short;
+// rpcd's own pid: the plugins run inside rpcd
+const SELF = +(readlink('/proc/self') ?? 0);
+
+// --- reading
+
+// the start of a file in whole lines, at most max bytes: { text,
+// truncated }, or null if it can't be read. One read(max + 1) rather than
+// readfile(): readfile reads in small chunks, and a /proc table the kernel
+// generates (nf_conntrack, route, arp, dev) is walked again for each, which
+// doubled the time of a 120 KB conntrack read on a MIPS router.
+function bounded(path, max) {
+	const f = open(path, 'r');
+	if (!f)
+		return null;
+	const s = f.read(max + 1);
+	f.close();
+	return common.cut_lines(s ?? '', max);
+}
+
+const text = (path, max) => readfile(path, max ?? SMALL_MAX) ?? '';
+const first_line = s => split(s ?? '', '\n')[0];
+
+// the bytes of a page: rpcd's own resident size in kB and in pages
+function page_size() {
+	const st = common.stat_fields(readfile('/proc/self/stat', 1024));
+	const pages = +(st?.f?.[21] ?? 0);
+	const kb = +(match(readfile('/proc/self/status', 4096) ?? '', /VmRSS:[ \t]*([0-9]+) kB/)?.[1] ?? 0);
+	if (pages > 0 && kb > 0)
+		for (let p = 4096; p <= 65536; p *= 2)
+			if (kb * 1024 / pages > p * 3 / 4 && kb * 1024 / pages < p * 5 / 4)
+				return p;
+	return 4096;
+}
+const PAGE = page_size();
+
+// the CPU's byte order, from an ELF header (EI_DATA: 1 little-endian, 2
+// big-endian): /proc/net/route prints addresses as numbers in it
+const ENDIAN = ord(readfile('/bin/busybox', 6) ?? '', 5) == 2 ? 'be' : 'le';
+
+// A command line's arguments, with what looks secret masked (best effort:
+// a program can take a secret any other way; the README lists known
+// misses):
+// - the value of an option whose name has pass, pwd, secret, token, key,
+//   auth or psk in it, with a leading - or -- (after '=', or the next
+//   argument);
+// - the value after a bare word that is exactly one of pppd's secret
+//   options (pppd gets the PPPoE password as `password SECRET`);
+// - a user's password in -u/--user/--proxy-user user:password, separate,
+//   attached (-uuser:pw) or after '=';
+// - the value of a header whose name has auth, key, token or secret in
+//   it, after -H/--header (`Authorization: ***`);
+// - a URL's password (scheme://user:***@host, the user info being all up
+//   to the last '@' before the host's end) and query parameters whose
+//   names have pass, pwd, secret, token, key, auth or sig in them;
+// - for curl, wget, mosquitto_* and sshpass only, the value after -p or -P
+//   (other programs use them for ports, pid files and peers: uhttpd,
+//   dropbear, ntpd, udhcpc, odhcp6c).
+const WORDS = 'pass|pwd|secret|token|key|auth|psk';
+const SECRET_OPT = regexp('^--?[A-Za-z0-9_.-]*(' + WORDS + ')[A-Za-z0-9_.-]*$', 'i');
+const SECRET_EQ = regexp('^(--?[A-Za-z0-9_.-]*(' + WORDS + ')[A-Za-z0-9_.-]*)=', 'i');
+const SECRET_WORD = /^(password|passwd|pass|secret|psk|key)$/i;
+const SECRET_WORD_EQ = /^((password|passwd|pass|secret|psk|key))=/i;
+const USER_OPT = /^(-u|--user|--proxy-user)$/;
+const USER_EQ = /^(--user=|--proxy-user=|-u)([^:]*):.*$/;
+const HEADER_OPT = /^(-H|--header)$/;
+const HEADER_EQ = /^(--header=)(.*)$/;
+const SECRET_HEADER = /^([^:]*(auth|key|token|secret)[^:]*):.*$/i;
+const PW_PROGRAMS = /^(curl|wget|mosquitto_.*|sshpass)$/;
+const PW_OPT = /^-[pP]$/;
+const PW_ATTACHED = /^(-[pP]).+$/;
+
+const user_pw = v => replace(v, /^([^:]*):.*$/, '$1:***');
+const header = v => replace(v, SECRET_HEADER, '$1: ***');
+
+function mask_url(arg) {
+	// user info: all up to the last '@' before the end of the host part
+	arg = replace(arg, /([A-Za-z][A-Za-z0-9+.-]*:\/\/)([^\/?#]*)@/g, (m, scheme, info) =>
+		index(info, ':') >= 0 ? scheme + substr(info, 0, index(info, ':')) + ':***@' : m);
+	return replace(arg, regexp('([?&;][^=&;#]*(' + WORDS + '|sig)[^=&;#]*=)[^&;#]*', 'gi'), '$1***');
+}
+
+function cmdline(raw) {
+	const args = split(raw ?? '', chr(0));
+	if (length(args) && args[length(args) - 1] == '')
+		pop(args);
+	const prog = replace(args[0] ?? '', /^.*\//, '');
+	const pw = match(prog, PW_PROGRAMS) != null;
+	const out = [];
+	for (let i = 0; i < length(args); i++) {
+		const a = args[i], prev = i > 0 ? args[i - 1] : null;
+		let m;
+		if (prev != null && (match(prev, SECRET_OPT) || match(prev, SECRET_WORD) || (pw && match(prev, PW_OPT))))
+			push(out, '***');
+		else if (prev != null && match(prev, USER_OPT))
+			push(out, user_pw(a));
+		else if (prev != null && match(prev, HEADER_OPT))
+			push(out, header(a));
+		else if ((m = match(a, SECRET_EQ)) || (m = match(a, SECRET_WORD_EQ)))
+			push(out, m[1] + '=***');
+		else if ((m = match(a, USER_EQ)))
+			push(out, m[1] + m[2] + ':***');
+		else if ((m = match(a, HEADER_EQ)))
+			push(out, m[1] + header(m[2]));
+		else if (pw && (m = match(a, PW_ATTACHED)))
+			push(out, m[1] + '***');
+		else
+			push(out, mask_url(a));
+	}
+	return join(' ', out);
+}
+
+// /etc/passwd's users: [{ uid, name }], the first name of each uid
+function users() {
+	const out = [], seen = {};
+	for (let l in split(readfile(PASSWD, PASSWD_MAX) ?? '', '\n')) {
+		const f = split(l, ':');
+		if (length(f) >= 3 && match(f[2], /^[0-9]{1,9}$/) && !seen[f[2]]) {
+			seen[f[2]] = true;
+			push(out, { uid: +f[2], name: f[0] });
+		}
+	}
+	return out;
+}
+
+// the first of the paths that can be run, or null
+function command(paths) {
+	for (let p in paths)
+		if (access(p, 'x'))
+			return p;
+	return null;
+}
+
+// Refusals and failed parts (api/README.md, Errors; api/ubus/sewr-monitor.json
+// lists them): busy, and a part that couldn't be had as { error: code,
+// detail? }, detail for a person
+const busy = what => ({ refused: 'busy', what });
+const part_error = (error, detail) => ({ error, ...(detail ? { detail } : {}) });
+// a command's non-zero exit: what it printed, or its status
+const exited = (out, err, code) => part_error('failed', short(err || out) || sprintf('exit status %d', code));
+
+// dmesg, ip neigh and the policy's ip runs: one at a time each, shared
+const runs = common.shared(WAIT_MAX, reply => reply(busy('limit')), TAG);
+
+// runs cmd with args through file exec: cb(stdout, stderr, code) once it
+// ran; failed(part) instead when the call itself failed (no file object, a
+// timeout, more output than rpcd hands back) or cb threw, never cb again
+function run(failed, cmd, args, cb) {
+	P.exec(() => failed(part_error('plugin_error')), cmd, args, (status, r) => {
+		if (status == common.STATUS_NOT_SUPPORTED)
+			return failed(part_error('too_long'));
+		if (status)
+			return failed(part_error('exec_failed', sprintf('status %d', status)));
+		cb(r?.stdout ?? '', r?.stderr ?? '', r?.code ?? -1);
+	});
+}
+
+// --- procd's services
+
+// a service's or an instance's name, as a mark (init scripts' names,
+// procd_open_instance's)
+const SERVICE_NAME = /^[A-Za-z0-9_.@+-]{1,64}$/;
+// a connection of its own, whose calls give up after SERVICE_TIMEOUT s
+let procd = null;
+
+// procd's services' running instances by main pid: { PID: { service,
+// instance } }, names only (nothing else of procd's reply goes on: it
+// has their command lines and environments); null if procd's reply isn't
+// one, or is over SERVICES_MAX services or instances of one (can't tell
+// every main pid). A name that isn't one is left unmarked.
+function main_pids(r) {
+	if (type(r) != 'object' || length(r) > SERVICES_MAX)
+		return null;
+	const main = {};
+	for (let name, s in r) {
+		const list = s?.instances;
+		if (list == null)
+			continue;
+		if (type(list) != 'object' || length(list) > SERVICES_MAX)
+			return null;
+		if (!match(name, SERVICE_NAME))
+			continue;
+		for (let inst, i in list)
+			if (type(i) == 'object' && i.running === true && type(i.pid) == 'int' && i.pid > 1 && i.pid <= PID_MAX
+			    && match(inst, SERVICE_NAME) && !main['' + i.pid])
+				main['' + i.pid] = { service: name, instance: inst };
+	}
+	return main;
+}
+
+// Asks procd for its services (deferred: procd isn't rpcd, but the call
+// mustn't hold rpcd): done(main_pids, or null when procd can't be asked:
+// no answer in SERVICE_TIMEOUT s, an error, a reply that isn't one), once
+function services(done) {
+	let called = false;
+	const finish = (status, r) => {
+		if (called)
+			return;
+		called = true;
+		let main = null;
+		try {
+			main = status ? null : main_pids(r);
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		}
+		done(main);
+	};
+	try {
+		procd ??= connect(null, SERVICE_TIMEOUT);
+		if (!procd?.defer(SERVICE, 'list', {}, finish)) {
+			// (connected again on the next call: ubusd may have restarted)
+			const status = procd?.error(true);
+			procd = null;
+			finish(status || STATUS_UNKNOWN_ERROR);
+		}
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		finish(STATUS_UNKNOWN_ERROR);
+	}
+}
+
+// procd asked once for callers at the same time (WAIT_MAX at most: more
+// are answered as if procd couldn't be asked, as is a throw)
+const asking = common.shared(WAIT_MAX, reply => reply(null), TAG, done => done(null));
+
+// every process in /proc, PROCESS_MAX at most (the processes method's
+// reply); with asked, those in main marked (main_pids; null: procd
+// couldn't be asked) and services saying which
+function processes(asked, main) {
+	const list = [];
+	let truncated = false;
+	for (let name in lsdir(PROC) ?? []) {
+		if (!match(name, /^[0-9]+$/))
+			continue;
+		if (length(list) >= PROCESS_MAX) {
+			truncated = true;
+			break;
+		}
+		const dir = PROC + '/' + name;
+		const st = common.stat_fields(readfile(dir + '/stat', 1024));
+		if (!st) // ended meanwhile
+			continue;
+		const f = st.f;
+		const mark = main?.[name];
+		push(list, {
+			pid: +name, uid: stat(dir)?.uid ?? -1, comm: st.comm, state: f[0] ?? '?', ppid: +f[1], flags: +f[6],
+			utime: +f[11], stime: +f[12], start: f[19] ?? '0', rss: +f[21] * PAGE,
+			cmd: cmdline(readfile(dir + '/cmdline', CMDLINE_MAX)),
+			...(mark ? { service: mark.service, instance: mark.instance } : {}),
+		});
+	}
+	return { self: SELF, cpu: first_line(text(STAT, 512)), users: users(), truncated, ...(asked ? { services: main != null } : {}), processes: list };
+}
+
+// --- killing
+
+const killing = common.busy_flag(30);
+
+function kill(req) {
+	const a = req.args;
+	const pid = a.pid, sig = a.signal, start = a.start;
+	if (type(pid) != 'int' || pid < 1 || pid > PID_MAX || type(sig) != 'string' || !SIGNALS[sig]
+	    || type(start) != 'string' || !match(start, /^[0-9]{1,20}$/) || (a.force != null && type(a.force) != 'bool'))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (pid == 1)
+		return { refused: 'init' };
+	if (pid == SELF)
+		return { refused: 'self' };
+	const st = common.stat_fields(readfile(PROC + '/' + pid + '/stat', 1024));
+	if (!st)
+		return fail(req, STATUS_NOT_FOUND);
+	// f: [1] ppid, [6] flags, [19] start time
+	if (pid == 2 || +st.f[1] == 2 || (+st.f[6] & PF_KTHREAD))
+		return { refused: 'kernel' };
+	// /proc/TID of a thread looks like a process: its Tgid says whose it is
+	const tgid = match(readfile(PROC + '/' + pid + '/status', 4096) ?? '', /\nTgid:[ \t]*([0-9]+)/)?.[1];
+	if (tgid != '' + pid)
+		return tgid == null ? fail(req, STATUS_NOT_FOUND) : { refused: 'thread' };
+	if (st.f[19] !== start)
+		return { refused: 'changed' };
+	if (CRITICAL[st.comm] && a.force !== true)
+		return { refused: 'critical', name: st.comm };
+	if (killing.on())
+		return busy('command');
+	killing.set();
+	return P.deferred(req, reply => {
+		const done = data => {
+			killing.clear();
+			reply(data);
+		};
+		run(why => done({ killed: false, ...why }), KILL, [ '-s', sig, '' + pid ], (out, err, code) => {
+			done(code == 0 ? { killed: true, pid, signal: sig } : { killed: false, ...exited(out, err, code) });
+		});
+	});
+}
+
+// --- scanning
+
+const scanning = common.busy_flag(60);
+// the router's uptime in whole seconds (/proc/uptime: monotonic, unlike
+// its clock, which NTP or a user can set back or forward)
+const uptime = () => int(+split(text(UPTIME, 64), ' ')[0] || 0);
+let scanned = null; // uptime() at the end of the last scan
+
+// a ubus call to rpcd's own iwinfo, deferred (as file exec: rpcd waits
+// for this script): cb(status, data); a throw answers fallback
+function iwinfo(method, args, cb, fallback) {
+	let done = false;
+	const finish = (status, data) => {
+		if (done)
+			return;
+		done = true;
+		try {
+			cb(status, data);
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+			fallback(null, STATUS_UNKNOWN_ERROR);
+		}
+	};
+	try {
+		if (!P.ubus.defer(IWINFO, method, args, finish))
+			finish(STATUS_UNKNOWN_ERROR);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		finish(STATUS_UNKNOWN_ERROR);
+	}
+}
+
+function scan(req) {
+	const dev = req.args.device;
+	if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$/))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (scanning.on())
+		return busy('command');
+	const left = scanned == null ? 0 : scanned + SCAN_INTERVAL - uptime();
+	if (left > 0)
+		return { refused: 'interval', wait: left };
+	scanning.set();
+	return P.deferred(req, reply => {
+		const done = (data, status) => {
+			scanning.clear();
+			reply(data, status);
+		};
+		iwinfo('devices', {}, (status, r) => {
+			if (status)
+				return done(null, STATUS_UNKNOWN_ERROR);
+			if (index(type(r?.devices) == 'array' ? r.devices : [], dev) < 0)
+				return done({ refused: 'not_listed' });
+			syslog(LOG_INFO, sprintf('%s: scanning on %s', TAG, dev));
+			iwinfo('scan', { device: dev }, (status, r) => {
+				scanned = uptime();
+				if (status)
+					return done(null, status);
+				const results = type(r?.results) == 'array' ? r.results : [];
+				done({ results: slice(results, 0, SCAN_MAX), truncated: length(results) > SCAN_MAX });
+			}, done);
+		}, done);
+	});
+}
+
+// --- the history ring
+
+// Every RING_INTERVAL s while rpcd runs, a sample of what stats reads, as
+// numbers (the text would be about 2 KiB a sample): the last RING_SIZE,
+// so the graphs and the Overview's tiles show a trend as soon as they
+// open. In rpcd's memory only: it starts empty when rpcd does.
+const RING_INTERVAL = 5;   // s between two samples: the Overview's poll
+const RING_SIZE = 120;     // samples kept: the 10 minutes the graphs show
+const RING_DEVICES = 32;   // network devices a sample keeps (lo left out)
+let ring = [];
+
+// a /proc/meminfo field in bytes, or null
+function mem_bytes(s, key) {
+	const m = match(s, regexp('(^|\n)' + key + ':[ \t]*([0-9]+) kB'));
+	return m ? +m[2] * 1024 : null;
+}
+
+// { uptime, load: [1, 5, 15 min], memory: [total, available] (bytes;
+// available as the client counts it before Linux 3.14), cpu: [busy,
+// total] (jiffies; none if the line isn't one), devices: { NAME: [rx
+// bytes, rx packets, tx bytes, tx packets] } }, or null without an uptime
+function sample() {
+	const up = +split(text(UPTIME, 64), ' ')[0];
+	if (!(up > 0))
+		return null;
+	const load = map(slice(split(trim(text(LOADAVG, 256)), /[ \t]+/), 0, 3), x => +x || 0);
+	while (length(load) < 3)
+		push(load, 0);
+	const mi = text(MEMINFO);
+	const available = mem_bytes(mi, 'MemAvailable') ?? (mem_bytes(mi, 'MemFree') ?? 0) + (mem_bytes(mi, 'Buffers') ?? 0) + (mem_bytes(mi, 'Cached') ?? 0);
+	const out = { uptime: up, load, memory: [ mem_bytes(mi, 'MemTotal') ?? 0, available ], devices: {} };
+	// /proc/stat's cpu line: user nice system idle iowait irq softirq steal
+	const f = split(trim(first_line(text(STAT, 512))), /[ \t]+/);
+	if (f[0] == 'cpu' && length(f) >= 5) {
+		let total = 0, ok = true;
+		for (let x in slice(f, 1, 9)) {
+			if (!match(x, /^[0-9]+$/))
+				ok = false;
+			total += +x;
+		}
+		if (ok)
+			out.cpu = [ total - +f[4] - +(f[5] ?? 0), total ];
+	}
+	let n = 0;
+	for (let l in split(bounded(NET_DEV, NETDEV_MAX)?.text ?? '', '\n')) {
+		const m = match(l, /^[ \t]*([^ \t:]+):[ \t]*(.*)$/);
+		if (!m || m[1] == 'lo')
+			continue;
+		const c = split(trim(m[2]), /[ \t]+/);
+		if (length(c) < 16 || !match(c[0] + c[1] + c[8] + c[9], /^[0-9]+$/))
+			continue;
+		if (n++ >= RING_DEVICES)
+			break;
+		out.devices[m[1]] = [ +c[0], +c[1], +c[8], +c[9] ];
+	}
+	return out;
+}
+
+function add_sample() {
+	try {
+		const s = sample();
+		if (s) {
+			push(ring, s);
+			if (length(ring) > RING_SIZE)
+				ring = slice(ring, length(ring) - RING_SIZE);
+		}
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+	}
+	return true;
+}
+
+// armed when the plugin loads, and again on each stats or history call
+// (where uloop wasn't there yet)
+const sampling = common.repeat(RING_INTERVAL * 1000, add_sample, TAG + ' (history samples)');
+add_sample();
+sampling();
+
+const methods = {
+	// The live graphs' numbers, as the files have them
+	stats: {
+		args: { ubus_rpc_session: '' },
+		call: () => {
+			sampling();
+			return {
+				uptime: text(UPTIME),
+				loadavg: text(LOADAVG),
+				meminfo: text(MEMINFO),
+				cpu: first_line(text(STAT, 512)),
+				netdev: bounded(NET_DEV, NETDEV_MAX)?.text ?? '',
+			};
+		},
+	},
+
+	// The ring: { interval: s between samples, samples: [ sample() ] },
+	// oldest first, the last RING_SIZE
+	history: {
+		args: { ubus_rpc_session: '' },
+		call: () => {
+			sampling();
+			return { interval: RING_INTERVAL, samples: ring };
+		},
+	},
+
+	// The kernel's routes: { ipv4, ipv6, endian } (each { text, truncated },
+	// null without the file: no IPv6; endian: the byte order ipv4's
+	// addresses are printed in, le or be)
+	routes: {
+		args: { ubus_rpc_session: '' },
+		call: () => ({ ipv4: bounded(ROUTE, ROUTE_MAX), ipv6: bounded(ROUTE6, ROUTE_MAX), endian: ENDIAN }),
+	},
+
+	// The routing tables' names: /etc/iproute2/rt_tables as { text,
+	// truncated }, { missing: true } without it
+	tables: {
+		args: { ubus_rpc_session: '' },
+		call: () => bounded(RT_TABLES, RT_TABLES_MAX) ?? { missing: true },
+	},
+
+	// fw4's conntrack helpers: { text, truncated, modules } (the file, UCI
+	// syntax; modules: [{ name, loaded }] for each module it names, loaded
+	// when /sys/module has it, as fw4 tells them available), { missing:
+	// true } without fw4
+	helpers: {
+		args: { ubus_rpc_session: '' },
+		call: () => {
+			const file = bounded(FW4_HELPERS, HELPERS_MAX);
+			if (!file)
+				return { missing: true };
+			const modules = [], seen = {};
+			for (let m in match(file.text, /option[ \t]+module[ \t]+['"]?([A-Za-z0-9_]+)/g) ?? [])
+				if (!seen[m[1]]) {
+					seen[m[1]] = true;
+					push(modules, { name: m[1], loaded: stat(`/sys/module/${m[1]}`)?.type == 'directory' });
+				}
+			return { ...file, modules };
+		},
+	},
+
+	// IPv4 policy routing: { rules, routes } (each { text, truncated }, or
+	// a failed part: no_command, failed, …), or busy; routes are every
+	// table's, the page leaves out main (the routes method has it) and
+	// local
+	policy: {
+		args: { ubus_rpc_session: '' },
+		call: req => {
+			const ip = command(IP);
+			if (!ip)
+				return { rules: part_error('no_command'), routes: part_error('no_command') };
+			const ran = (out, err, code, max) => code != 0 ? exited(out, err, code) : common.cut_lines(out, max);
+			return P.deferred(req, reply => runs('policy', reply, done =>
+				run(why => done({ rules: why, routes: why }), ip, [ '-4', 'rule', 'show' ], (out, err, code) => {
+					const rules = ran(out, err, code, RULES_MAX);
+					run(why => done({ rules, routes: why }), ip, [ '-4', 'route', 'show', 'table', 'all' ], (o2, e2, c2) =>
+						done({ rules, routes: ran(o2, e2, c2, ROUTE_MAX) }));
+				})));
+		},
+	},
+
+	// The neighbours: { arp: { text, truncated }, ip: { text, truncated }
+	// or a failed part (no ip, or it failed: the page shows arp's then) },
+	// or busy
+	neighbours: {
+		args: { ubus_rpc_session: '' },
+		call: req => {
+			const arp = bounded(ARP, ARP_MAX);
+			const ip = command(IP);
+			if (!ip)
+				return { arp, ip: part_error('no_command') };
+			return P.deferred(req, reply => runs('neigh', reply, done => run(why => done({ arp, ip: why }), ip, [ 'neigh', 'show' ], (out, err, code) => {
+				if (code != 0)
+					return done({ arp, ip: exited(out, err, code) });
+				done({ arp, ip: common.cut_lines(out, NEIGH_MAX) });
+			})));
+		},
+	},
+
+	// Connection tracking: { text, truncated, count, limit, max } (count:
+	// all the kernel tracks; text: the first CONNTRACK_MAX bytes, whole
+	// lines), or { missing: true } without conntrack
+	conntrack: {
+		args: { ubus_rpc_session: '' },
+		call: () => {
+			const r = bounded(CONNTRACK, CONNTRACK_MAX);
+			if (!r)
+				return { missing: true };
+			return { ...r, count: +trim(text(CONNTRACK_COUNT, 64)), limit: +trim(text(CONNTRACK_LIMIT, 64)), max: CONNTRACK_MAX };
+		},
+	},
+
+	// The processes: { self, cpu, users: [{ uid, name }], truncated,
+	// processes: [ { pid, uid, comm, state, ppid, flags, utime, stime,
+	// start (clock ticks after boot, as digits: kill takes it to tell a
+	// reused pid; not a clock time), rss (bytes), cmd } ] }. With services
+	// true (the Health page's; a round trip to procd, so not the Processes
+	// page's polls), procd is asked too: services says whether it could be
+	// (false: no process is marked, which are services' can't be told), and
+	// a service instance's main process has service and instance, their
+	// names; INVALID_ARGUMENT: services not a boolean
+	processes: {
+		args: { services: false, ubus_rpc_session: '' },
+		call: req => {
+			const want = req.args.services;
+			if (want != null && type(want) != 'bool')
+				return fail(req, STATUS_INVALID_ARGUMENT);
+			if (want !== true)
+				return processes(false);
+			return P.deferred(req, reply => asking('procd', main => {
+				let r;
+				try {
+					r = processes(true, main);
+				}
+				catch (e) {
+					syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+					return reply(null, STATUS_UNKNOWN_ERROR);
+				}
+				reply(r);
+			}, done => services(done)));
+		},
+	},
+
+	// Sends TERM or KILL to a process: { killed: true, pid, signal },
+	// { killed: false, error, detail? } (kill failed), { refused: init |
+	// self | kernel | thread | changed | critical (with name) | busy };
+	// NOT_FOUND: no such process; INVALID_ARGUMENT: a pid, signal or start
+	// time that isn't one. api/ubus/sewr-monitor.json has every reply.
+	kill: {
+		args: { pid: 0, signal: '', start: '', force: false, ubus_rpc_session: '' },
+		call: kill,
+	},
+
+	// Scans for networks on an interface iwinfo lists: { results,
+	// truncated } (iwinfo scan's), busy while a scan runs, { refused:
+	// 'interval', wait: s } until SCAN_INTERVAL s after the last, { refused:
+	// 'not_listed' } for an interface iwinfo doesn't list; INVALID_ARGUMENT:
+	// not an interface's name
+	scan: {
+		args: { device: '', ubus_rpc_session: '' },
+		call: scan,
+	},
+
+	// The kernel's log: { text, uptime }, { error, detail?, uptime } (a
+	// failed part: no_command, failed, …), or busy
+	dmesg: {
+		args: { ubus_rpc_session: '' },
+		call: req => {
+			if (!access(DMESG, 'x'))
+				return { ...part_error('no_command'), uptime: text(UPTIME) };
+			return P.deferred(req, reply => runs('dmesg', reply, done => run(why => done({ ...why, uptime: text(UPTIME) }), DMESG, [ '-r', '-s', '' + DMESG_SIZE ], (out, err, code) => {
+				const uptime = text(UPTIME);
+				if (code != 0)
+					return done({ ...exited(out, err, code), uptime });
+				// -s bounds it already; a longer one (an odd dmesg) keeps its end
+				done({ text: common.cut_lines(out, DMESG_SIZE, true).text, uptime });
+			})));
+		},
+	},
+};
+
+return { 'sewr-monitor': methods };

@@ -1,0 +1,926 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-system",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-system",
+	"description": "The router's LEDs, /etc/rc.local, init scripts' start order, uhttpd's certificate and HTTP authentication file, root's password and other users', and the authorized keys of dropbear and OpenSSH. Every method is synchronous; nothing the caller sends becomes a path or a command (a user's name, found in /etc/passwd, is passwd's one argument).",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"version": { "type": "string", "pattern": "^[0-9]+-[0-9a-f]{8}$", "description": "The text's length and FNV-1a hash." },
+		"auth_version": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "A keyed hash of the text (a secret kept in /var/run, the same until the router restarts): it tells nothing of the passwords in the file, not even their lengths." },
+		"server": {
+			"type": "string",
+			"enum": [ "", "dropbear", "openssh" ],
+			"description": "Whose authorized keys: dropbear's /etc/dropbear/authorized_keys ('' or absent, as before) or OpenSSH's /root/.ssh/authorized_keys (openssh-server)."
+		},
+		"server_refused": {
+			"title": "server_refused",
+			"description": "OpenSSH's file only: sshd isn't installed, or sshd_config's AuthorizedKeysFile doesn't list root's ~/.ssh/authorized_keys.",
+			"type": "object",
+			"required": [ "refused" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "enum": [ "not_installed", "other_file" ] } }
+		},
+		"user": {
+			"type": "string",
+			"pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$",
+			"description": "A user's name as /etc/passwd has it."
+		},
+		"user_refused": {
+			"title": "user_refused",
+			"description": "Not a normal user (uid 1000-32767): root (uid 0, any name), a system account, or a name /etc/passwd has twice.",
+			"type": "object",
+			"required": [ "refused" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "enum": [ "root", "system", "twice" ] } }
+		},
+		"auth_refused": {
+			"title": "auth_refused",
+			"description": "path: not a file web_auth reads; unreadable: not a regular file root alone may change, a link out of its directory, or over 65536 bytes.",
+			"type": "object",
+			"required": [ "refused" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "enum": [ "path", "unreadable" ] } }
+		},
+		"key_b64": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 8192,
+			"pattern": "^[A-Za-z0-9+/]+={0,2}$",
+			"description": "A key's base64 part, as keys lists it."
+		},
+		"script": { "type": "string", "pattern": "^[A-Za-z0-9_+-][A-Za-z0-9_.+-]{0,63}$", "description": "An init script's name in /etc/init.d (not starting with a dot), as rpcd's rc takes it." },
+		"order": { "type": "integer", "minimum": 0, "maximum": 99, "description": "A START or STOP number (S## and K## in /etc/rc.d)." },
+		"cert_paths": {
+			"title": "paths",
+			"type": "object",
+			"required": [ "cert", "key" ],
+			"additionalProperties": false,
+			"properties": {
+				"cert": { "type": "string", "pattern": "^/etc/uhttpd-sewr/[0-9a-f]{32}\\.crt$" },
+				"key": { "type": "string", "pattern": "^/etc/uhttpd-sewr/[0-9a-f]{32}\\.key$" }
+			}
+		},
+		"update": {
+			"description": "A version-checked write of a whole text file.",
+			"anyOf": [
+				{
+					"title": "written",
+					"type": "object",
+					"required": [ "changed", "version" ],
+					"additionalProperties": false,
+					"properties": {
+						"changed": { "type": "boolean", "description": "false: the same text, nothing written." },
+						"version": { "$ref": "#/$defs/version" }
+					}
+				},
+				{
+					"title": "conflict",
+					"description": "The file isn't the version sent any more: nothing written.",
+					"type": "object",
+					"required": [ "refused" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "conflict" } }
+				},
+				{
+					"title": "invalid_line",
+					"description": "A line the file didn't have that the method doesn't take: nothing written. line: from 1.",
+					"type": "object",
+					"required": [ "refused", "line" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "invalid_line" }, "line": { "type": "integer", "minimum": 1 } }
+				}
+			]
+		}
+	},
+	"methods": {
+		"leds": {
+			"description": "The LEDs in /sys/class/leds with their triggers, and the USB ports for the usbport trigger.",
+			"acl": [ { "group": "sewr-settings", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "leds", "usb_ports" ],
+				"additionalProperties": false,
+				"properties": {
+					"leds": {
+						"type": "array",
+						"maxItems": 64,
+						"items": {
+							"type": "object",
+							"required": [ "name", "triggers", "active", "brightness", "max_brightness" ],
+							"additionalProperties": false,
+							"properties": {
+								"name": { "type": "string", "pattern": "^[A-Za-z0-9_.:+@-]{1,64}$" },
+								"triggers": { "type": "array", "items": { "type": "string" } },
+								"active": { "type": [ "string", "null" ], "description": "The trigger in use; null when none is marked." },
+								"brightness": { "type": [ "integer", "null" ] },
+								"max_brightness": { "type": [ "integer", "null" ] },
+								"colors": {
+									"type": "array",
+									"items": { "type": "string", "pattern": "^[a-z0-9_]{1,16}$" },
+									"description": "A multicolour LED's colours, in multi_index order."
+								}
+							}
+						}
+					},
+					"usb_ports": { "type": "array", "maxItems": 64, "items": { "type": "string" } }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"rc_local": {
+			"description": "/etc/rc.local's text and version.",
+			"acl": [ { "group": "private-sewr-secret-rclocal", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "text",
+						"type": "object",
+						"required": [ "text", "version", "exists", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"text": { "type": "string" },
+							"version": { "$ref": "#/$defs/version" },
+							"exists": { "type": "boolean" },
+							"max": { "const": 32768, "description": "Bytes set_rc_local takes." }
+						}
+					},
+					{
+						"title": "unreadable",
+						"description": "Not a file, a dangling link, or over 32769 bytes: nothing read.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unreadable" }, "max": { "const": 32768 } }
+					}
+				]
+			},
+			"statuses": [],
+			"refused": [ { "code": "unreadable", "when": "not a file, a dangling link, or over 32769 bytes" } ],
+			"errors": []
+		},
+		"set_rc_local": {
+			"description": "Writes /etc/rc.local whole, if it's still the version read.",
+			"acl": [ { "group": "private-sewr-secret-rclocal", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "text", "version" ],
+				"properties": {
+					"text": {
+						"type": "string",
+						"description": "At most 32768 bytes with a line break added at the end. New lines: tabs, but no other control characters, at most 4096 bytes."
+					},
+					"version": { "type": "string" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": { "$ref": "#/$defs/update" },
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "text or version missing, or text over 32768 bytes as written" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the file can't be read or written" }
+			],
+			"refused": [
+				{ "code": "conflict", "when": "the file isn't the version sent any more" },
+				{ "code": "invalid_line", "when": "a new line it doesn't take (line: from 1)" }
+			],
+			"errors": [],
+			"notes": [ "Written 0644 through a temporary file renamed over it; it runs as root at the end of every boot." ]
+		},
+		"startup": {
+			"description": "For each init script rpcd's rc runs: whether set_order can change its START= and STOP=, the numbers it had before set_order's first change, and whether apk left the package's new script beside it (.apk-new).",
+			"acl": [ { "group": "sewr-services", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version; its fields may change with the clients' screens.",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "scripts" ],
+				"additionalProperties": false,
+				"properties": {
+					"scripts": {
+						"type": "object",
+						"maxProperties": 512,
+						"description": "By name: regular files in /etc/init.d, root's, executable and not writable by others (as rpcd's rc runs them), not links, not a name.apk-new, not a name starting with a dot.",
+						"propertyNames": { "$ref": "#/$defs/script" },
+						"additionalProperties": {
+							"type": "object",
+							"required": [ "start_line", "stop_line" ],
+							"additionalProperties": false,
+							"properties": {
+								"start_line": { "type": "boolean", "description": "One plain START=NN line among the first 11 (where rpcd reads it) and nothing else that may assign START: set_order can change it. false for a script over 1 MiB, which isn't read." },
+								"stop_line": { "type": "boolean", "description": "The same for STOP=." },
+								"package": {
+									"type": "object",
+									"additionalProperties": false,
+									"minProperties": 1,
+									"properties": { "start": { "$ref": "#/$defs/order" }, "stop": { "$ref": "#/$defs/order" } },
+									"description": "The numbers the script had before set_order's first change, where they differ from the script's now (a record in /etc/sewr, each entry with an MD5 of the script as set_order wrote it: an entry whose script has changed since, edited by hand or put back by a sysupgrade that kept the record, isn't shown). Set back, the script is byte for byte as it was."
+								},
+								"pending": { "const": true, "description": "name.apk-new is there: apk kept this (edited) script on an upgrade or reinstall and wrote the package's new one beside it; use_new_script puts it in place." }
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"set_order": {
+			"description": "Changes an init script's start or stop order: the number in its START= (STOP=) line, and where it's enabled its S## (K##) link in /etc/rc.d, as disable and enable would.",
+			"acl": [ { "group": "sewr-services", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version; its fields may change with the clients' screens.",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "name" ],
+				"properties": {
+					"name": { "$ref": "#/$defs/script" },
+					"start": { "$ref": "#/$defs/order" },
+					"stop": { "$ref": "#/$defs/order" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false,
+				"anyOf": [ { "required": [ "start" ] }, { "required": [ "stop" ] } ]
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "set",
+						"type": "object",
+						"required": [ "changed", "enabled" ],
+						"additionalProperties": false,
+						"properties": {
+							"changed": { "type": "boolean", "description": "false: the script had these numbers already; nothing was written." },
+							"enabled": { "type": "boolean", "description": "Its S link (S plus START plus name) is there now, as rpcd's rc list and rc.common's enabled read it." },
+							"package": { "type": "object", "additionalProperties": false, "minProperties": 1, "properties": { "start": { "$ref": "#/$defs/order" }, "stop": { "$ref": "#/$defs/order" } }, "description": "As startup's." }
+						}
+					},
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "enum": [ "held", "not_script", "too_big", "unsupported" ] },
+							"option": { "enum": [ "START", "STOP" ], "description": "unsupported: the line that can't be changed." }
+						}
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "name missing or not a script's name, neither start nor stop, or a number outside 0-99, 8 or 9" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such script" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the script, the record or a link can't be written" }
+			],
+			"refused": [
+				{ "code": "held", "when": "name is a name.apk-new (the package's new script, not in use)" },
+				{ "code": "not_script", "when": "not a regular file root alone may change, executable (a link, for one)" },
+				{ "code": "too_big", "when": "the script is over 1 MiB: it's listed by startup (no lines to change), never read" },
+				{ "code": "unsupported", "when": "the script has no plain START=NN (STOP=NN) line among its first 11, or something else may assign it (option says which)" }
+			],
+			"errors": [],
+			"notes": [
+				"The number is written as two digits (a number the script had before set_order's first change as it was written then); 08 and 09 are refused, as rpcd reads a leading 0 as octal. A disabled script's links aren't made; enable makes them at the new number.",
+				"What's kept: enable and disable (rc.common reads the script's START), a package's upgrade or reinstall (apk 3 keeps an edited script in /etc and writes the package's as name.apk-new; its postinst doesn't enable on an upgrade), a removal and install again (the edited script stays), and a sysupgrade with -c, which keeps /etc's changed files: the edited scripts, any name.apk-new, the rc.d links and the record. What's lost: a sysupgrade without -c and a factory reset bring the image's script and order back (sysupgrade keeps whether it's enabled). An edited script isn't updated by its package until use_new_script.",
+				"A name starting with a digit can be ambiguous for a one-digit link (S51foo is foo at 51 or 1foo at 5): rc.common can't tell either, so a change to one may move the other's link.",
+				"The record (/etc/sewr/startup-order.json, 0600, in a root-only directory) holds with each script's entry an MD5 of the script as set_order wrote it. Listing /etc/sewr in sysupgrade.conf carries the record while the scripts revert; the hash is what keeps that safe: an entry whose script no longer matches (reverted, or edited by hand) is ignored by startup and set_order (only that script's entry is dropped, when set_order or use_new_script next changes it; other stale entries stay, ignored), so numbers the script never had aren't offered back or written."
+			]
+		},
+		"use_new_script": {
+			"description": "Puts the package's new init script (name.apk-new) in place of name, with keep_order the order name had written into it; the links follow as set_order's.",
+			"acl": [ { "group": "sewr-services", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version; its fields may change with the clients' screens.",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "name" ],
+				"properties": {
+					"name": { "$ref": "#/$defs/script" },
+					"keep_order": { "type": "boolean", "description": "Write the old script's START= and STOP= numbers into the new one (default false: the package's)." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "used",
+						"type": "object",
+						"required": [ "enabled", "kept" ],
+						"additionalProperties": false,
+						"properties": {
+							"enabled": { "type": "boolean", "description": "As set_order's." },
+							"kept": { "type": "boolean", "description": "The old order was written into the new script (it differed from the package's)." },
+							"start": { "$ref": "#/$defs/order" },
+							"stop": { "$ref": "#/$defs/order" },
+							"replaced": { "type": "string", "description": "Where the script it replaced was kept: a 0600 copy in /etc/sewr/init.d-replaced/name (one per script, overwritten by the next use_new_script; the directory root-only). Any edit of the old script other than its order is in that copy." }
+						}
+					},
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "enum": [ "not_script", "too_big", "unsupported" ] },
+							"option": { "enum": [ "START", "STOP" ] }
+						}
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "name missing, not a script's name or a name.apk-new, or keep_order not a boolean" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such script, or no name.apk-new beside it" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "a file or link can't be written, or the copy of the old script can't be made" }
+			],
+			"refused": [
+				{ "code": "not_script", "when": "the script or name.apk-new isn't a regular file root alone may change, executable" },
+				{ "code": "too_big", "when": "the script or name.apk-new is over 1 MiB" },
+				{ "code": "unsupported", "when": "keep_order, and the new script's START= (STOP=) can't be changed as set_order's (option says which): nothing is moved. With or without keep_order: the old script is enabled (an S link of its name is there) and its START= or the new script's isn't a plain line (option START), as its link couldn't be moved to the new number" }
+			],
+			"errors": [],
+			"notes": [ "The old script is replaced (rename), after a copy of it is made as a 0600 file in /etc/sewr/init.d-replaced/name (reported as replaced; one per script, the next replaces it; the directory root-only). Any edit of it by hand other than its order is in that copy, which nothing reads or removes. With keep_order the record keeps the new script's own numbers as the package's." ]
+		},
+		"cert": {
+			"description": "uhttpd's certificate (from the committed config's cert option) as base64 DER.",
+			"acl": [ { "group": "sewr-settings", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "certificate",
+						"type": "object",
+						"required": [ "https", "path", "der" ],
+						"additionalProperties": false,
+						"properties": {
+							"https": { "type": "boolean" },
+							"path": { "type": "string" },
+							"der": { "type": "string", "pattern": "^[A-Za-z0-9+/]+=*$" }
+						}
+					},
+					{
+						"title": "missing",
+						"description": "The path holds no X.509 certificate (missing, too big, or a key).",
+						"type": "object",
+						"required": [ "https", "path", "missing" ],
+						"additionalProperties": false,
+						"properties": { "https": { "type": "boolean" }, "path": { "type": "string" }, "missing": { "const": true } }
+					},
+					{
+						"title": "none",
+						"description": "No absolute cert path configured.",
+						"type": "object",
+						"required": [ "https" ],
+						"additionalProperties": false,
+						"properties": { "https": { "type": "boolean", "description": "uhttpd's main section has listen_https." } }
+					}
+				]
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"keys": {
+			"description": "dropbear's authorized keys (or OpenSSH's), with their options. Options are shown as written, not masked: a command=\"…\" option may hold secrets (a read of sewr-admin, so a read sewr* login sees it).",
+			"acl": [ { "group": "sewr-admin", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"properties": { "server": { "$ref": "#/$defs/server" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "keys",
+						"type": "object",
+						"required": [ "keys", "other", "server", "servers" ],
+						"additionalProperties": false,
+						"properties": {
+							"keys": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "line", "type", "key", "comment" ],
+									"additionalProperties": false,
+									"properties": {
+										"line": { "type": "integer", "minimum": 1 },
+										"type": {
+											"enum": [
+												"ssh-ed25519",
+												"ssh-rsa",
+												"ecdsa-sha2-nistp256",
+												"ecdsa-sha2-nistp384",
+												"ecdsa-sha2-nistp521",
+												"sk-ssh-ed25519@openssh.com",
+												"sk-ecdsa-sha2-nistp256@openssh.com"
+											]
+										},
+										"key": { "type": "string", "pattern": "^[A-Za-z0-9+/]+={0,2}$" },
+										"comment": { "type": "string" },
+										"options": { "type": "string", "description": "OpenSSH options before the key, as written." }
+									}
+								}
+					},
+							"other": { "type": "integer", "minimum": 0, "description": "Lines that aren't keys this reads (kept as they are)." },
+							"server": { "enum": [ "dropbear", "openssh" ], "description": "Whose file this is." },
+							"servers": {
+								"type": "array",
+								"items": { "enum": [ "dropbear", "openssh" ] },
+								"description": "The SSH servers installed (/usr/sbin/dropbear, /usr/sbin/sshd)."
+					},
+							"environment": { "type": "boolean", "description": "OpenSSH only: sshd_config's PermitUserEnvironment lets environment= options work." }
+						}
+					},
+					{ "$ref": "#/$defs/server_refused" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "server isn't one of the three" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "authorized_keys can't be read (not a file, over 256 KiB, a dangling link)" }
+			],
+			"refused": [
+				{ "code": "not_installed", "when": "server openssh: /usr/sbin/sshd isn't there" },
+				{ "code": "other_file", "when": "server openssh: sshd_config's AuthorizedKeysFile (before any Match block) doesn't list root's .ssh/authorized_keys" }
+			],
+			"errors": [],
+			"notes": [ "OpenSSH's directory is made 0700 when a key is first added, as sshd's StrictModes wants." ]
+		},
+		"add_key": {
+			"description": "Adds one key line (`type base64 [comment]`, no options).",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "line" ],
+				"properties": {
+					"line": {
+						"type": "string",
+						"maxLength": 8192,
+						"description": "The whole line, its parts split on spaces (not tabs): a type dropbear takes, base64 of a blob of that type, an optional comment without control characters."
+					},
+					"server": { "$ref": "#/$defs/server" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "title": "added", "type": "object", "required": [ "added" ], "additionalProperties": false, "properties": { "added": { "const": true } } },
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "exists" } }
+					},
+					{ "$ref": "#/$defs/server_refused" }
+				]
+			},
+			"statuses": [
+				{
+					"status": 2,
+					"name": "INVALID_ARGUMENT",
+					"when": "line missing, or not one key line this takes (options, an unknown type, a blob that doesn't parse, two keys); server isn't one of the three"
+				},
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "authorized_keys can't be read or written" }
+			],
+			"refused": [
+				{ "code": "exists", "when": "a line has this key (its base64 part) already; nothing was written" },
+				{ "code": "not_installed", "when": "as keys" },
+				{ "code": "other_file", "when": "as keys" }
+			],
+			"errors": []
+		},
+		"remove_key": {
+			"description": "Removes every line with this key.",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "key" ],
+				"properties": { "key": { "$ref": "#/$defs/key_b64" }, "server": { "$ref": "#/$defs/server" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "removed",
+						"type": "object",
+						"required": [ "removed" ],
+						"additionalProperties": false,
+						"properties": { "removed": { "type": "integer", "minimum": 1, "description": "Lines removed." } }
+					},
+					{ "$ref": "#/$defs/server_refused" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "key missing or not base64; server isn't one of the three" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no line has it" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "authorized_keys can't be read or written" }
+			],
+			"refused": [ { "code": "not_installed", "when": "as keys" }, { "code": "other_file", "when": "as keys" } ],
+			"errors": []
+		},
+		"set_key_options": {
+			"description": "Sets the options before a key on every line with it.",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "key", "options" ],
+				"properties": {
+					"key": { "$ref": "#/$defs/key_b64" },
+					"options": {
+						"type": "string",
+						"maxLength": 4096,
+						"description": "Comma-separated, names in any case; '' removes them. dropbear's: restrict, no-port-forwarding, no-agent-forwarding, no-X11-forwarding, no-pty, no-touch-required, verify-required, command=\"…\" (once), permitopen=\"host:port\". OpenSSH's: restrict, cert-authority, [no-]port-forwarding, [no-]agent-forwarding, [no-]X11-forwarding, [no-]touch-required, [no-]verify-required, [no-]pty, [no-]user-rc, command, principals and from (once each), expiry-time (YYYYMMDD[HHMM[SS]][Z]), environment (NAME=value), permitopen, permitlisten ([host:]port), tunnel (any or a number); no \\\\\" in it."
+					},
+					"server": { "$ref": "#/$defs/server" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "set",
+						"type": "object",
+						"required": [ "lines" ],
+						"additionalProperties": false,
+						"properties": { "lines": { "type": "integer", "minimum": 0, "description": "Lines that changed (0: they had these options already; nothing was written)." } }
+					},
+					{ "$ref": "#/$defs/server_refused" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "key or options missing, key isn't base64, options the server doesn't take, or server isn't one of the three" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no line has the key" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "authorized_keys can't be read or written" }
+			],
+			"refused": [ { "code": "not_installed", "when": "as keys" }, { "code": "other_file", "when": "as keys" } ],
+			"errors": []
+		},
+		"cert_paths": {
+			"description": "Two fresh paths for uhttpd to make a certificate and key in (stage them as uhttpd's cert and key, apply with rollback).",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": { "$ref": "#/$defs/cert_paths" },
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "/etc/uhttpd-sewr isn't a directory only root may use, or no random id" } ],
+			"refused": [],
+			"errors": [],
+			"notes": [ "Makes /etc/uhttpd-sewr if it isn't there, and removes files there over a day old that nothing may still need (the committed uhttpd config, sessions' staged changes, an apply's snapshot and sewr's history name those kept)." ]
+		},
+		"upload_cert": {
+			"description": "Writes a PEM certificate (chain) and unencrypted PEM key to fresh paths, for staging as uhttpd's cert and key.",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "cert", "key" ],
+				"properties": {
+					"cert": { "type": "string", "maxLength": 49152, "description": "One or more PEM certificate blocks, nothing else." },
+					"key": { "type": "string", "maxLength": 49152, "description": "One unencrypted PEM private key (PKCS#8, RSA or EC)." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "$ref": "#/$defs/cert_paths" },
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "enum": [ "cert", "key" ] } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "cert or key missing or over 49152 bytes" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the directory or the files can't be made" }
+			],
+			"refused": [
+				{ "code": "cert", "when": "cert isn't only X.509 certificate blocks" },
+				{ "code": "key", "when": "key isn't one unencrypted PEM private key" }
+			],
+			"errors": [],
+			"notes": [ "The key file is 0600. Old unused files there are removed as by cert_paths." ]
+		},
+		"set_password": {
+			"description": "Sets root's password (busybox passwd, the password through a pipe only).",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "password" ],
+				"properties": {
+					"password": { "type": "string", "minLength": 1, "maxLength": 127, "description": "1-127 bytes, no control characters." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": { "type": "object", "required": [ "set" ], "additionalProperties": false, "properties": { "set": { "const": true } } },
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "missing, empty, over 127 bytes, or with control characters" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "passwd failed" }
+			],
+			"refused": [],
+			"errors": []
+		},
+		"users": {
+			"description": "The users /etc/passwd has, with what each one's password is (never a hash).",
+			"acl": [ { "group": "sewr-admin", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version; its fields may change with the clients' screens.",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "users" ],
+				"additionalProperties": false,
+				"properties": {
+					"users": {
+						"type": "array",
+						"maxItems": 256,
+						"items": {
+							"type": "object",
+							"required": [ "name", "uid", "gid", "home", "shell", "login", "password", "kind" ],
+							"additionalProperties": false,
+							"properties": {
+								"name": { "$ref": "#/$defs/user" },
+								"uid": { "type": "integer", "minimum": 0 },
+								"gid": { "type": "integer", "minimum": 0 },
+								"home": { "type": "string", "description": "'' if it isn't printable or is over 256 bytes; so is shell." },
+								"shell": { "type": "string" },
+								"login": { "type": "boolean", "description": "The shell is one /etc/shells lists (dropbear takes only those)." },
+								"password": {
+									"enum": [ "set", "locked", "none", "empty" ],
+									"description": "locked: passwd -l's ! before it; none: * or x (never had one); empty: no password asked."
+								},
+								"kind": {
+									"enum": [ "user", "root", "system" ],
+									"description": "user: uid 1000-32767 (busybox adduser's normal users), the only ones set_user_password changes; root: uid 0."
+								},
+								"twice": { "const": true, "description": "/etc/passwd has the name again (later lines ignored)." }
+							}
+						}
+					}
+				}
+			},
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "/etc/passwd can't be read" } ],
+			"refused": [],
+			"errors": []
+		},
+		"set_user_password": {
+			"description": "Sets a normal user's password (busybox passwd, the password through a pipe only).",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version.",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "user", "password" ],
+				"properties": {
+					"user": { "$ref": "#/$defs/user" },
+					"password": { "type": "string", "minLength": 1, "maxLength": 127, "description": "1-127 bytes, no control characters." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "title": "set", "type": "object", "required": [ "set" ], "additionalProperties": false, "properties": { "set": { "const": true } } },
+					{ "$ref": "#/$defs/user_refused" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "user isn't a name /etc/passwd could have, or the password is empty, over 127 bytes or has control characters" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such user" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "/etc/passwd unreadable, or passwd failed" }
+			],
+			"refused": [
+				{ "code": "root", "when": "uid 0 (root's password is set_password's)" },
+				{ "code": "system", "when": "a uid outside 1000-32767" },
+				{ "code": "twice", "when": "/etc/passwd has the name twice" }
+			],
+			"errors": [],
+			"notes": [ "Setting a password unlocks a locked user." ]
+		},
+		"lock_user": {
+			"description": "Locks a normal user's password (passwd -l): no sign-in with it until one is set again.",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version.",
+			"effects": [ "changes" ],
+			"args": {
+				"type": "object",
+				"required": [ "user" ],
+				"properties": { "user": { "$ref": "#/$defs/user" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "locked",
+						"type": "object",
+						"required": [ "locked" ],
+						"additionalProperties": false,
+						"properties": { "locked": { "type": "boolean", "description": "false: no password to lock (none, or locked already); nothing ran." } }
+					},
+					{ "$ref": "#/$defs/user_refused" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "user isn't a name /etc/passwd could have" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such user" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "/etc/passwd unreadable, or passwd failed" }
+			],
+			"refused": [
+				{ "code": "root", "when": "as set_user_password" },
+				{ "code": "system", "when": "as set_user_password" },
+				{ "code": "twice", "when": "as set_user_password" }
+			],
+			"errors": []
+		},
+		"web_auth": {
+			"description": "uhttpd's HTTP authentication file: its entries' paths and users and what each password is, never a password or a hash.",
+			"acl": [ { "group": "sewr-admin", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version; its fields may change with the clients' screens.",
+			"args": {
+				"type": "object",
+				"properties": {
+					"path": {
+						"type": "string",
+						"description": "'' or absent: the file uhttpd reads (the committed config's config option, else /etc/httpd.conf); else /etc/httpd.conf, the committed config's, or one of sewr's (/etc/uhttpd-sewr/<32 hex digits>.conf)."
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "file",
+						"type": "object",
+						"required": [ "path", "version", "exists", "entries", "other", "httpauth" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"version": { "$ref": "#/$defs/auth_version" },
+							"exists": { "type": "boolean" },
+							"entries": {
+								"type": "array",
+								"maxItems": 256,
+								"items": {
+									"type": "object",
+									"required": [ "path", "user", "password" ],
+									"additionalProperties": false,
+									"properties": {
+										"path": { "type": "string", "description": "From /: what it protects (every file and CGI script whose path under the document root starts so, in any case)." },
+										"user": { "type": "string" },
+										"password": {
+											"enum": [ "system", "hash", "plain", "none" ],
+											"description": "system: $p$USER (that user's, read by uhttpd when it starts); hash: crypt(3); plain: the password itself in the file; none: empty, so uhttpd leaves the path open."
+										},
+										"system_user": { "type": "string", "description": "system only: whose password." },
+										"state": {
+											"enum": [ "set", "locked", "none", "empty", "missing" ],
+											"description": "system only: that user's password as users says it now, or missing (no such user): not what the running uhttpd holds, which looked $p$USER up when it started (a password changed or a user locked since reaches HTTP authentication when the web server restarts). uhttpd (1b624f8, 2026-05-18, and later) lets nobody in for missing, locked or none, and leaves the path open for empty."
+										}
+									}
+								}
+							},
+							"other": { "type": "integer", "minimum": 0, "description": "Lines that aren't entries (I:, E404:, interpreters), kept by write_web_auth." },
+							"httpauth": { "type": "integer", "minimum": 0, "description": "httpauth sections uhttpd's main section lists: they apply only while no config file is set." }
+						}
+					},
+					{ "$ref": "#/$defs/auth_refused" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "path isn't a string" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the secret the version is keyed with can't be made or read" }
+			],
+			"refused": [ { "code": "path", "when": "not a file it reads" }, { "code": "unreadable", "when": "not a regular file root alone may change, a link out of its directory, or over 65536 bytes" } ],
+			"errors": [],
+			"notes": [ "uhttpd checks the file only for files and CGI scripts, never for /ubus or a Lua or ucode handler's prefix." ]
+		},
+		"write_web_auth": {
+			"description": "Writes a new HTTP authentication file (to stage as uhttpd's config option, applied with rollback).",
+			"acl": [ { "group": "sewr-admin", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in this version.",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "entries" ],
+				"properties": {
+					"from": { "type": "string", "description": "The file it starts from, as web_auth takes it ('' or absent: none): its other lines are kept, and its passwords for keep." },
+					"version": { "type": "string", "description": "from's version as web_auth said it." },
+					"entries": {
+						"type": "array",
+						"maxItems": 64,
+						"items": {
+							"type": "object",
+							"required": [ "path", "user" ],
+							"properties": {
+								"path": { "type": "string", "maxLength": 256, "description": "From /, no colon or control characters." },
+								"user": { "type": "string", "minLength": 1, "maxLength": 64, "description": "No colon or control characters." },
+								"keep": { "type": "integer", "minimum": 0, "description": "from's entry at this index (as web_auth listed them): its password, as it is." },
+								"password": { "type": "string", "minLength": 1, "maxLength": 127, "description": "A new password, hashed here (MD5-crypt, which takes rpcd about 175 ms on a fast x86 and far longer on a small router): at most 4 entries in a call." },
+								"system": { "$ref": "#/$defs/user", "description": "A user whose password (set: not locked, none or empty) is asked: $p$USER. Not one with uid 0." }
+							},
+							"description": "Exactly one of keep, password and system; the line at most 509 bytes."
+						}
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "written",
+						"type": "object",
+						"required": [ "path", "version" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string", "pattern": "^/etc/uhttpd-sewr/[0-9a-f]{32}\\.conf$" },
+							"version": { "$ref": "#/$defs/auth_version" }
+						}
+					},
+					{ "$ref": "#/$defs/auth_refused" },
+					{
+						"title": "conflict",
+						"description": "from isn't the version sent any more: nothing written.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "conflict" } }
+					},
+					{
+						"title": "system_user",
+						"description": "That user isn't there or has no password set: uhttpd would let nobody in, or (empty) leave the path open.",
+						"type": "object",
+						"required": [ "refused", "user" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "system_user" }, "user": { "type": "string" } }
+					},
+					{
+						"title": "root_user",
+						"description": "That user has uid 0 (any name): its password would be sent with every request.",
+						"type": "object",
+						"required": [ "refused", "user" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "root_user" }, "user": { "type": "string" } }
+					},
+					{
+						"title": "too_many_passwords",
+						"description": "More new passwords than one call may hash: nothing written.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_many_passwords" }, "max": { "type": "integer", "const": 4 } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "an entry uhttpd wouldn't read as one, not exactly one of keep, password and system, keep out of range, or more than 64" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "/etc/uhttpd-sewr isn't a directory only root may use, the file can't be written, or the secret the version is keyed with can't be made or read" }
+			],
+			"refused": [
+				{ "code": "path", "when": "from isn't a file web_auth reads" },
+				{ "code": "unreadable", "when": "as web_auth" },
+				{ "code": "conflict", "when": "from changed since it was read" },
+				{ "code": "system_user", "when": "system names a user without a password set (user: which)" },
+				{ "code": "root_user", "when": "system names a user with uid 0 (user: which)" },
+				{ "code": "too_many_passwords", "when": "more than 4 entries have a new password (max: 4)" }
+			],
+			"errors": [],
+			"notes": [ "The file is 0600. Old unused files in /etc/uhttpd-sewr are removed as by cert_paths." ]
+		}
+	}
+}

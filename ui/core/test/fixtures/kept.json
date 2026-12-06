@@ -1,0 +1,39 @@
+{
+	"sewr": 2,
+	"id": "kept",
+	"sources": {
+		"counters": { "object": "kept-sewr", "method": "get_counters", "parse": { "as": "json", "path": ["interfaces"] }, "poll": 5 },
+		"queue": { "object": "kept-sewr", "method": "get_queue", "parse": { "as": "json", "path": [] }, "poll": 3 },
+		"wan": { "object": "kept-sewr", "method": "get_wan", "parse": { "as": "json", "path": [] }, "poll": 5 }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Kept",
+			"blocks": [
+				{
+					"type": "chart", "title": "Received", "source": "counters", "x": "t", "keep": true, "span": 300,
+					"series": [{ "field": "rx_bytes", "label": "In", "rate": true, "scale": 8 }],
+					"splitBy": "ifname", "format": "bps"
+				},
+				{
+					"type": "chart", "title": "Queue", "source": "queue", "x": "t", "keep": true,
+					"series": [{ "field": "length", "label": "Waiting" }], "format": "number"
+				},
+				{
+					"type": "tile", "title": "WAN in", "source": "wan", "value": { "field": "rx_bytes", "format": "bps" },
+					"trend": { "x": "t", "keep": true, "rate": true, "scale": 8, "span": 600 }
+				}
+			]
+		},
+		{
+			"slot": "status.card", "id": "wan", "title": "WAN",
+			"blocks": [
+				{
+					"type": "tile", "title": "WAN in", "source": "wan", "value": { "field": "rx_bytes", "format": "bps" },
+					"trend": { "x": "t", "keep": true, "rate": true, "scale": 8 }
+				}
+			]
+		}
+	]
+}

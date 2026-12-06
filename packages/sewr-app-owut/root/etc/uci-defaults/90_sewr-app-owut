@@ -1,0 +1,9 @@
+#!/bin/sh
+# sewr-app-owut's daily firmware check: its cron line in root's crontab
+# (the check itself does nothing until LuCI's
+# attendedsysupgrade.client.login_check_for_upgrades is 1). Run on an
+# image's first boot, and by default_postinst on every install and
+# upgrade (the line is there once, whatever was there before). Failing
+# (a read-only or full overlay), it ends non-zero, so it stays and runs
+# again on the next boot.
+/usr/bin/ucode /usr/libexec/sewr-owut/check install || exit 1

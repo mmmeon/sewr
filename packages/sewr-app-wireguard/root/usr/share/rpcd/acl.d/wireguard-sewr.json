@@ -1,0 +1,15 @@
+{
+	"wireguard-sewr": {
+		"description": "WireGuard: tunnels' state and public keys, and reading a pasted .conf (read); generating keys and peer configurations (write). No private or preshared key is shown or put on a command line; an exported peer configuration holds its own private key. The interfaces themselves need sewr-settings.",
+		"read": {
+			"ubus": {
+				"wireguard-sewr": [ "get_public_key", "status", "parse_conf" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"wireguard-sewr": [ "generate_key", "generate_pair", "generate_psk", "export_peer" ]
+			}
+		}
+	}
+}

@@ -1,0 +1,178 @@
+{
+  "version": "owut/2026.04.09~5d6760b5-r1",
+  "options": {
+    "command": "dump",
+    "verbosity": 3,
+    "fstype": "squashfs"
+  },
+  "url": {
+    "upstream": "https://downloads.openwrt.org",
+    "overview": "https://sysupgrade.openwrt.org/json/v1/overview.json",
+    "platform": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/profiles.json"
+  },
+  "build": {
+    "from": {
+      "version": "SNAPSHOT",
+      "rev_code": "r33500-0123456789",
+      "kernel": "7.3.4-arch1-2"
+    },
+    "to": {
+      "version": "SNAPSHOT",
+      "rev_code": "r33311-981c978eff",
+      "kernel": "6.12.112",
+      "fstype": "squashfs",
+      "img_prefix": "openwrt-25.12.6-x86-64-generic",
+      "img_file": "openwrt-25.12.6-x86-64-generic-squashfs-combined.img.gz",
+      "date": "2026-10-17T21:45:38Z (~30 days ago)"
+    }
+  },
+  "device": {
+    "arch": "x86_64",
+    "target": "x86/64",
+    "platform": "generic",
+    "fstype": null,
+    "sutype": "combined"
+  },
+  "release": {
+    "branch": "SNAPSHOT",
+    "dir": "snapshots",
+    "branches": {
+      "22.03": {
+        "latest": "22.03.7",
+        "versions": [
+          "22.03.0-rc1",
+          "22.03.0-rc4",
+          "22.03.0-rc5",
+          "22.03.0-rc6",
+          "22.03.0",
+          "22.03.1",
+          "22.03.2",
+          "22.03.3",
+          "22.03.4",
+          "22.03.5",
+          "22.03.6",
+          "22.03.7",
+          "22.03-SNAPSHOT"
+        ]
+      },
+      "23.05": {
+        "latest": "23.05.6",
+        "versions": [
+          "23.05.0-rc1",
+          "23.05.0-rc2",
+          "23.05.0-rc3",
+          "23.05.0-rc4",
+          "23.05.0",
+          "23.05.2",
+          "23.05.3",
+          "23.05.4",
+          "23.05.5",
+          "23.05.6",
+          "23.05-SNAPSHOT"
+        ]
+      },
+      "24.10": {
+        "latest": "24.10.8",
+        "versions": [
+          "24.10.0-rc1",
+          "24.10.0-rc2",
+          "24.10.0-rc3",
+          "24.10.0-rc4",
+          "24.10.0-rc5",
+          "24.10.0-rc6",
+          "24.10.0-rc7",
+          "24.10.0",
+          "24.10.1",
+          "24.10.2",
+          "24.10.3",
+          "24.10.4",
+          "24.10.5",
+          "24.10.6",
+          "24.10.7",
+          "24.10.8",
+          "24.10-SNAPSHOT"
+        ]
+      },
+      "25.12": {
+        "latest": "25.12.6",
+        "versions": [
+          "25.12.0-rc1",
+          "25.12.0-rc2",
+          "25.12.0-rc3",
+          "25.12.0-rc4",
+          "25.12.0-rc5",
+          "25.12.0",
+          "25.12.1",
+          "25.12.2",
+          "25.12.3",
+          "25.12.4",
+          "25.12.5",
+          "25.12.6",
+          "25.12-SNAPSHOT"
+        ]
+      },
+      "SNAPSHOT": {
+        "latest": "SNAPSHOT",
+        "versions": [
+          "SNAPSHOT"
+        ]
+      }
+    }
+  },
+  "packageDB": {
+    "apk-mbedtls": {
+      "version": "3.0.5-r3",
+      "new_version": "3.0.5-r3",
+      "top_level": true,
+      "default": true
+    },
+    "attendedsysupgrade-common": {
+      "version": "10",
+      "new_version": "10",
+      "top_level": true,
+      "default": false
+    },
+    "base-files": {
+      "version": "1711~f5dae5ece4",
+      "new_version": "1718~981c978eff",
+      "top_level": true,
+      "default": true
+    },
+    "dnsmasq": {
+      "version": "2.93-r1",
+      "new_version": "2.93-r2",
+      "top_level": true,
+      "default": true
+    },
+    "kernel": {
+      "version": "6.12.94~a7bc15f451f9652701ba04af9cfb0b95-r1",
+      "new_version": "6.12.112~b4125196ecec75391093e1e2edeba490-r1",
+      "top_level": true,
+      "default": true
+    },
+    "libc": {
+      "version": "1.2.5-r5",
+      "new_version": "1.2.5-r5",
+      "top_level": true,
+      "default": true
+    },
+    "owut": {
+      "version": "2026.04.09~5d6760b5-r1",
+      "new_version": "2026.11.08~55ed17f8-r1",
+      "top_level": true,
+      "default": false
+    },
+    "ucode": {
+      "version": "2026.01.16~85922056-r1",
+      "new_version": "2026.07.09~b885dd0f-r3",
+      "top_level": true,
+      "default": false
+    },
+    "uhttpd": {
+      "version": "2026.06.16~7b1bec45-r1",
+      "new_version": "2026.11.05~93b05e0b-r1",
+      "top_level": true,
+      "default": false
+    }
+  }
+}

@@ -1,0 +1,159 @@
+#!/usr/bin/ucode
+// sewr-packages' job runner: runs one apk action and writes how it
+// ended, so that a job outlives the rpcd call that started it (rpcd
+// answers a call itself after 30 s, and its file exec kills a command
+// then; installing or upgrading can take longer).
+//
+// The plugin starts it as
+//   start-stop-daemon -S -b -m -p PID -O OUTPUT -d EMPTY -x /usr/bin/ucode \
+//     -- /usr/libexec/sewr/apk-job ID ACTION [NAME...]
+// (detached in a session of its own, stdin /dev/null, stdout and stderr
+// appended to OUTPUT, its pid in PID, in an empty directory); for
+// install_file, NAME is the upload's id. It runs only the job the plugin
+// wrote to JOB (the same id, action and names), checks ACTION, the names
+// and the job's options again (sewr.apk: the same rules and argument
+// vectors), runs apk with them through system() with an argument vector
+// (fork and exec, no shell), and then writes STATUS: { id, code, ended }
+// (code: apk's exit status, or -signal), through a temporary file renamed
+// over it. apk ends with an error for every package an earlier run left
+// broken (sewr.apk's broken), whatever this run did: when all the errors
+// its summary counts are such packages, still broken after it, STATUS
+// names them too (earlier), so the job doesn't read as this one failing. An uploaded package that was installed (not simulated) goes
+// afterwards, however apk ended, as LuCI removes its upload. Stopping a
+// job (the plugin's stop) ends this runner and apk together, and the
+// plugin writes STATUS then (and removes the upload).
+//
+// When apk replaced the kernel or a kernel module (kernel, kmod-*: one
+// installed after the run that wasn't before, or at another version; not
+// in a simulation), it writes REBOOT (sewr.notices' reboot pending: only
+// a reboot loads them; in /tmp, so a reboot clears it), however apk ended:
+// only in a directory only root may use, the file made anew.
+//
+// fetch downloads a package (the plugin's fetch): NAME is the upload id
+// the file gets, the URL is the job's (JOB, never an argument of this
+// runner), checked again (sewr.apk's url_error, http only when the job
+// says so). uclient-fetch writes it through `head -c LIMIT+1` (a shell
+// with the URL and the path as its arguments, not in its script) into
+// the root-only upload directory, a new file; past the job's limit (at
+// most sewr.apk's UPLOAD_MAX) it's cut, and the file goes. uclient-fetch
+// checks an https server's certificate against the router's CAs (never
+// --no-check-certificate) and follows redirects (to http too: the
+// signature check is what says whether the file is one a key the router
+// has signed). STATUS then has the bytes it got (size), or too_big or
+// empty; a file that isn't whole goes, however the download ended.
+//
+// It runs as root because rpcd does; nothing but rpcd's plugin starts it.
+
+'use strict';
+
+import { lstat, mkdir, open, readfile, rename, stdout, unlink } from 'fs';
+import * as apk from 'sewr.apk';
+import * as common from 'sewr.common';
+
+const REBOOT_DIR = '/tmp/sewr', REBOOT = REBOOT_DIR + '/reboot-needed';
+const id = ARGV[0], action = ARGV[1], given = slice(ARGV, 2);
+
+// extra: { earlier } (apk's), { size }, { too_big } or { empty } (fetch's)
+function finish(code, extra) {
+	const tmp = apk.STATUS + '.tmp';
+	unlink(tmp);
+	const f = open(tmp, 'wx', 0600);
+	if (!f)
+		exit(1);
+	f.write(sprintf('%J\n', { id, code, ended: time(), ...(extra ?? {}) }));
+	f.close();
+	rename(tmp, apk.STATUS);
+	exit(0);
+}
+
+const job = common.read_json(apk.JOB);
+const fetch = action == 'fetch';
+const file = action == 'install_file' || fetch;
+// the job's names: several (names), one (name), the upload (install_file) or none
+const wanted = file ? (type(job?.upload) == 'string' ? [ job.upload ] : []) :
+	type(job?.names) == 'array' ? job.names : type(job?.name) == 'string' && job.name != '' ? [ job.name ] : [];
+if (type(id) != 'string' || !match(id, /^[0-9a-f]{32}$/) || length(given) > apk.NAMES_MAX ||
+    !common.root_only(lstat(apk.RUN_DIR)) || !common.root_only(lstat(apk.DIR)) ||
+    job?.id != id || job?.action != action || join('\n', wanted) != join('\n', given) || length(wanted) != length(given)) {
+	warn('apk-job: not a job sewr-packages started\n');
+	exit(2);
+}
+
+// a download: the URL and limit the plugin wrote, a file not there yet
+if (fetch) {
+	const url = job.url, limit = job.limit, path = apk.upload_path(given[0]);
+	if (apk.url_error(url, job.http === true) != null || type(limit) != 'int' || limit < 1 || limit > apk.UPLOAD_MAX ||
+	    !common.root_only(lstat(apk.UPLOAD_DIR)) || lstat(path) != null || !lstat(apk.FETCH)) {
+		warn('apk-job: refused: not a download it runs\n');
+		finish(-1);
+	}
+	stdout.write(sprintf('$ uclient-fetch -T %d -O - -- %s\n', apk.FETCH_TIMEOUT, url));
+	stdout.flush();
+	const sh = sprintf('umask 077; set -o pipefail; %s -T %d -O - -- "$1" | /usr/bin/head -c "$2" > "$3"', apk.FETCH, apk.FETCH_TIMEOUT);
+	const status = system([ '/bin/sh', '-c', sh, 'sh', url, '' + (limit + 1), path ]);
+	const code = type(status) == 'int' ? status : -1;
+	const size = lstat(path)?.type == 'file' ? lstat(path).size : null;
+	if (size != null && size > limit) {
+		unlink(path);
+		stdout.write(sprintf('[sewr: the file is bigger than %d bytes; not kept]\n', limit));
+		finish(code, { too_big: true });
+	}
+	if (code !== 0 || !size) {
+		unlink(path);
+		finish(code, code === 0 ? { empty: true } : null);
+	}
+	finish(0, { size });
+}
+
+const args = apk.argv(action, !file && type(job.names) == 'array' ? given : given[0], job.opts);
+// an uploaded package: a file of its own in the root-only upload directory
+const path = file ? apk.upload_path(given[0]) : null;
+if (!args || (file && (!common.root_only(lstat(apk.UPLOAD_DIR)) || lstat(path)?.type != 'file'))) {
+	warn('apk-job: refused: not an action, package and options it runs\n');
+	finish(-1);
+}
+
+// the command first, flushed before apk writes to the same file
+stdout.write(sprintf('$ apk %s\n', join(' ', args)));
+stdout.flush();
+const before_db = readfile(apk.INSTALLED_DB);
+const before = apk.broken(before_db);
+const code = system([ apk.APK, ...args ]);
+if (file && !job.opts?.simulate)
+	unlink(path);
+// the kernel or a module replaced: a reboot is pending
+const now_db = readfile(apk.INSTALLED_DB);
+if (!job.opts?.simulate && apk.kernel_replaced(before_db, now_db)) {
+	// only in a directory only root may use (not one, or a link, another
+	// user made in /tmp first), the marker made anew (never through a link)
+	mkdir(REBOOT_DIR, 0700);
+	if (common.root_only(lstat(REBOOT_DIR))) {
+		unlink(REBOOT);
+		const f = open(REBOOT, 'wx', 0600);
+		if (f) {
+			f.write(sprintf('%J\n', { id, at: time() }));
+			f.close();
+		}
+	}
+	else
+		warn(sprintf('apk-job: %s is not a directory only root may use; no reboot marker\n', REBOOT_DIR));
+}
+// the errors apk counted, when they're all packages broken before it ran
+// and still broken (apk's summary is in the output's last lines)
+let earlier = null;
+if (type(code) == 'int' && code > 0 && length(before)) {
+	const after = apk.broken(now_db);
+	const still = filter(before, n => index(after, n) >= 0);
+	const out = open(apk.OUTPUT, 'r');
+	let tail = '';
+	if (out) {
+		const size = out.seek(0, 2) ? out.tell() : 0;
+		out.seek(size > 4096 ? size - 4096 : 0);
+		tail = out.read(4096) ?? '';
+		out.close();
+	}
+	const n = apk.error_count(tail);
+	if (n > 0 && n == length(still))
+		earlier = slice(still, 0, 20);
+}
+finish(type(code) == 'int' ? code : -1, earlier ? { earlier } : null);

@@ -1,0 +1,300 @@
+{
+	"sewr": 2,
+	"id": "speedtest-monitor",
+	"guards": {
+		"monitor": { "file": "/usr/bin/speedtest-monitor" }
+	},
+	"inputs": {
+		"range": {
+			"label": { "text": "Period", "key": "speedtest-monitor.period" },
+			"choices": [
+				["86400", { "text": "24 hours", "key": "speedtest-monitor.24_hours" }],
+				["604800", { "text": "7 days", "key": "speedtest-monitor.7_days" }],
+				["2592000", { "text": "30 days", "key": "speedtest-monitor.30_days" }],
+				["7776000", { "text": "90 days", "key": "speedtest-monitor.90_days" }]
+			],
+			"default": "604800"
+		}
+	},
+	"sources": {
+		"status": {
+			"object": "file", "method": "read",
+			"params": { "path": "/var/run/speedtest-monitor/status" },
+			"parse": { "as": "tsv", "from": "data", "columns": ["phase", "method", "started"] },
+			"optional": true,
+			"poll": 5,
+			"then": ["history"]
+		},
+		"history": {
+			"object": "file", "method": "exec",
+			"params": { "command": "/usr/bin/speedtest-monitor", "params": ["history", { "input": "range" }, "capped"] },
+			"parse": { "as": "tsv", "from": "stdout" },
+			"readonlyExec": true
+		},
+		"latest": {
+			"object": "file", "method": "exec",
+			"params": { "command": "/usr/bin/speedtest-monitor", "params": ["latest"] },
+			"parse": { "as": "tsv", "from": "stdout" },
+			"readonlyExec": true,
+			"poll": 60
+		},
+		"librespeed": {
+			"object": "file", "method": "stat",
+			"params": { "path": "/usr/bin/librespeed-curl" },
+			"parse": { "as": "json" },
+			"optional": true
+		},
+		"iperf3": {
+			"object": "file", "method": "stat",
+			"params": { "path": "/usr/bin/iperf3" },
+			"parse": { "as": "json" },
+			"optional": true
+		},
+		"servers": {
+			"object": "file", "method": "read",
+			"params": { "path": "/var/run/librespeed-curl/servers.tsv" },
+			"parse": { "as": "tsv", "from": "data", "columns": ["id", "name", "server"] },
+			"optional": true
+		},
+		"interfaces": {
+			"object": "network.interface", "method": "dump",
+			"parse": { "as": "json", "path": ["interface"] },
+			"optional": true
+		}
+	},
+	"actions": {
+		"run_librespeed": {
+			"label": { "text": "Run LibreSpeed test", "key": "speedtest-monitor.run_librespeed_test" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/usr/bin/speedtest-monitor", "params": ["start", "librespeed"] } },
+			"confirm": { "text": "Run a LibreSpeed test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.", "key": "speedtest-monitor.run_a_librespeed_test_now_it" },
+			"needs": ["librespeed"],
+			"unavailable": { "text": "Install the librespeed-curl package to run LibreSpeed tests.", "key": "speedtest-monitor.librespeed_unavailable" },
+			"busyWhile": { "source": "status", "since": "started", "maxSeconds": 1800 },
+			"exit": { "1": { "text": "Another test is running: try again when it has finished.", "key": "speedtest-monitor.another_test_is_running_try_again" }, "2": { "text": "This version of speedtest-monitor doesn't know LibreSpeed.", "key": "speedtest-monitor.no_librespeed" } },
+			"done": { "text": "LibreSpeed test started.", "key": "speedtest-monitor.librespeed_test_started" },
+			"refresh": ["status"]
+		},
+		"run_iperf3": {
+			"label": { "text": "Run iperf3 test", "key": "speedtest-monitor.run_iperf3_test" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/usr/bin/speedtest-monitor", "params": ["start", "iperf3"] } },
+			"confirm": { "text": "Run an iperf3 test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.", "key": "speedtest-monitor.run_an_iperf3_test_now_it" },
+			"needs": ["iperf3"],
+			"unavailable": { "text": "Install the iperf3 package to run iperf3 tests.", "key": "speedtest-monitor.install_the_iperf3_package_to_run" },
+			"busyWhile": { "source": "status", "since": "started", "maxSeconds": 1800 },
+			"exit": { "1": { "text": "Another test is running: try again when it has finished.", "key": "speedtest-monitor.another_test_is_running_try_again" }, "2": { "text": "This version of speedtest-monitor doesn't know iperf3.", "key": "speedtest-monitor.no_iperf3" } },
+			"done": { "text": "iperf3 test started.", "key": "speedtest-monitor.iperf3_test_started" },
+			"refresh": ["status"]
+		},
+		"fetch_servers": {
+			"label": { "text": "Download LibreSpeed server list", "key": "speedtest-monitor.download_librespeed_server_list" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/usr/bin/speedtest-monitor", "params": ["servers"] } },
+			"needs": ["librespeed"],
+			"unavailable": { "text": "Install the librespeed-curl package to choose a LibreSpeed server.", "key": "speedtest-monitor.librespeed_servers_unavailable" },
+			"exit": { "1": { "text": "The server list could not be downloaded.", "key": "speedtest-monitor.the_server_list_could_not_be" } },
+			"done": { "text": "Server list downloaded: its servers are offered under LibreSpeed → Server.", "key": "speedtest-monitor.server_list_downloaded_its_servers_are" },
+			"refresh": ["servers"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["monitor"],
+			"title": { "text": "Speed test", "key": "speedtest-monitor.speed_test" },
+			"intro": { "text": "Scheduled and manual LibreSpeed and iperf3 tests of the internet connection, from speedtest-monitor. Each run downloads and uploads at full speed for its duration: about line speed × duration of data in each direction.", "key": "speedtest-monitor.scheduled_and_manual_librespeed_and_iperf3" },
+			"blocks": [
+				{ "type": "tabs", "tabs": [
+					{ "label": { "text": "Now", "key": "speedtest-monitor.now" }, "blocks": [
+						{
+							"type": "actions",
+							"title": { "text": "Run a test", "key": "speedtest-monitor.run_a_test" },
+							"actions": ["run_librespeed", "run_iperf3"]
+						},
+						{
+							"type": "values",
+							"title": { "text": "Running now", "key": "speedtest-monitor.running_now" },
+							"source": "status",
+							"row": "last",
+							"items": [
+								{ "label": { "text": "Test", "key": "speedtest-monitor.test" }, "field": "method", "map": { "librespeed": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }, "iperf3": { "text": "iperf3", "key": "speedtest-monitor.iperf3" } } },
+								{ "label": { "text": "Step", "key": "speedtest-monitor.step" }, "field": "phase", "map": { "starting": { "text": "Starting", "key": "speedtest-monitor.starting" }, "server": { "text": "Picking a server", "key": "speedtest-monitor.picking_a_server" }, "ping": { "text": "Measuring latency", "key": "speedtest-monitor.measuring_latency" }, "download": { "text": "Measuring download", "key": "speedtest-monitor.measuring_download" }, "upload": { "text": "Measuring upload", "key": "speedtest-monitor.measuring_upload" } } },
+								{ "label": { "text": "Started", "key": "speedtest-monitor.started" }, "field": "started", "format": "time" }
+							],
+							"empty": { "text": "No test running.", "key": "speedtest-monitor.no_test_running" }
+						},
+						{
+							"type": "table",
+							"title": { "text": "Latest results", "key": "speedtest-monitor.latest_results" },
+							"source": "history",
+							"latestBy": "method",
+							"columns": [
+								{ "label": { "text": "Method", "key": "speedtest-monitor.method" }, "field": "method", "map": { "librespeed": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }, "iperf3": { "text": "iperf3", "key": "speedtest-monitor.iperf3" } }, "sub": { "field": "ts", "format": "time" } },
+								{ "label": { "text": "Result", "key": "speedtest-monitor.result" }, "field": "status", "map": { "ok": { "text": "OK", "key": "speedtest-monitor.ok" }, "no_server": { "text": "No server reachable", "key": "speedtest-monitor.no_server_reachable" }, "no_client": { "text": "librespeed-curl not installed", "key": "speedtest-monitor.librespeed_curl_not_installed" }, "no_iperf3": { "text": "iperf3 not installed", "key": "speedtest-monitor.iperf3_not_installed" }, "busy": { "text": "Server busy", "key": "speedtest-monitor.server_busy" }, "ul_busy": { "text": "Server busy (upload)", "key": "speedtest-monitor.server_busy_upload" }, "unreachable": { "text": "Server unreachable", "key": "speedtest-monitor.server_unreachable" }, "ul_unreachable": { "text": "Server unreachable (upload)", "key": "speedtest-monitor.server_unreachable_upload" }, "dl_failed": { "text": "Download failed", "key": "speedtest-monitor.download_failed" }, "ul_failed": { "text": "Upload failed", "key": "speedtest-monitor.upload_failed" }, "failed": { "text": "Failed", "key": "speedtest-monitor.failed" } } },
+								{ "label": { "text": "Download", "key": "speedtest-monitor.download" }, "field": "dl_bps", "format": "bps" },
+								{ "label": { "text": "Upload", "key": "speedtest-monitor.upload" }, "field": "ul_bps", "format": "bps" },
+								{ "label": { "text": "Idle latency", "key": "speedtest-monitor.idle_latency" }, "field": "ping_ms", "format": "ms", "sub": { "field": "jitter_ms", "format": "ms", "prefix": { "text": "±", "key": "speedtest-monitor.text" } } },
+								{ "label": { "text": "Server", "key": "speedtest-monitor.server" }, "field": "name", "sub": { "field": "server", "format": "url" } }
+							],
+							"empty": { "text": "No results in this period.", "key": "speedtest-monitor.no_results_in_this_period" }
+						}
+					] },
+					{ "label": { "text": "History", "key": "speedtest-monitor.history" }, "blocks": [
+						{ "type": "input", "input": "range" },
+						{
+							"type": "chart",
+							"title": { "text": "Throughput", "key": "speedtest-monitor.throughput" },
+							"source": "history",
+							"x": "ts",
+							"where": { "status": "ok" },
+							"series": [
+								{ "field": "dl_bps", "label": { "text": "Download", "key": "speedtest-monitor.download" } },
+								{ "field": "ul_bps", "label": { "text": "Upload", "key": "speedtest-monitor.upload" } }
+							],
+							"splitBy": "method",
+							"splitLabels": { "librespeed": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }, "iperf3": { "text": "iperf3", "key": "speedtest-monitor.iperf3" } },
+							"format": "bps",
+							"span": { "input": "range" },
+							"measure": "event", "shape": "pair"
+						},
+						{
+							"type": "chart",
+							"title": { "text": "Latency", "key": "speedtest-monitor.latency" },
+							"source": "history",
+							"x": "ts",
+							"where": { "status": "ok" },
+							"series": [
+								{ "field": "ping_ms", "label": { "text": "Idle", "key": "speedtest-monitor.idle" } },
+								{ "field": "ping_dl_ms", "label": { "text": "While downloading", "key": "speedtest-monitor.while_downloading" } },
+								{ "field": "ping_ul_ms", "label": { "text": "While uploading", "key": "speedtest-monitor.while_uploading" } }
+							],
+							"splitBy": "method",
+							"splitLabels": { "librespeed": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }, "iperf3": { "text": "iperf3", "key": "speedtest-monitor.iperf3" } },
+							"format": "ms",
+							"span": { "input": "range" },
+							"measure": "event",
+							"note": { "text": "iperf3 has no idle ping: its idle latency is the lowest TCP round trip of the upload. Failed runs aren't charted; the history below lists them. A long range shows only its newest results (200 KiB of them, about a thousand runs): rpcd answers no more at once.", "key": "speedtest-monitor.iperf3_has_no_idle_ping_its" }
+						},
+						{
+							"type": "table",
+							"title": { "text": "History", "key": "speedtest-monitor.history" },
+							"source": "history",
+							"newestFirst": true,
+							"limit": 20,
+							"columns": [
+								{ "label": { "text": "Time", "key": "speedtest-monitor.time" }, "field": "ts", "format": "time" },
+								{ "label": { "text": "Method", "key": "speedtest-monitor.method" }, "field": "method", "map": { "librespeed": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }, "iperf3": { "text": "iperf3", "key": "speedtest-monitor.iperf3" } }, "sub": { "field": "trigger" } },
+								{ "label": { "text": "Server", "key": "speedtest-monitor.server" }, "field": "name", "sub": { "field": "server", "format": "url" } },
+								{ "label": { "text": "Result", "key": "speedtest-monitor.result" }, "field": "status", "map": { "ok": { "text": "OK", "key": "speedtest-monitor.ok" }, "no_server": { "text": "No server reachable", "key": "speedtest-monitor.no_server_reachable" }, "no_client": { "text": "librespeed-curl not installed", "key": "speedtest-monitor.librespeed_curl_not_installed" }, "no_iperf3": { "text": "iperf3 not installed", "key": "speedtest-monitor.iperf3_not_installed" }, "busy": { "text": "Server busy", "key": "speedtest-monitor.server_busy" }, "ul_busy": { "text": "Server busy (upload)", "key": "speedtest-monitor.server_busy_upload" }, "unreachable": { "text": "Server unreachable", "key": "speedtest-monitor.server_unreachable" }, "ul_unreachable": { "text": "Server unreachable (upload)", "key": "speedtest-monitor.server_unreachable_upload" }, "dl_failed": { "text": "Download failed", "key": "speedtest-monitor.download_failed" }, "ul_failed": { "text": "Upload failed", "key": "speedtest-monitor.upload_failed" }, "failed": { "text": "Failed", "key": "speedtest-monitor.failed" } } },
+								{ "label": { "text": "Download", "key": "speedtest-monitor.download" }, "field": "dl_bps", "format": "bps" },
+								{ "label": { "text": "Upload", "key": "speedtest-monitor.upload" }, "field": "ul_bps", "format": "bps" },
+								{ "label": { "text": "Ping", "key": "speedtest-monitor.ping" }, "field": "ping_ms", "format": "ms", "sub": { "field": "jitter_ms", "format": "ms", "prefix": { "text": "±", "key": "speedtest-monitor.text" } } },
+								{ "label": { "text": "Loaded ↓", "key": "speedtest-monitor.loaded_down" }, "field": "ping_dl_ms", "format": "ms" },
+								{ "label": { "text": "Loaded ↑", "key": "speedtest-monitor.loaded_up" }, "field": "ping_ul_ms", "format": "ms" },
+								{ "label": { "text": "CPU", "key": "speedtest-monitor.cpu" }, "field": "cpu_pct", "format": "percent" },
+								{ "label": { "text": "Other use", "key": "speedtest-monitor.other_use" }, "field": "bg_bytes", "format": "bytes" },
+								{ "label": { "text": "Data used", "key": "speedtest-monitor.data_used" }, "field": "bytes", "format": "bytes" }
+							],
+							"empty": { "text": "No runs in this period.", "key": "speedtest-monitor.no_runs_in_this_period" }
+						}
+					] },
+					{ "label": { "text": "Settings", "key": "speedtest-monitor.settings" }, "blocks": [
+						{
+							"type": "actions",
+							"title": { "text": "LibreSpeed servers", "key": "speedtest-monitor.librespeed_servers" },
+							"actions": ["fetch_servers"],
+							"note": { "text": "Downloads the server lists configured below, so a fixed server can be chosen.", "key": "speedtest-monitor.downloads_the_server_lists_configured_below" }
+						},
+						{ "type": "form" }
+					] }
+				] }
+			],
+			"form": {
+				"config": "speedtest-monitor",
+				"sections": [
+					{
+						"title": { "text": "Schedule and history", "key": "speedtest-monitor.schedule_and_history" },
+						"section": "main",
+						"fields": [
+							{ "option": "scheduled", "label": { "text": "Scheduled tests", "key": "speedtest-monitor.scheduled_tests" }, "type": "list", "choices": [["librespeed", { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }], ["iperf3", { "text": "iperf3", "key": "speedtest-monitor.iperf3" }]],
+								"help": { "text": "Each run downloads and uploads for the configured duration at full speed, roughly line speed × duration of data in each direction. Mind metered connections.", "key": "speedtest-monitor.each_run_downloads_and_uploads_for" } },
+							{ "option": "interval", "label": { "text": "Interval (hours)", "key": "speedtest-monitor.interval_hours" }, "type": "number", "min": 1, "max": 720, "default": "6" },
+							{ "option": "hour", "label": { "text": "At hours", "key": "speedtest-monitor.at_hours" }, "type": "list",
+								"choices": [["0", "00:00"], ["1", "01:00"], ["2", "02:00"], ["3", "03:00"], ["4", "04:00"], ["5", "05:00"], ["6", "06:00"], ["7", "07:00"], ["8", "08:00"], ["9", "09:00"], ["10", "10:00"], ["11", "11:00"], ["12", "12:00"], ["13", "13:00"], ["14", "14:00"], ["15", "15:00"], ["16", "16:00"], ["17", "17:00"], ["18", "18:00"], ["19", "19:00"], ["20", "20:00"], ["21", "21:00"], ["22", "22:00"], ["23", "23:00"]],
+								"help": { "text": "Pins the runs to these hours of the day (none: any hour). A run still waits for the interval since the last one, so with an interval shorter than the spacing of the hours, the hours are the schedule.", "key": "speedtest-monitor.pins_the_runs_to_these_hours" } },
+							{ "option": "interface", "label": { "text": "WAN interface", "key": "speedtest-monitor.wan_interface" }, "type": "select", "default": "wan", "choicesFrom": { "source": "interfaces", "value": "interface" },
+								"help": { "text": "Its traffic counters show what else used the connection during a test; its device and SQM settings are recorded with each run.", "key": "speedtest-monitor.its_traffic_counters_show_what_else" } },
+							{ "option": "history_days", "label": { "text": "Keep history (days)", "key": "speedtest-monitor.keep_history_days" }, "type": "number", "min": 1, "max": 3650, "default": "30",
+								"help": { "text": "About 200 bytes per run: 30 days of 6-hourly runs take about 25 kB.", "key": "speedtest-monitor.about_200_bytes_per_run_30" } },
+							{ "option": "history_path", "label": { "text": "History file", "key": "speedtest-monitor.history_file" }, "type": "text", "validate": "abspath", "default": "/var/lib/speedtest-monitor/history",
+								"help": { "text": "The default under /var is in RAM: no flash wear, but emptied on reboot. Choose a path on flash or USB storage to keep it across reboots.", "key": "speedtest-monitor.the_default_under_var_is_in" } }
+						]
+					},
+					{
+						"title": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" },
+						"section": "librespeed",
+						"readOnlyUnless": "librespeed",
+						"readOnlyNote": { "text": "Install the librespeed-curl package to run LibreSpeed tests; its settings are kept but can't be changed until then.", "key": "speedtest-monitor.librespeed_settings_read_only" },
+						"fields": [
+							{ "option": "server", "label": { "text": "Server", "key": "speedtest-monitor.server" }, "type": "select", "default": "auto",
+								"choices": [["auto", { "text": "Lowest latency from the server lists", "key": "speedtest-monitor.lowest_latency_from_the_server_lists" }], ["url", { "text": "Lowest latency of own servers (URLs below)", "key": "speedtest-monitor.lowest_latency_of_own_servers_urls" }]],
+								"choicesFrom": { "source": "servers", "value": "id", "label": "name" },
+								"help": { "text": "Fixed servers come from the server lists: download them with the button above.", "key": "speedtest-monitor.fixed_servers_come_from_the_server" } },
+							{ "option": "server_url", "label": { "text": "Server URLs", "key": "speedtest-monitor.server_urls" }, "type": "list", "validate": "url", "placeholder": "https://speed.example.net/backend",
+								"depends": [{ "server": "url" }],
+								"help": { "text": "Base URLs of LibreSpeed backends serving garbage.php, empty.php and getIP.php, e.g. librespeed-go or the PHP backend.", "key": "speedtest-monitor.base_urls_of_librespeed_backends_serving" } },
+							{ "option": "list_url", "label": { "text": "Server list URLs", "key": "speedtest-monitor.server_list_urls" }, "type": "list", "validate": "url", "placeholder": "https://librespeed.org/backend-servers/servers.php",
+								"depends": [{ "server": { "not": ["url"] } }],
+								"help": { "text": "JSON server lists in the format of the public LibreSpeed list, merged. Empty: the public list.", "key": "speedtest-monitor.json_server_lists_in_the_format" } },
+							{ "option": "duration", "label": { "text": "Duration (seconds)", "key": "speedtest-monitor.duration_seconds" }, "type": "number", "min": 3, "max": 60, "default": "10", "help": { "text": "Per direction.", "key": "speedtest-monitor.per_direction" } },
+							{ "option": "streams", "label": { "text": "Parallel streams", "key": "speedtest-monitor.parallel_streams" }, "type": "number", "min": 1, "max": 16, "default": "1",
+								"help": { "text": "More streams fill a fast line better but cost the router more CPU: the tests run over HTTPS, and the encryption is what limits small routers.", "key": "speedtest-monitor.more_streams_fill_a_fast_line" } },
+							{ "option": "family", "label": { "text": "Address family", "key": "speedtest-monitor.address_family" }, "type": "select", "default": "any", "choices": [["any", { "text": "Automatic", "key": "speedtest-monitor.automatic" }], ["4", { "text": "IPv4 only", "key": "speedtest-monitor.ipv4_only" }], ["6", { "text": "IPv6 only", "key": "speedtest-monitor.ipv6_only" }]] }
+						]
+					},
+					{
+						"title": { "text": "iperf3", "key": "speedtest-monitor.iperf3" },
+						"section": "iperf3",
+						"help": { "text": "Unencrypted, so far lighter on the router than LibreSpeed: the better measure of a fast line.", "key": "speedtest-monitor.unencrypted_so_far_lighter_on_the" },
+						"readOnlyUnless": "iperf3",
+						"readOnlyNote": { "text": "Install the iperf3 package to run iperf3 tests; its settings are kept but can't be changed until then.", "key": "speedtest-monitor.install_the_iperf3_package_to_run_iperf3" },
+						"fields": [
+							{ "option": "server", "label": { "text": "Server", "key": "speedtest-monitor.server" }, "type": "select", "default": "auto",
+								"choices": [["auto", { "text": "Lowest ping from the public server lists", "key": "speedtest-monitor.lowest_ping_from_the_public_server" }], ["host", { "text": "Own server", "key": "speedtest-monitor.own_server" }]],
+								"help": { "text": "Public servers run one test at a time per port: busy ports and servers are skipped, the next ones tried.", "key": "speedtest-monitor.public_servers_run_one_test_at" } },
+							{ "option": "list_url", "label": { "text": "Server list URLs", "key": "speedtest-monitor.server_list_urls" }, "type": "list", "validate": "url", "placeholder": "https://export.iperf3serverlist.net/listed_iperf3_servers.json",
+								"depends": [{ "server": "auto" }],
+								"help": { "text": "JSON server lists in the format of iperf3serverlist.net, merged. Empty: that list.", "key": "speedtest-monitor.json_server_lists_in_the_format_of" } },
+							{ "option": "host", "label": { "text": "Host", "key": "speedtest-monitor.host" }, "type": "text", "validate": "host", "required": true, "depends": [{ "server": "host" }],
+								"help": { "text": "Host name or address running iperf3 -s.", "key": "speedtest-monitor.host_name_or_address_running_iperf3" } },
+							{ "option": "port", "label": { "text": "Port", "key": "speedtest-monitor.port" }, "type": "text", "validate": "portrange", "default": "5201", "depends": [{ "server": "host" }],
+								"help": { "text": "A port, or a range (5201-5209) to try in turn while busy.", "key": "speedtest-monitor.a_port_or_a_range_5201" } },
+							{ "option": "duration", "label": { "text": "Duration (seconds)", "key": "speedtest-monitor.duration_seconds" }, "type": "number", "min": 3, "max": 60, "default": "10", "help": { "text": "Per direction.", "key": "speedtest-monitor.per_direction" } },
+							{ "option": "streams", "label": { "text": "Parallel streams", "key": "speedtest-monitor.parallel_streams" }, "type": "number", "min": 1, "max": 16, "default": "1" },
+							{ "option": "family", "label": { "text": "Address family", "key": "speedtest-monitor.address_family" }, "type": "select", "default": "any", "choices": [["any", { "text": "Automatic", "key": "speedtest-monitor.automatic" }], ["4", { "text": "IPv4 only", "key": "speedtest-monitor.ipv4_only" }], ["6", { "text": "IPv6 only", "key": "speedtest-monitor.ipv6_only" }]] }
+						]
+					}
+				]
+			}
+		},
+		{
+			"slot": "status.card",
+			"when": ["monitor"],
+			"id": "latest",
+			"title": { "text": "Speed test", "key": "speedtest-monitor.speed_test" },
+			"order": 60,
+			"blocks": [
+				{
+					"type": "table",
+					"source": "latest",
+					"columns": [
+						{ "label": { "text": "Method", "key": "speedtest-monitor.method" }, "field": "method", "map": { "librespeed": { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }, "iperf3": { "text": "iperf3", "key": "speedtest-monitor.iperf3" } }, "sub": { "field": "ts", "format": "time" } },
+						{ "label": { "text": "Result", "key": "speedtest-monitor.result" }, "field": "status", "map": { "ok": { "text": "OK", "key": "speedtest-monitor.ok" }, "no_server": { "text": "No server reachable", "key": "speedtest-monitor.no_server_reachable" }, "no_client": { "text": "librespeed-curl not installed", "key": "speedtest-monitor.librespeed_curl_not_installed" }, "no_iperf3": { "text": "iperf3 not installed", "key": "speedtest-monitor.iperf3_not_installed" }, "busy": { "text": "Server busy", "key": "speedtest-monitor.server_busy" }, "ul_busy": { "text": "Server busy (upload)", "key": "speedtest-monitor.server_busy_upload" }, "unreachable": { "text": "Server unreachable", "key": "speedtest-monitor.server_unreachable" }, "ul_unreachable": { "text": "Server unreachable (upload)", "key": "speedtest-monitor.server_unreachable_upload" }, "dl_failed": { "text": "Download failed", "key": "speedtest-monitor.download_failed" }, "ul_failed": { "text": "Upload failed", "key": "speedtest-monitor.upload_failed" }, "failed": { "text": "Failed", "key": "speedtest-monitor.failed" } } },
+						{ "label": { "text": "Download", "key": "speedtest-monitor.download" }, "field": "dl_bps", "format": "bps" },
+						{ "label": { "text": "Upload", "key": "speedtest-monitor.upload" }, "field": "ul_bps", "format": "bps" },
+						{ "label": { "text": "Idle latency", "key": "speedtest-monitor.idle_latency" }, "field": "ping_ms", "format": "ms", "sub": { "field": "jitter_ms", "format": "ms", "prefix": { "text": "±", "key": "speedtest-monitor.text" } } }
+					],
+					"empty": { "text": "No results yet.", "key": "speedtest-monitor.no_results_yet" }
+				}
+			]
+		}
+	]
+}

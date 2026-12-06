@@ -1,0 +1,7 @@
+node_modules
+dist/
+.cache/
+ui/tui/dist/
+# built by ui/ (pnpm build:web, pnpm build:themes)
+packages/sewr-web/htdocs/
+packages/sewr-theme-*/htdocs/

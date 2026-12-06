@@ -1,0 +1,30 @@
+{
+	"pbr-sewr": {
+		"description": "Policy routing: state and settings (read); controlling and changing it, and all services' command lines (write, root-equivalent). Write reads pbr's uplinks from procd's service list, which also holds every service's command line and environment. An include file named in pbr's settings runs as root. Changes are applied with rollback.",
+		"read": {
+			"ubus": {
+				"rc": [ "list" ],
+				"network.interface": [ "dump" ],
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending" ],
+				"pbr-sewr": [ "get_resolvers" ]
+			},
+			"uci": [ "pbr" ]
+		},
+		"write": {
+			"ubus": {
+				"service": [ "list" ],
+				"file": [ "exec" ],
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback" ]
+			},
+			"file": {
+				"/etc/init.d/pbr start": [ "exec" ],
+				"/etc/init.d/pbr reload": [ "exec" ],
+				"/etc/init.d/pbr restart": [ "exec" ],
+				"/etc/init.d/pbr stop": [ "exec" ]
+			},
+			"uci": [ "pbr" ]
+		}
+	}
+}

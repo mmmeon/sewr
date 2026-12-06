@@ -1,0 +1,246 @@
+// sewr-cron: the crontabs in /etc/crontabs for the Scheduled tasks page:
+// root's (/etc/crontabs/root) by default, or another user's
+// (/etc/crontabs/<user>), which busybox crond runs as that user. Root's
+// commands run as root and another's as that user, so reading one is part
+// of the write grant too (a command may carry a password or a token).
+//
+// users: the users /etc/passwd has (name, uid, whether a crontab file is
+// there), and the crontab files with no such user (busybox crond skips
+// those). A user is a name of letters, digits, _ . - (not . or ..; at
+// most 32), never a path.
+//
+// crontab: the file's text and a version (its length and FNV-1a hash), for
+// `user` (root when not given). A user /etc/passwd doesn't have is
+// NOT_FOUND, unless its crontab file is there (so it can be emptied).
+//
+// set_crontab: the whole new text, written only if the file is still the
+// version the caller read (else conflict). Every line the file doesn't
+// have already must be one busybox crond reads as the page means it:
+// blank, a comment (# first, after spaces), or five schedule fields and a
+// command. A field is *, a number or a range (a-b; from a higher a it
+// wraps around, as busybox counts: hour 22-2 is 22 to 2) in its bounds
+// (minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, weekday 0-6
+// or sun-sat), *, a range with a step (/1-99), or a list of those (a,b).
+// The command is the rest of the line: not empty, no control characters
+// but tabs, and no # (busybox crond cuts the line there). A % is kept as
+// it is: busybox crond doesn't make it a line break, as other crons do.
+// Lines busybox crond skips or misreads are refused when new
+// (@reboot and other @ times aren't built in, variable lines are
+// ignored, a field out of bounds makes the whole entry wrong), and kept
+// when the file had them, so a hand-written crontab stays as it is. A
+// line break can't get into a field: the text is split into lines first,
+// and each line is checked as a whole.
+//
+// The file is written to a temporary file next to it (0600) and renamed
+// over it; a symlinked crontab is followed and its target replaced. Then
+// cron restarts (`/etc/init.d/cron restart`, a constant command through
+// rpcd's file exec: no shell, nothing of the caller in it). LuCI runs
+// `/etc/init.d/cron reload`, which procd turns into a restart when a
+// crontab's hash (procd_set_param file) changed; a restart does the same
+// for a crontab that's new, which a reload of the old instance's file list
+// may not see: busybox crond reads crontabs only when it starts, and the
+// init script only starts it when /etc/crontabs has a file.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { lsdir, mkdir, readfile, stat } from 'fs';
+import { syslog, LOG_ERR, LOG_INFO } from 'log';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+import * as common from 'sewr.common';
+
+const TAG = 'sewr-cron';
+const DIR = '/etc/crontabs';
+const PASSWD = '/etc/passwd';
+const PASSWD_MAX = 262144;
+const USERS_MAX = 256;
+const CRON = '/etc/init.d/cron';
+const CRONTAB_MAX = 32768;
+const LINE_MAX = 4096;
+
+const P = common.plugin(TAG);
+
+// --- what a line may be
+
+const MONTHS = [ 'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec' ];
+const DAYS = [ 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat' ];
+const FIELDS = [
+	{ min: 0, max: 59 },
+	{ min: 0, max: 23 },
+	{ min: 1, max: 31 },
+	{ min: 1, max: 12, names: MONTHS },
+	{ min: 0, max: 6, names: DAYS },
+];
+
+// a number or name in the field's bounds, or null
+function value(s, f) {
+	if (match(s, /^[0-9]{1,2}$/)) {
+		const n = +s;
+		return n >= f.min && n <= f.max ? n : null;
+	}
+	if (f.names && match(s, /^[A-Za-z]{3}$/)) {
+		const i = index(f.names, lc(s));
+		return i >= 0 ? i + f.min : null;
+	}
+	return null;
+}
+
+function item_ok(s, f) {
+	const m = match(s, /^([^\/]+)(\/([1-9][0-9]?))?$/);
+	if (!m)
+		return false;
+	if (m[1] == '*')
+		return true;
+	const r = split(m[1], '-');
+	if (length(r) == 1)
+		return !m[2] && value(r[0], f) != null;
+	if (length(r) != 2)
+		return false;
+	return value(r[0], f) != null && value(r[1], f) != null;
+}
+
+function field_ok(s, f) {
+	if (!match(s, /^[A-Za-z0-9*,\/-]+$/))
+		return false;
+	for (let item in split(s, ','))
+		if (!item_ok(item, f))
+			return false;
+	return true;
+}
+
+function line_ok(l) {
+	if (length(l) > LINE_MAX)
+		return false;
+	for (let i = 0; i < length(l); i++) {
+		const c = ord(l, i);
+		if ((c < 32 && c != 9) || c == 127)
+			return false;
+	}
+	const t = ltrim(l, ' \t');
+	if (t == '' || substr(t, 0, 1) == '#')
+		return true;
+	const m = match(t, /^([^ \t]+)[ \t]+([^ \t]+)[ \t]+([^ \t]+)[ \t]+([^ \t]+)[ \t]+([^ \t]+)[ \t]+(.*)$/);
+	if (!m)
+		return false;
+	for (let i = 0; i < 5; i++)
+		if (!field_ok(m[i + 1], FIELDS[i]))
+			return false;
+	const cmd = trim(m[6], ' \t');
+	return cmd != '' && index(cmd, '#') < 0;
+}
+
+// --- users
+
+const user_name_ok = s => type(s) == 'string' && s != '.' && s != '..' && match(s, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/) != null;
+
+// /etc/passwd's users: [{ name, uid }]
+function passwd_users() {
+	const out = [];
+	for (let l in split(readfile(PASSWD, PASSWD_MAX) ?? '', '\n')) {
+		const f = split(l, ':');
+		if (length(f) >= 3 && user_name_ok(f[0]) && match(f[2], /^[0-9]+$/) && !length(filter(out, u => u.name == f[0])))
+			push(out, { name: f[0], uid: +f[2] });
+		if (length(out) >= USERS_MAX)
+			break;
+	}
+	return out;
+}
+
+// the crontab files there (names only, as users)
+const crontab_files = () => sort(filter(lsdir(DIR) ?? [], n => user_name_ok(n) && stat(DIR + '/' + n)?.type == 'file'));
+
+// the crontab path for the call's user, or null (not a user here)
+function crontab_of(req) {
+	const u = req.args.user ?? 'root';
+	if (u == '' || u == 'root')
+		return DIR + '/root';
+	if (!user_name_ok(u))
+		return null;
+	if (length(filter(passwd_users(), x => x.name == u)) || index(crontab_files(), u) >= 0)
+		return DIR + '/' + u;
+	return null;
+}
+
+function users(req) {
+	const files = crontab_files();
+	const list = passwd_users();
+	const known = {};
+	for (let u in list) {
+		known[u.name] = true;
+		u.crontab = index(files, u.name) >= 0;
+	}
+	return { users: list, unknown: filter(files, n => !known[n]) };
+}
+
+// --- the file
+
+function get(req) {
+	if (req.args.user != null && type(req.args.user) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const CRONTAB = crontab_of(req);
+	if (!CRONTAB)
+		return fail(req, STATUS_NOT_FOUND);
+	// a byte over: written before the line break added counted
+	const f = common.read_text(CRONTAB, CRONTAB_MAX + 1);
+	if (!f)
+		return { refused: 'unreadable', max: CRONTAB_MAX };
+	return { text: f.text ?? '', version: common.version(f.text ?? ''), exists: f.text != null, max: CRONTAB_MAX };
+}
+
+function set(req) {
+	const text = req.args.text, ver = req.args.version;
+	if (type(text) != 'string' || type(ver) != 'string' || length(common.as_written(text)) > CRONTAB_MAX
+		|| (req.args.user != null && type(req.args.user) != 'string'))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const CRONTAB = crontab_of(req);
+	if (!CRONTAB)
+		return fail(req, STATUS_NOT_FOUND);
+	if (!stat(DIR))
+		mkdir(DIR, 0755);
+	const r = common.update_text(CRONTAB, CRONTAB_MAX, text, ver, line_ok, 0600);
+	if (!r)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	if (!r.changed)
+		return r;
+	syslog(LOG_INFO, sprintf('%s: wrote %s', TAG, r.path));
+	const v = r.version;
+	// cron reads it when it starts
+	return P.deferred(req, reply => P.exec(reply, CRON, [ 'restart' ], (status, x) => {
+		if (status || x?.code != 0)
+			syslog(LOG_ERR, sprintf('%s: %s restart failed (%s)', TAG, CRON, status || x?.code));
+		reply({ changed: true, version: v, restarted: !status && x?.code == 0 });
+	}));
+}
+
+const methods = {
+	// { users: [{ name, uid, crontab }], unknown: [crontab files with no
+	// such user] }
+	users: {
+		args: { ubus_rpc_session: '' },
+		call: users,
+	},
+
+	// { text, version, exists, max } of user's crontab (root's by
+	// default), or { refused: 'unreadable', max } (not a file, or longer);
+	// NOT_FOUND: no such user
+	crontab: {
+		args: { user: '', ubus_rpc_session: '' },
+		call: get,
+	},
+
+	// Writes text if the file is still version, then restarts cron:
+	// { changed: true, version, restarted }, { changed: false, version }
+	// (the same text), { refused: 'conflict' }, or { refused:
+	// 'invalid_line', line } (a new line crond wouldn't read as meant,
+	// from 1). INVALID_ARGUMENT: not
+	// strings, or longer than CRONTAB_MAX (with the line break added);
+	// NOT_FOUND: no such user (user: root's by default)
+	set_crontab: {
+		args: { text: '', version: '', user: '', ubus_rpc_session: '' },
+		call: set,
+	},
+};
+
+return { 'sewr-cron': methods };

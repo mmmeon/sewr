@@ -1,0 +1,158 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-cron",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-cron",
+	"description": "The crontabs in /etc/crontabs: root's by default, or another user's (busybox crond runs it as that user). Reading is part of the write grant: commands may carry secrets.",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"user": { "type": "string", "description": "A user /etc/passwd has, or one with a crontab file there; absent, '' or root: root's." },
+		"version": { "type": "string", "pattern": "^[0-9]+-[0-9a-f]{8}$" }
+	},
+	"methods": {
+		"users": {
+			"description": "The users /etc/passwd has (whether each has a crontab), and crontab files with no such user.",
+			"acl": [ { "group": "private-sewr-secret-cron", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "users", "unknown" ],
+				"additionalProperties": false,
+				"properties": {
+					"users": {
+						"type": "array",
+						"maxItems": 256,
+						"items": {
+							"type": "object",
+							"required": [ "name", "uid", "crontab" ],
+							"additionalProperties": false,
+							"properties": { "name": { "type": "string" }, "uid": { "type": "integer" }, "crontab": { "type": "boolean" } }
+						}
+					},
+					"unknown": { "type": "array", "items": { "type": "string" }, "description": "Crontab files of no user (busybox crond skips them)." }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"crontab": {
+			"description": "A crontab's text and version.",
+			"acl": [ { "group": "private-sewr-secret-cron", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"properties": { "user": { "$ref": "#/$defs/user" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"type": "object",
+						"required": [ "text", "version", "exists", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"text": { "type": "string" },
+							"version": { "$ref": "#/$defs/version" },
+							"exists": { "type": "boolean" },
+							"max": { "const": 32768, "description": "Bytes set_crontab takes." }
+						},
+						"title": "text"
+					},
+					{
+						"title": "unreadable",
+						"description": "Not a file, a dangling link, or over 32769 bytes: nothing read.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unreadable" }, "max": { "const": 32768 } }
+					}
+				]
+			},
+			"statuses": [ { "status": 4, "name": "NOT_FOUND", "when": "no such user, and no crontab file of that name" } ],
+			"refused": [ { "code": "unreadable", "when": "not a file, or over 32769 bytes (max: what set_crontab takes)" } ],
+			"errors": []
+		},
+		"set_crontab": {
+			"description": "Writes a crontab whole if it's still the version read, then restarts cron.",
+			"acl": [ { "group": "private-sewr-secret-cron", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "text", "version" ],
+				"properties": {
+					"text": {
+						"type": "string",
+						"description": "At most 32768 bytes with a line break added. New lines: blank, a comment, or five fields busybox crond reads as meant and a command without # (no @ times, no variable lines)."
+					},
+					"version": { "type": "string" },
+					"user": { "$ref": "#/$defs/user" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "written",
+						"type": "object",
+						"required": [ "changed", "version", "restarted" ],
+						"additionalProperties": false,
+						"properties": {
+							"changed": { "const": true },
+							"version": { "$ref": "#/$defs/version" },
+							"restarted": { "type": "boolean", "description": "false: written, but cron's restart failed." }
+						}
+					},
+					{
+						"title": "unchanged",
+						"type": "object",
+						"required": [ "changed", "version" ],
+						"additionalProperties": false,
+						"properties": { "changed": { "const": false }, "version": { "$ref": "#/$defs/version" } }
+					},
+					{
+						"title": "conflict",
+						"description": "The file isn't the version sent any more: nothing written.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "conflict" } }
+					},
+					{
+						"title": "invalid_line",
+						"description": "A line the file didn't have that the method doesn't take: nothing written. line: from 1.",
+						"type": "object",
+						"required": [ "refused", "line" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid_line" }, "line": { "type": "integer", "minimum": 1 } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "text or version missing, or text over 32768 bytes as written" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such user" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "rpcd's 30 s ran out while cron restarted: the file was written; cron's restart may still run; read it again"
+				},
+				{
+					"status": 9,
+					"name": "UNKNOWN_ERROR",
+					"when": "the file can't be read or written; rarely, after it was written (a throw in the restart's callback): read it again to see"
+				}
+			],
+			"refused": [
+				{ "code": "conflict", "when": "the file isn't the version sent any more" },
+				{ "code": "invalid_line", "when": "a new line it doesn't take (line: from 1)" }
+			],
+			"errors": [],
+			"notes": [ "Written 0600 through a temporary file; /etc/crontabs is made if missing." ]
+		}
+	}
+}

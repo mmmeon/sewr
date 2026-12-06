@@ -1,0 +1,1783 @@
+// sewr: applying UCI changes with rollback, with the pending state kept on
+// the router, so a reload, another tab or another device can follow it.
+//
+// The state lives where LuCI keeps it: the `rollback` value of rpcd's
+// anonymous session, { token, session, timeout } (timeout: the epoch second
+// LuCI considers the apply over). LuCI pages confirm a sewr apply on
+// load, and sewr shows a LuCI one. sewr adds `sent` (epoch second of
+// the apply) and `mono`/`mono_deadline` (monotonic seconds: an NTP step
+// mid-apply, likely after a WAN change on a router without a clock, moves
+// neither the holdoff nor the deadline); LuCI ignores them.
+//
+// How applies ended is kept in `sewr-ended`, { token: result } for the
+// last few, and the newest in `sewr-last` { token, session, sent, result },
+// so a client that lost track (a lost reply, a reload, an apply nobody asked
+// about until a new one replaced it) can still learn what happened. A new
+// apply clears `sewr-last`, since LuCI's confirm leaves no record.
+//
+// An apply in progress is kept apart from the slot, in `sewr-applying`
+// (the slot to be, with the session's delta files it applies), so neither
+// LuCI nor a phantom countdown sees it before rpcd has it: the slot is
+// written only once rpcd waits for the apply. If the apply's call times
+// out, rpcd may still carry it out. A later call that finds rpcd waiting
+// and no slot compares what rpcd applied (its copies of the applying
+// session's delta files, in /var/run/rpcd/snapshot-delta/, kept until the
+// apply ends) with those files: the same, and it's this apply, made the
+// slot; different (a plain uci apply, LuCI's before it writes its slot),
+// or rpcd waiting for nothing, and it never happened.
+//
+// The slot is only written while it's still what this plugin read (LuCI
+// writes it outside the queue), and it never takes LuCI's slot over.
+//
+// Whether rpcd still has an apply waiting is asked, not assumed: rpcd keeps
+// its rollback timer in memory, so after an rpcd restart or reload nothing
+// rolls back any more (the applied changes stay) and the anonymous session,
+// slot included, is gone too. `uci apply` for the anonymous session (which
+// never has staged changes) answers PERMISSION_DENIED while an apply waits
+// and NO_DATA otherwise; applies nothing, but when nothing waits rpcd
+// first removes and makes again its (then unused) snapshot directories.
+//
+// session and uci are rpcd's own objects: a plain ubus.call() to them from
+// here would wait for rpcd, which waits for this script, until rpcd's
+// timeout. So every call is ubus.defer(), and the reply comes from the last
+// callback. The steps of two calls would interleave between callbacks (two
+// confirms both reading the slot, then both confirming), so calls run one
+// after the other through a queue.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+//
+// Applies made through here and confirmed through here are recorded on
+// flash (sewr.history): what each changes is read while applying, before
+// rpcd commits, and written once this plugin's uci confirm of it
+// succeeded. Anything else (rolled back, timed out, confirmed by LuCI or a
+// plain uci confirm, a confirm whose reply was lost) isn't recorded, and
+// a failure of the history never fails or holds an apply or a confirm.
+//
+// The configs are watched for changes made other than by an apply through
+// sewr (sewr.drift, the Overview's line): an apply marks its configs on
+// flash before rpcd commits them, and a confirm here whose apply passes
+// the history's checks watches them from their new texts, once answered.
+// A failure there never fails an apply or a confirm either.
+//
+// An outside tool's own pending rollback (sewr.external: a file it keeps
+// in /var/run/sewr/external) shows in pending and notices, and refuses
+// apply and drift_seen while it blocks; sewr never acts on it. apply
+// holds the lock a tool arms under from its check of those files until
+// rpcd has answered its uci apply.
+//
+// A reboot or an rpcd restart while an apply through sewr waits keeps its
+// changes (rpcd's timer and copies are in RAM), and sewr says so at the
+// next sign-in (sewr.unconfirmed, docs/external-tools.md, C): apply's
+// callback only reads which apply rpcd took (its identity), and once the
+// apply is answered a note goes on flash; a 1 s timer queues a job that
+// removes it once the apply has ended, however it ended, and confirm and
+// rollback remove it once answered. At load, a note of another boot, or
+// of this boot with rpcd's snapshot still the apply's, becomes the notice
+// (notices' unconfirmed_apply). sewr restores nothing, and nothing of this
+// can fail, hold or change an apply's, confirm's or pending's reply.
+
+'use strict';
+
+import { error as fs_error, lsdir, lstat, readfile, stat, unlink, writefile } from 'fs';
+import { syslog, LOG_ERR, LOG_WARNING } from 'log';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+
+const ANONYMOUS = '00000000000000000000000000000000';
+const STATUS_INVALID_ARGUMENT = 2;
+const STATUS_NOT_FOUND = 4;
+const STATUS_NO_DATA = 5;
+const STATUS_PERMISSION_DENIED = 6;
+const STATUS_TIMEOUT = 7;
+const STATUS_UNKNOWN_ERROR = 9;
+
+// seconds before a confirm counts: the services reload first, so a confirm
+// proves the router is still reachable with the new settings
+const HOLDOFF = 4;
+
+// how many ended applies to remember
+const ENDED_KEEP = 16;
+
+// The contract's version (api/README.md, Discovery): raised when a sewr*
+// object's method, argument or reply changes in a way an existing client
+// would misread (versioning.md's "major", a minor while sewr is 0.x).
+// Additions don't raise it: a client finds them in info's objects and
+// ignores members it doesn't know. 1: the error convention.
+const API = 1;
+const VERSION = '/usr/share/sewr/version';
+
+// rpcd gives up on a request 30 s after it arrived (-t 30) and answers it
+// with TIMEOUT itself; time spent waiting in the queue counts. Calls to
+// rpcd's objects time out after 10 s, well before that, and a call that
+// has waited QUEUE_MAX in the queue is answered busy, unrun.
+const SUBCALL_TIMEOUT = 10;
+const QUEUE_MAX = 25;
+
+const ubus = connect(null, SUBCALL_TIMEOUT);
+
+const mono = () => clock(true)[0];
+
+// 2021-01-01: a clock before it was never set
+const CLOCK_SET = 1609459200;
+
+// this boot's id (apply's and notices' boot_id), read once; null if it
+// can't be
+const BOOT_ID = (() => {
+	try {
+		const v = trim(readfile('/proc/sys/kernel/random/boot_id', 64) ?? '');
+		return match(v, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) ? v : null;
+	}
+	catch (e) {
+		return null;
+	}
+})();
+
+// whether this is rpcd's own copy of the plugin: only it holds rpcd's
+// apply, so only it notes one on flash and turns a note into the notice
+// at load (a copy a test or a tool runs outside rpcd does neither)
+const IN_RPCD = (() => {
+	try {
+		return trim(readfile('/proc/self/comm', 64) ?? '') == 'rpcd';
+	}
+	catch (e) {
+		return false;
+	}
+})();
+
+// declared here, set at the end of this file: info() uses both
+let sewr;    // a sewr module by name
+let objects; // every object this file returns
+let history_record; // settle() records a confirmed apply with it (below)
+let history_drop;   // ... and drops what was kept for one that ended unrecorded
+
+// Refusals (api/README.md, Errors; api/ubus/sewr.json lists them): nothing
+// was done. Busy: the call waited QUEUE_MAX behind others, unrun.
+const BUSY = { refused: 'busy', what: 'queue' };
+const PENDING = { refused: 'pending' };
+// an outside tool arms its rollback right now (it holds the lock)
+const BUSY_EXTERNAL = { refused: 'busy', what: 'external' };
+
+// --- outside rollbacks (sewr.external)
+
+// the lock apply holds (an outside tool can't arm meanwhile); let go when
+// apply answers, and by guard() if the call threw before that
+let external_held = null;
+function external_release() {
+	const f = external_held;
+	external_held = null;
+	if (f)
+		sewr('external').unlock(f);
+}
+
+// the outside tool whose rollback refuses sewr's applies now, or null
+// (what throws, the caller's call answers UNKNOWN_ERROR for: nothing is
+// applied on a check that couldn't be made)
+const external_blocker = () => sewr('external').scan().blocker;
+
+// what pending says of them: external (the entries), external_more,
+// external_error, added to out; nothing if they can't be read (logged)
+function external_into(out) {
+	let x;
+	try {
+		x = sewr('external').scan();
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: external: %s', e));
+		return out;
+	}
+	if (x.error)
+		out.external_error = x.error;
+	else if (length(x.entries) || x.more || x.unnamed) {
+		out.external = x.entries;
+		if (x.more)
+			out.external_more = x.more;
+		if (x.unnamed)
+			out.external_unnamed = x.unnamed;
+	}
+	return out;
+}
+
+// --- one call at a time
+
+const queue = [];
+let running = false;
+let answer = null; // the running call's reply()
+
+// runs fn; an exception answers the running call with an error instead of
+// leaving it, and the queue, waiting
+function guard(fn, ...args) {
+	try {
+		fn(...args);
+	}
+	catch (e) {
+		syslog(LOG_ERR, 'sewr: %s %s', e, e.stacktrace?.[0]?.context ?? '');
+		external_release();
+		answer?.(null, STATUS_UNKNOWN_ERROR);
+	}
+}
+
+function next() {
+	while (!running && length(queue)) {
+		const job = shift(queue);
+		if (mono() - job.at >= QUEUE_MAX) {
+			job.reply(BUSY);
+			continue;
+		}
+		running = true;
+		answer = job.reply;
+		guard(job.run);
+	}
+}
+
+// what a call does once it has answered, each in a try of its own (never
+// the reply's business): logged, never thrown
+function run_after(fns) {
+	for (let fn in fns) {
+		try {
+			fn();
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr: %s %s', e, e?.stacktrace?.[0]?.context ?? '');
+		}
+	}
+}
+
+// runs body(reply, later) once every earlier call has replied;
+// reply(data, status) answers the call (once) and lets the next one run,
+// even if rpcd has answered it already (its timer ran out: req.reply()
+// throws then). later(fn): fn() once this call has answered, before the
+// next one runs (the note of an apply on flash, below); nothing once it
+// has answered.
+function serial(req, body) {
+	let done = false;
+	let started = false;
+	const after = [];
+	const later = fn => {
+		if (!done)
+			push(after, fn);
+	};
+	const reply = (data, status) => {
+		if (done)
+			return;
+		done = true;
+		if (started) {
+			running = false;
+			answer = null;
+		}
+		try {
+			req.reply(data, status ?? 0);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr: %s', e);
+		}
+		if (started)
+			run_after(after);
+		next();
+	};
+	push(queue, { run: () => { started = true; body(reply, later); }, reply, at: mono() });
+	next();
+	// a call that ran at once may have replied already (an apply without a
+	// session, a call to rpcd that couldn't be sent): rpcd throws on a
+	// defer() after the reply
+	return done ? null : req.defer();
+}
+
+// --- rpcd's objects, asynchronously
+
+// cb(status, reply), once; a call that can't be sent answers with its
+// error (ucode may already have called back with it)
+function call(object, method, args, cb) {
+	let called = false;
+	const once = (status, r) => {
+		if (called)
+			return;
+		called = true;
+		guard(cb, status, r);
+	};
+	if (!ubus.defer(object, method, args, once))
+		once(ubus.error(true) || STATUS_UNKNOWN_ERROR, null);
+}
+
+// cb(status) after storing values in the anonymous session
+function store(values, cb) {
+	call('session', 'set', { ubus_rpc_session: ANONYMOUS, values }, status => cb(status));
+}
+
+// the seconds LuCI writes into its slot's timeout (it asks rpcd for at
+// least 90, but writes time() plus the configured value)
+function luci_rollback() {
+	const v = +(cursor()?.get('luci', 'apply', 'rollback') ?? 90);
+	return v > 0 ? v : 90;
+}
+
+// when the apply was sent, in epoch seconds; LuCI doesn't record it
+const sent = s => type(s.sent) == 'int' ? s.sent : s.timeout - luci_rollback();
+
+// seconds left until the holdoff is over (0 to HOLDOFF)
+function holdoff(s) {
+	const left = type(s.mono) == 'int' ? s.mono + HOLDOFF - mono() : sent(s) + HOLDOFF - time();
+	return max(0, min(HOLDOFF, left));
+}
+
+// seconds left until the deadline (not below 0)
+function remaining(s) {
+	return max(0, type(s.mono_deadline) == 'int' ? s.mono_deadline - mono() : s.timeout - time());
+}
+
+const valid = s => type(s?.token) == 'string' && type(s?.session) == 'string' && type(s?.timeout) == 'int';
+
+// Writes the slot if it still has the token `was` (null: no slot);
+// cb(status), PERMISSION_DENIED (internal: never a reply) when it has
+// changed meanwhile
+function store_slot(was, value, cb) {
+	call('session', 'get', { ubus_rpc_session: ANONYMOUS, keys: [ 'rollback' ] }, (status, r) => {
+		if (status)
+			return cb(status);
+		const now = r?.values?.rollback;
+		if ((valid(now) ? now.token : null) != was)
+			return cb(STATUS_PERMISSION_DENIED);
+		store({ rollback: value }, cb);
+	});
+}
+
+// an apply has ended: record how, and clear what described it: the slot
+// (as LuCI does, and only while it's still s's: LuCI may have written its
+// own meanwhile), or `clear` instead; cb(status, last, ended)
+function record(s, result, ended, cb, clear) {
+	const last = { token: s.token, session: s.session, sent: sent(s), result };
+	const keep = {};
+	for (let t in slice(keys(ended), -(ENDED_KEEP - 1)))
+		keep[t] = ended[t];
+	keep[s.token] = result;
+	const values = { 'sewr-last': last, 'sewr-ended': keep };
+	if (clear)
+		values[clear] = {};
+	store(values, status => {
+		if (status || clear)
+			return cb(status, last, keep);
+		store_slot(s.token, {}, status => cb(status == STATUS_PERMISSION_DENIED ? 0 : status, last, keep));
+	});
+}
+
+// How the slot's apply ended, now that rpcd doesn't wait for it any more
+// (and nothing recorded it). Before the deadline: by the confirm or undo
+// the slot says this plugin sent (its reply timed out, rpcd carried it out
+// later); else someone used a plain uci confirm or rollback. Around the
+// deadline: rpcd's timer.
+function gone(s) {
+	if (remaining(s) <= 2)
+		return 'timed-out';
+	if (s.acting == 'confirm')
+		return 'confirmed';
+	if (s.acting == 'rollback')
+		return 'rolled-back';
+	return 'ended';
+}
+
+const SAVEDIR = '/var/run/rpcd/uci-';
+const SNAPSHOT_DELTA = '/var/run/rpcd/snapshot-delta/';
+// rpcd's copies of the config files an apply with rollback changes, taken
+// before it commits: what it rolls back to (kept until the apply ends)
+const SNAPSHOT_FILES = '/var/run/rpcd/snapshot-files/';
+
+// the non-empty delta files in dir, { config: contents } (rpcd applies
+// only those); null if there's no such directory
+function deltas(dir) {
+	const names = lsdir(dir);
+	if (names == null)
+		return null;
+	const out = {};
+	for (let n in names) {
+		const d = readfile(dir + n);
+		if (substr(n, 0, 1) != '.' && length(d))
+			out[n] = d;
+	}
+	return out;
+}
+
+// every file in dir, { name: contents }, empty ones too; null if there's
+// no such directory or a file can't be read
+function all_files(dir) {
+	const names = lsdir(dir);
+	if (names == null)
+		return null;
+	const out = {};
+	for (let n in names) {
+		if (substr(n, 0, 1) == '.')
+			continue;
+		const d = readfile(dir + n);
+		if (d == null)
+			return null;
+		out[n] = d;
+	}
+	return out;
+}
+
+// the same files with the same contents, whatever the order
+function same(a, b) {
+	if (length(a) != length(b))
+		return false;
+	for (let k, v in a)
+		if (b[k] !== v)
+			return false;
+	return true;
+}
+
+// cb(applied): rpcd, which waits for an apply, carried out the apply in
+// progress `a`: what it applied are a's delta files. Its rollback timer
+// counts from when it got the apply, up to QUEUE_MAX + SUBCALL_TIMEOUT
+// after a's send time, so a's deadline gets that much margin.
+function carried_out(a, cb) {
+	if (mono() > a.mono_deadline + QUEUE_MAX + SUBCALL_TIMEOUT || type(a.deltas) != 'object' || !length(a.deltas))
+		return cb(false);
+	cb(same(deltas(SNAPSHOT_DELTA) ?? {}, a.deltas));
+}
+
+// --- an apply left unconfirmed by a restart (sewr.unconfirmed)
+//
+// The note is written once the apply has been answered (serial()'s
+// later), for the apply whose identity apply's callback read: the inode
+// of rpcd's snapshot directory and rpcd's copies of the delta files,
+// which tell "our apply still waits" from "another waits now". While it's
+// there, a 1 s timer (sewr.common's repeat()) queues one job at a time
+// that asks rpcd, compares with that identity (kept here, in RAM: no
+// digests per tick) and removes the note once the apply has ended. Past
+// the deadline plus WATCH_MARGIN the apply has ended for certain (rpcd's
+// own timer, in this process, fired at the deadline), so the note goes
+// then too; a watch that stops early (its job or tick threw) leaves a
+// one-shot timer to remove it at that time. Each step logs what it throws
+// and never answers a caller.
+
+// seconds past an apply's deadline the watch goes on (rpcd's timer
+// fires at the deadline)
+const WATCH_MARGIN = 35;
+// the apply watched: { token, ino, deltas, until } (until: monotonic s)
+let watch = null;
+let watch_timer = null;  // sewr.common's repeat(): arms the timer
+let watch_queued = false; // a job of the watch's is in the queue
+
+// The note and its removal reach flash through busybox's fsync, run with
+// rpcd's file exec (common.exec, no reply), not waited for; its callback
+// is common.exec's own, outside guard(). (A child of rpcd's that ends
+// interrupts a pipe read in rpcd, uloop's SIGCHLD handler having no
+// SA_RESTART: sewr.drift reads sha256sum's output again when it comes
+// back short.) Logged, never thrown; FSYNC not there (file exec answers
+// NOT_FOUND) is logged once per load, and the notes go on unsynced.
+const FSYNC = '/bin/fsync';
+let fsync_missing = false;
+function unconfirmed_sync(paths) {
+	try {
+		sewr('common').exec(ubus, FSYNC, paths, status => {
+			if (status == STATUS_NOT_FOUND && !fsync_missing) {
+				fsync_missing = true;
+				syslog(LOG_WARNING, sprintf('sewr: unconfirmed: %s isn\'t there: the notes reach flash only when the system writes them back', FSYNC));
+			}
+		}, 'sewr: unconfirmed');
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+	}
+}
+
+// Which apply rpcd has just taken: { ino, deltas } if its snapshot holds
+// d, the delta files read before applying (else another apply's, or none:
+// a plain uci apply came first, or a confirm and another apply); null
+// otherwise. Reads only; logged, never thrown.
+function unconfirmed_identity(d) {
+	try {
+		const st = lstat(SNAPSHOT_FILES);
+		const applied = deltas(SNAPSHOT_DELTA);
+		if (st?.type != 'directory' || applied == null || !length(applied) || !same(applied, d)) {
+			syslog(LOG_WARNING, 'sewr: unconfirmed: rpcd\'s snapshot isn\'t the apply\'s: no note of it');
+			return null;
+		}
+		return { ino: st.inode, deltas: applied };
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+		return null;
+	}
+}
+
+// The apply with token has ended: its watch stops, and its note goes
+// (only one that has the token). Logged, never thrown.
+function unconfirmed_end(token) {
+	if (watch?.token == token)
+		watch = null;
+	if (!IN_RPCD)
+		return;
+	try {
+		const u = sewr('unconfirmed');
+		if (u.remove(token))
+			unconfirmed_sync([ u.DIR ]);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+	}
+}
+
+// A job of the plugin's own in the queue, run like a call (under guard(),
+// with its own done as the answer): run(done); then(status) once it's
+// done (status: guard()'s UNKNOWN_ERROR when it threw), or dropped
+// unrun after QUEUE_MAX. Never runs it here: next() does.
+function own_job(run, then) {
+	let finished = false, started = false;
+	const done = (data, status) => {
+		if (finished)
+			return;
+		finished = true;
+		if (started) {
+			running = false;
+			answer = null;
+		}
+		try {
+			then(status);
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+		}
+		next();
+	};
+	push(queue, { run: () => { started = true; run(done); }, reply: done, at: mono() });
+}
+
+// A watch that stopped before its apply was known to have ended: at its
+// until (the apply has ended by then), the note goes. A one-shot timer
+// whose callback removes it at once (unconfirmed_end(): token-checked,
+// synchronous), not through the queue, where a job may wait QUEUE_MAX
+// behind a call and be dropped unrun; in a try that logs. The timer
+// cancels itself as it fires: ucode frees a timer (and this closure)
+// only on cancel or close.
+function unconfirmed_expire(w) {
+	try {
+		let t;
+		t = require('uloop').timer(max(0, w.until - mono()) * 1000 + 1000, () => {
+			try {
+				t?.cancel();
+				unconfirmed_end(w.token);
+			}
+			catch (e) {
+				syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+			}
+		});
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: unconfirmed: the note of %s stays: %s', w.token, e));
+	}
+}
+
+// The watch's job (own_job()): whether the watched apply still waits. The
+// probe (rpcd answers PERMISSION_DENIED while an apply waits, NO_DATA
+// when none does) between two lstats of the snapshot directory: NO_DATA,
+// or an apply waiting with another directory or other delta files, and
+// the watched one has ended (its note goes); the same, it still waits;
+// the directory gone meanwhile, or no answer: nothing this time. Past its
+// until, it has ended, whatever the answer.
+function unconfirmed_check(done) {
+	const w = watch;
+	if (!w)
+		return done();
+	const a = lstat(SNAPSHOT_FILES);
+	call('uci', 'apply', { ubus_rpc_session: ANONYMOUS, rollback: true, timeout: 30 }, status => {
+		const b = lstat(SNAPSHOT_FILES), d = deltas(SNAPSHOT_DELTA);
+		if (watch === w) {
+			const ours = st => st?.type == 'directory' && st.inode === w.ino;
+			let ended = status == STATUS_NO_DATA;
+			if (status == STATUS_PERMISSION_DENIED && a && b && d != null)
+				ended = !(ours(a) && ours(b) && same(d, w.deltas));
+			if (!ended && mono() > w.until) {
+				syslog(LOG_WARNING, sprintf('sewr: unconfirmed: the apply %s is past its deadline: its note goes', w.token));
+				ended = true;
+			}
+			if (ended)
+				unconfirmed_end(w.token);
+		}
+		done();
+	});
+}
+
+// The timer's tick: queues the watch's job (one at a time) and lets the
+// queue run; the job's end arms the timer again while the watch lasts.
+// Never runs the job itself, never throws. Past its until, the note goes
+// at once (not through the queue, as in unconfirmed_expire()).
+// WATCH_THROWS jobs in a row that threw (guard() logged each), or a throw
+// here, stop the watch (logged), so nothing probes rpcd every second for
+// long; the note then goes at its until (unconfirmed_expire()).
+const WATCH_THROWS = 3;
+let watch_throws = 0;
+function unconfirmed_tick() {
+	const w = watch;
+	try {
+		if (!w || watch_queued)
+			return false;
+		if (mono() > w.until) {
+			syslog(LOG_WARNING, sprintf('sewr: unconfirmed: the apply %s is past its deadline: its note goes', w.token));
+			watch = null;
+			unconfirmed_end(w.token);
+			return false;
+		}
+		own_job(unconfirmed_check, status => {
+			watch_queued = false;
+			watch_throws = status == STATUS_UNKNOWN_ERROR ? watch_throws + 1 : 0;
+			if (watch && watch_throws >= WATCH_THROWS) {
+				syslog(LOG_ERR, sprintf('sewr: unconfirmed: the watch\'s job failed %d times in a row: the apply %s is no longer watched, its note goes at its deadline', watch_throws, watch.token));
+				unconfirmed_expire(watch);
+				watch = null;
+				watch_throws = 0;
+			}
+			if (watch)
+				watch_timer?.();
+		});
+		watch_queued = true;
+		next();
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: unconfirmed: the watch stops, the note goes at its deadline: %s', e));
+		if (w && watch === w) {
+			watch = null;
+			unconfirmed_expire(w);
+		}
+	}
+	return false;
+}
+
+// The note of s (an apply with identity ident, answered by now) on flash
+// and watched until deadline + WATCH_MARGIN (monotonic s), if rpcd's
+// snapshot is still the apply's; login and client: for the notice. Only
+// where the timer can run (ucode's uloop module): a note nothing removes
+// would give a wrong notice. Run after the reply (serial()'s later).
+function unconfirmed_note(s, ident, login, client, deadline) {
+	if (!IN_RPCD)
+		return;
+	const st = lstat(SNAPSHOT_FILES);
+	if (st?.type != 'directory' || st.inode !== ident.ino || !same(deltas(SNAPSHOT_DELTA) ?? {}, ident.deltas))
+		return;
+	let uloop = null;
+	try {
+		uloop = require('uloop');
+	}
+	catch (e) {
+		uloop = null;
+	}
+	if (type(uloop?.timer) != 'function')
+		return syslog(LOG_ERR, 'sewr: unconfirmed: no uloop module: no note of the apply (a restart that keeps it isn\'t told)');
+	watch = null;
+	const u = sewr('unconfirmed');
+	if (!u.write({ token: s.token, applied: s.sent, clock_set: s.sent >= CLOCK_SET, snapshot_ino: ident.ino,
+		names: keys(ident.deltas), login, client }))
+		return;
+	watch = { token: s.token, ino: ident.ino, deltas: ident.deltas, until: deadline + WATCH_MARGIN };
+	unconfirmed_sync([ u.MARKER, u.DIR ]);
+	watch_timer ??= sewr('common').repeat(1000, unconfirmed_tick, 'sewr: unconfirmed');
+	watch_timer();
+}
+
+// cb(slot, waiting, last, ended, status): the slot if it describes the
+// apply rpcd waits for (else null: then it's recorded as ended), whether
+// rpcd waits for any apply, the last ended apply, and the ended ones by
+// token. status: a failure reading or recording the state. later: the
+// running call's (serial()), for the note of an apply on flash: written
+// for one taken in, gone for one recorded as ended, once answered
+function current(cb, later) {
+	const wanted = [ 'rollback', 'sewr-last', 'sewr-ended', 'sewr-applying' ];
+	call('session', 'get', { ubus_rpc_session: ANONYMOUS, keys: wanted }, (status, r) => {
+		if (status)
+			return cb(null, false, null, {}, status);
+		const v = r?.values;
+		let s = valid(v?.rollback) ? v.rollback : null;
+		const last = type(v?.['sewr-last']?.token) == 'string' ? v['sewr-last'] : null;
+		const ended = type(v?.['sewr-ended']) == 'object' ? v['sewr-ended'] : {};
+		const applying = valid(v?.['sewr-applying']) ? v['sewr-applying'] : null;
+		call('uci', 'apply', { ubus_rpc_session: ANONYMOUS, rollback: true, timeout: 30 }, status => {
+			const waiting = status == STATUS_PERMISSION_DENIED;
+			if (waiting) {
+				if (s || !applying)
+					return cb(s, true, last, ended, 0);
+				// rpcd waits, no slot, and an apply whose call timed out: if
+				// rpcd carried it out, it's the one; else it never happened
+				return carried_out(applying, applied => {
+					if (!applied) {
+						// another apply waits, not this one: it can't be confirmed
+						history_drop();
+						later?.(() => unconfirmed_end(applying.token));
+						return record(applying, 'not-applied', ended,
+							(status, l, e) => cb(null, true, status ? last : l, status ? ended : e, status), 'sewr-applying');
+					}
+					const slot = { ...applying };
+					delete slot.deltas;
+					// which apply rpcd waits for, for its note once answered;
+					// its timer counts from when rpcd got it (above)
+					const ident = unconfirmed_identity(applying.deltas);
+					store_slot(null, slot, status => {
+						if (status)
+							return cb(null, true, last, ended, status == STATUS_PERMISSION_DENIED ? 0 : status);
+						store({ 'sewr-applying': {} }, status => {
+							if (!status && ident)
+								later?.(() => unconfirmed_note(slot, ident, null, null, slot.mono_deadline + QUEUE_MAX + SUBCALL_TIMEOUT));
+							cb(slot, true, last, ended, status);
+						});
+					});
+				});
+			}
+			// rpcd waits for nothing: an apply whose call timed out never
+			// happened; a slot's apply has ended; nothing can be confirmed,
+			// so nothing kept for the history is wanted (an rpcd restart
+			// leaves it)
+			history_drop();
+			if (applying)
+				later?.(() => unconfirmed_end(applying.token));
+			if (s)
+				later?.(() => unconfirmed_end(s.token));
+			const unapplied = done => applying
+				? record(applying, 'not-applied', ended, (status, l, e) => status ? cb(null, false, last, ended, status) : done(l, e), 'sewr-applying')
+				: done(last, ended);
+			unapplied((last, ended) => {
+				if (!s)
+					return cb(null, false, last, ended, 0);
+				record(s, gone(s), ended, (status, last, ended) => cb(null, false, last, ended, status));
+			});
+		});
+	});
+}
+
+function token() {
+	return hexenc(readfile('/dev/urandom', 16));
+}
+
+// sewr.drift's fn(...args), logged on failure, never thrown: what it
+// returns, or null
+function drift(fn, ...args) {
+	try {
+		return sewr('drift')[fn](...args);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: drift: %s', e));
+		return null;
+	}
+}
+
+// The configs an apply through sewr changes (or that rpcd applied),
+// marked while they're watched (sewr.drift's mark()); where that can't be
+// done (sewr.drift didn't load, or threw), the watch stops: its file goes,
+// so nothing is ever said to have changed outside sewr that sewr changed
+const DRIFT_BASE = '/etc/sewr/drift/base.json';
+function drift_mark(names) {
+	if (drift('mark', names) === true)
+		return;
+	try {
+		unlink(DRIFT_BASE);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: drift: %s', e));
+	}
+}
+
+// confirm or rollback the waiting apply, if the token is right; the token
+// of an apply that has ended gets how it ended
+function settle(req, method) {
+	const tok = req.args.token;
+	if (type(tok) != 'string' || tok == '') {
+		req.reply(null, STATUS_INVALID_ARGUMENT);
+		return null;
+	}
+	return serial(req, (reply, later) => current((s, waiting, last, ended, status) => {
+		if (status)
+			return reply(null, status);
+		// an apply that has ended: its note goes, once answered
+		if (exists(ended, tok)) {
+			later(() => unconfirmed_end(tok));
+			return reply({ ended: ended[tok] });
+		}
+		if (!s)
+			return reply(null, STATUS_NO_DATA);
+		if (tok != s.token)
+			return reply(PENDING);
+		// an undo is the applying session's own: its ACL allowed exactly
+		// those changes (a confirm by others is fine, as in LuCI)
+		if (method == 'rollback' && s.session != req.args.ubus_rpc_session)
+			return reply({ refused: 'not_own' });
+		if (method == 'confirm') {
+			const wait = holdoff(s);
+			if (wait > 0)
+				return reply({ refused: 'holdoff', wait });
+		}
+		// what this plugin is about to do, in case rpcd only carries it out
+		// after the call has timed out (rpcd handles both in order); a slot
+		// changed meanwhile (LuCI's, written outside the queue) is another
+		// apply's
+		const acting = { ...s, acting: method };
+		// for the history: what rpcd applied and onto what, its copies of
+		// the delta files and the config files, which go once it's confirmed
+		let applied = null, base = null;
+		store_slot(s.token, acting, status => status ? reply(status == STATUS_PERMISSION_DENIED ? PENDING : null, status == STATUS_PERMISSION_DENIED ? 0 : status) : (applied = method == 'confirm' ? deltas(SNAPSHOT_DELTA) : null, base = method == 'confirm' ? all_files(SNAPSHOT_FILES) : null, applied && drift_mark(keys(applied)), call('uci', method, { ubus_rpc_session: s.session }, status => {
+			// refused: the intent goes again, so nothing reads it as done;
+			// rpcd's PERMISSION_DENIED (the slot names a session rpcd doesn't
+			// wait for) is a failure here, not the caller's ACL
+			if (status && status != STATUS_NO_DATA && status != STATUS_TIMEOUT) {
+				syslog(LOG_ERR, 'sewr: uci %s failed (%d)', method, status);
+				return store_slot(s.token, s, () => reply(null, status == STATUS_PERMISSION_DENIED ? STATUS_UNKNOWN_ERROR : status));
+			}
+			// TIMEOUT: rpcd may still carry it out, unseen here: a confirm
+			// that may happen so isn't recorded
+			if (status == STATUS_TIMEOUT) {
+				history_drop();
+				return reply(null, status);
+			}
+			// after: once answered; the apply has ended, so its note on
+			// flash goes too, once answered
+			const done = (result, after) => (later(() => unconfirmed_end(s.token)), record(s, result, ended, status => {
+				if (status)
+					reply(null, status);
+				else
+					reply(result == 'confirmed' && method == 'confirm' ? { confirmed: true } : { ended: result });
+				// answered: an error now must not answer the next call
+				try {
+					after?.();
+				}
+				catch (e) {
+					syslog(LOG_ERR, sprintf('sewr: %s', e));
+				}
+			}));
+			// rpcd confirmed it on this call: recorded once answered (the
+			// history's record never holds the reply)
+			if (!status)
+				return method == 'confirm' ? done('confirmed', () => history_record(s, applied, base)) : done('rolled-back', history_drop);
+			// NO_DATA: it ended just now, outside this queue: recorded by
+			// now, or LuCI confirmed it (it clears the slot, but only after
+			// its own uci confirm), or rpcd's timer ran out, or someone used
+			// a plain uci confirm/rollback (as current() decides)
+			call('session', 'get', { ubus_rpc_session: ANONYMOUS, keys: [ 'rollback', 'sewr-last' ] }, (status, r) => {
+				if (status)
+					return reply(null, status);
+				const v = r?.values;
+				if (v?.['sewr-last']?.token == s.token)
+					return done(v['sewr-last'].result, history_drop);
+				if (v?.rollback?.token != s.token)
+					return done('confirmed', history_drop);
+				// the intent is ours, sent after it had ended: not the cause
+				done(gone(s), history_drop);
+			});
+		})));
+	}, later));
+}
+
+// --- the configs as committed
+//
+// What rpcd's uci get shows a session, without staged changes. rpcd's own
+// cursor clears its delta path and puts only the session's save directory
+// on it, so a session sees the config files with its own staged changes
+// and nothing else: that's why its view and this one line up. A cursor
+// made here has /tmp/.uci (the uci command line's uncommitted changes) on
+// its delta path, which can't be taken off, and applies /tmp/.uci/NAME to
+// a config NAME whatever its save directory. So a config is read from a
+// copy under a name no change file has (COMMITTED_NAME), in a directory
+// only root may use, with an empty save directory.
+//
+// libuci 2025 (OpenWrt 25.12) has a runtime overlay too: a file
+// /var/run/uci/NAME is read instead of /etc/config/NAME, by the uci
+// command line and rpcd's uci get alike (checked in the dev container,
+// 25.12.5). So the copy is made of that file when it's there, as rpcd's
+// view has it; the copy's own name is looked up there as well (the save
+// directory, empty, stands in for that directory).
+const COMMITTED_DIR = '/var/run/rpcd/sewr-committed';
+const COMMITTED_CONF = COMMITTED_DIR + '/conf', COMMITTED_SAVED = COMMITTED_DIR + '/saved';
+const COMMITTED_NAME = 'sewr_committed';
+const COMMITTED_MAX = 16; // configs in one call
+
+// whether the copies can be made and read as they are: false (logged)
+// unless the directories are only root's, the save directory is empty and
+// no change or overlay file has the copy's name. A copy left in the
+// plugin's own directory (rpcd stopped mid-call) is the plugin's: it goes.
+function committed_ready() {
+	const common = sewr('common');
+	if (!common.private_dir('/var/run/rpcd', COMMITTED_DIR, 'sewr') || !common.private_dir(COMMITTED_DIR, COMMITTED_CONF, 'sewr')
+		|| !common.private_dir(COMMITTED_DIR, COMMITTED_SAVED, 'sewr'))
+		return false;
+	if (length(lsdir(COMMITTED_SAVED) ?? [ 'unreadable' ])) {
+		syslog(LOG_ERR, sprintf('sewr: %s isn\'t empty: no committed configs read', COMMITTED_SAVED));
+		return false;
+	}
+	unlink(COMMITTED_CONF + '/' + COMMITTED_NAME);
+	for (let f in [ '/tmp/.uci/' + COMMITTED_NAME, '/var/run/uci/' + COMMITTED_NAME, COMMITTED_CONF + '/' + COMMITTED_NAME ])
+		if (lstat(f)) {
+			syslog(LOG_ERR, sprintf('sewr: %s is there: no committed configs read', f));
+			return false;
+		}
+	return true;
+}
+
+// One config as committed (committed_ready() first): its sections, {} for
+// an empty file; null: no such config; { error, detail } (logged): it's
+// there but couldn't be read (unreadable), copied (copy_failed) or parsed
+// (unparsable). The copy goes, whatever happens.
+// where a config is read from: the runtime overlay where there is one
+function config_path(config) {
+	const overlay = '/var/run/uci/' + config;
+	return lstat(overlay) ? overlay : '/etc/config/' + config;
+}
+
+function committed(config) {
+	const path = config_path(config);
+	if (!lstat(path))
+		return null;
+	const fail = (error, detail) => {
+		syslog(LOG_ERR, sprintf('sewr: committed %s: %s (%s)', config, error, detail));
+		return { error, detail: substr(detail, 0, 300) };
+	};
+	const text = readfile(path);
+	if (text == null)
+		return fail('unreadable', sprintf('%s: %s', path, fs_error()));
+	const file = COMMITTED_CONF + '/' + COMMITTED_NAME;
+	let values = null, why;
+	if (writefile(file, text) == null)
+		why = [ 'copy_failed', fs_error() ];
+	else {
+		try {
+			const c = cursor(COMMITTED_CONF, COMMITTED_SAVED, COMMITTED_SAVED);
+			values = c.get_all(COMMITTED_NAME);
+			if (values == null)
+				why = [ 'unparsable', c.error() ?? 'no sections' ];
+			c.unload(COMMITTED_NAME);
+		}
+		catch (e) {
+			why = [ 'unparsable', '' + e ];
+		}
+	}
+	unlink(file);
+	return why ? fail(...why) : values;
+}
+
+// --- the history of applies (sewr.history), and the configs watched
+// (sewr.drift)
+
+// a client's name for itself, as apply takes it (web, terminal); null if
+// none or not one
+const client_name = c => type(c) == 'string' && match(c, /^[a-z][a-z0-9-]{0,31}$/) ? c : null;
+
+// What the history needs of the apply about to be made from the session's
+// delta files d: each config as committed and as the apply will commit it,
+// both read at once from one read of its file and d (sewr.history's
+// views()), and the session's login. cb(login) once, whatever happens
+// (login: the session's, null if it wasn't read): a failure only leaves
+// the apply unrecorded (logged), and an error here never answers the
+// apply's call.
+function history_prepare(token, sid, d, client, cb) {
+	let finished = false, login = null;
+	const finish = () => {
+		if (finished)
+			return;
+		finished = true;
+		cb(login);
+	};
+	const fail = why => {
+		syslog(LOG_WARNING, sprintf('sewr: history: the apply won\'t be recorded: %s', why));
+		history_drop();
+		finish();
+	};
+	// a step of its own: what it throws only leaves the apply unrecorded;
+	// once the apply goes on (cb), what that throws is the apply's own
+	const safe = fn => (...args) => {
+		try {
+			fn(...args);
+		}
+		catch (e) {
+			if (finished)
+				die(e?.message ?? ('' + e));
+			fail('' + e);
+		}
+	};
+	safe(() => {
+		const h = sewr('history');
+		h.drop();
+		const names = sort(keys(d));
+		// past CONFIGS_MAX: who, when and the configs only
+		let configs = names;
+		if (length(names) <= h.CONFIGS_MAX) {
+			configs = {};
+			for (let n in names) {
+				const text = readfile(config_path(n));
+				if (text == null)
+					return fail(sprintf('%s can\'t be read', n));
+				const v = h.views(n, text, d[n]);
+				if (v.error)
+					return fail(sprintf('%s: %s', n, v.error));
+				configs[n] = v;
+			}
+		}
+		call('session', 'get', { ubus_rpc_session: sid, keys: [ 'username' ] }, safe((status, r) => {
+			login = !status && type(r?.values?.username) == 'string' ? r.values.username : null;
+			h.prepare(token, login, client, configs, d);
+			finish();
+		}));
+	})();
+}
+
+// nothing kept for an apply any more (it ended unrecorded, or rpcd waits
+// for none); logged on failure, never thrown
+history_drop = () => {
+	try {
+		sewr('history').drop();
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: history: %s', e));
+	}
+};
+
+// The apply with s's token is confirmed by this plugin: its record
+// written, if it was prepared and rpcd's copies of the delta files it
+// applied and of the config files it applied them onto (read before the
+// confirm), compared with what was read while preparing it, are those.
+// Logged on failure, never thrown.
+history_record = (s, applied, base) => {
+	const out = {};
+	try {
+		const h = sewr('history');
+		if (!committed_ready()) {
+			h.drop();
+			return syslog(LOG_ERR, 'sewr: history: the committed configs can\'t be read: the apply isn\'t recorded');
+		}
+		h.commit(s.token, committed, time(), applied, base, out);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: history: %s', e));
+	}
+	// the configs watched from what this apply committed, where its checks
+	// passed (sewr.drift's confirmed(): logged, never thrown)
+	if (out.verified)
+		drift('confirmed', out.verified, time());
+};
+
+
+// What this router's sewr has, for clients and packages to find out
+// cheaply: sewr's version (X.Y.Z-rN, dev in the dev container; null if
+// unreadable), the contract's (API), the sewr objects ubus has now (sewr,
+// sewr-*, and packages' *-sewr), and of definitions the format, guard
+// kinds and features (sewr.ext). Slots, widgets and validators are the
+// clients' own: the router doesn't read definitions.
+function info() {
+	const v = trim(readfile(VERSION, 64) ?? '');
+	const names = ubus.list() ?? keys(objects);
+	const ext = sewr('ext');
+	return {
+		version: match(v, /^([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}-r[0-9]{1,5}|dev)$/) ? v : null,
+		api: API,
+		objects: sort(filter(names, n => type(n) == 'string' && match(n, /^(sewr(-[a-z]+)?|[a-z0-9][a-z0-9_.-]{0,58}-sewr)$/))),
+		ext: { format: ext.FORMAT, guards: [ ...ext.GUARD_KINDS ], features: [ ...ext.FEATURES ] },
+	};
+}
+
+// --- sewr.notices: the cheap checks the clients' notices ask once a
+// minute (docs/notifications.md, "What the router is asked")
+
+const SHADOW = '/etc/shadow';
+const MOUNTS = '/proc/self/mounts';
+const REBOOT_DIR = '/tmp/sewr';
+const REBOOT_MARK = REBOOT_DIR + '/reboot-needed'; // the package job writes it (apk-job)
+// each part only for a session with the grant named (rpcd's session
+// access, as uhttpd's caller): the call that grant gives
+const NOTICE_GRANTS = [
+	[ 'root_password', 'sewr-system', 'set_password' ], // sewr-admin's write: may set it
+	[ 'initramfs', 'sewr-firmware', 'info' ],            // sewr-firmware's read
+	[ 'job', 'sewr-packages', 'job' ],                   // sewr-packages' read
+	[ 'upgrades', 'sewr-packages', 'job' ],              // sewr-packages' read
+	[ 'firmware', 'sewr-firmware', 'info' ],             // sewr-firmware's read
+	[ 'external', 'sewr', 'pending' ],                   // sewr-settings' read
+	[ 'unconfirmed_apply', 'sewr', 'pending' ],          // sewr-settings' read, apps' reads
+];
+// who made the apply a restart left unconfirmed (its login and client) is
+// History's to say: only for a session granted that too
+const NOTICE_WHO = [ 'sewr', 'history' ];
+// apk-upgradable's list (luci-app-apk-upgradable's cron writes it, only
+// while its check is on): one "name old new" per line
+const UPGRADABLE = '/var/run/apk-upgradable';
+const UPGRADABLE_MAX = 65536;
+// sewr-app-owut's check (its cron writes it) and the script that says it's installed
+const OWUT_CHECK = '/var/run/sewr-owut.json';
+const OWUT_SCRIPT = '/usr/libexec/sewr-owut/check';
+const OWUT_MAX = 16384;
+const VERSION_RE = /^(SNAPSHOT|[0-9]{2}\.[0-9]{2}(\.[0-9]{1,3}(-rc[0-9]{1,2})?|-SNAPSHOT))$/;
+const BRANCH_RE = /^(SNAPSHOT|[0-9]{2}\.[0-9]{2})$/;
+
+// whether root has a password: its /etc/shadow field isn't empty (yes or
+// no only, nothing of the field); null: no root line, or unreadable
+function root_password() {
+	for (let l in split(readfile(SHADOW, 65536) ?? '', '\n'))
+		if (substr(l, 0, 5) == 'root:')
+			return split(l, ':')[1] != '';
+	return null;
+}
+
+// whether / is the initramfs (as procd's system board says rootfs_type):
+// the last mount on / is rootfs, tmpfs or ramfs
+function initramfs() {
+	let fstype = null;
+	for (let l in split(readfile(MOUNTS, 65536) ?? '', '\n')) {
+		const w = split(l, ' ');
+		if (w[1] == '/')
+			fstype = w[2];
+	}
+	return fstype == null ? null : index([ 'rootfs', 'tmpfs', 'ramfs' ], fstype) >= 0;
+}
+
+// the package job, briefly: { id, running, ended? } (not its output), or null
+function notice_job() {
+	const j = sewr('apk').job_state();
+	if (!j)
+		return null;
+	const out = { id: j.id, running: j.running };
+	if (j.ended != null)
+		out.ended = j.ended;
+	return out;
+}
+
+// the package job's marker, in a directory only root may use (apk-job
+// writes none elsewhere: anyone may make /tmp/sewr first)
+function reboot_pending() {
+	return sewr('common').root_only(lstat(REBOOT_DIR)) && lstat(REBOOT_MARK)?.type == 'file';
+}
+
+// FNV-1a, 32 bits, as 8 hex digits: what tells one list from another
+function fnv1a(s) {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < length(s); i++)
+		h = ((h ^ ord(s, i)) * 0x01000193) & 0xffffffff;
+	return sprintf('%08x', h);
+}
+
+// apk-upgradable's list: { count, mtime, hash } (hash: of the list, for
+// a dismissal of this set), or null without the file (not installed, or
+// its check off) or one too big to be its
+function upgrades() {
+	const st = lstat(UPGRADABLE);
+	if (st?.type != 'file' || st.size > UPGRADABLE_MAX)
+		return null;
+	const text = readfile(UPGRADABLE, UPGRADABLE_MAX);
+	if (type(text) != 'string')
+		return null;
+	const lines = filter(split(text, '\n'), l => match(l, /^[A-Za-z0-9._+-]+ [^ ]+ [^ ]+$/));
+	return { count: length(lines), mtime: st.mtime, hash: fnv1a(join('\n', lines)) };
+}
+
+const str_ok = (v, re) => type(v) == 'string' && match(v, re) != null;
+const time_ok = v => type(v) == 'int' && v > 0;
+const line_ok = v => type(v) == 'string' && length(v) <= 300 && !match(v, /[[:cntrl:]]/);
+
+// sewr-app-owut's check as its cron wrote it (docs/notifications.md, The
+// firmware check), each field checked; null if there's none or it's unreadable
+function owut_check() {
+	const c = sewr('common').read_json(OWUT_CHECK, OWUT_MAX);
+	if (!c)
+		return null;
+	const out = {};
+	if (time_ok(c.ran))
+		out.ran = c.ran;
+	for (let k in [ 'installed', 'newest' ])
+		if (str_ok(c[k], VERSION_RE))
+			out[k] = c[k];
+	if (str_ok(c.branch, BRANCH_RE))
+		out.branch = c.branch;
+	if (type(c.snapshot) == 'bool')
+		out.snapshot = c.snapshot;
+	if (type(c.blocked) == 'bool')
+		out.blocked = c.blocked;
+	if (type(c.missing) == 'array')
+		out.missing = slice(filter(c.missing, n => str_ok(n, /^[A-Za-z0-9._+-]{1,128}$/)), 0, 50);
+	if (type(c.latest) == 'object') {
+		out.latest = {};
+		for (let b, v in c.latest)
+			if (str_ok(b, BRANCH_RE) && str_ok(v, VERSION_RE))
+				out.latest[b] = v;
+	}
+	const sr = c.series;
+	if (type(sr) == 'object' && str_ok(sr.branch, BRANCH_RE) && str_ok(sr.version, VERSION_RE)
+		&& (sr.board == null || type(sr.board) == 'bool'))
+		out.series = { branch: sr.branch, version: sr.version, board: sr.board ?? null };
+	if (line_ok(c.failed) && time_ok(c.failed_at)) {
+		out.failed = c.failed;
+		out.failed_at = c.failed_at;
+		if (time_ok(c.failed_since))
+			out.failed_since = c.failed_since;
+	}
+	return out;
+}
+
+// sewr-app-owut, when installed: { check (owut_check), enabled (LuCI's
+// attendedsysupgrade.client.login_check_for_upgrades: true, false, or
+// null while unset) }; null without it
+function firmware() {
+	if (stat(OWUT_SCRIPT)?.type != 'file')
+		return null;
+	const v = cursor().get('attendedsysupgrade', 'client', 'login_check_for_upgrades');
+	return { check: owut_check(), enabled: v == null ? null : v == '1' };
+}
+
+// outside rollbacks, as pending lists them; null: the directory isn't only
+// root's, or it can't be read (logged)
+function notice_external() {
+	try {
+		const x = sewr('external').scan();
+		return x.error ? null : x.entries;
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: external: %s', e));
+		return null;
+	}
+}
+
+// the apply a reboot or rpcd restart left unconfirmed (sewr.unconfirmed's
+// notice, login and client included: notices() takes them out unless the
+// session may read the history), or null (none, or it can't be read:
+// logged)
+function notice_unconfirmed() {
+	try {
+		return sewr('unconfirmed').notice(true);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+		return null;
+	}
+}
+
+const NOTICE_PART = { root_password, initramfs, job: notice_job, upgrades, firmware, external: notice_external, unconfirmed_apply: notice_unconfirmed };
+
+// Not queued (it touches nothing the queue keeps in order): the
+// session access calls at once, the reply after the last. Its own reply
+// and error handling, not serial()'s and guard()'s, which answer the
+// queue's running call.
+function notices(req) {
+	const sid = req.args.ubus_rpc_session;
+	let done = false, left = length(NOTICE_GRANTS) + 1, who = false;
+	const out = { clock_set: time() >= CLOCK_SET, now: time(), reboot_pending: reboot_pending(), boot_id: BOOT_ID };
+	const reply = (data, status) => {
+		if (done)
+			return;
+		done = true;
+		try {
+			req.reply(data, status ?? 0);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr: notices: %s', e);
+		}
+	};
+	// every grant answered: who made an unconfirmed apply only for a
+	// session that may read the history
+	const finish = () => {
+		if (!who && type(out.unconfirmed_apply) == 'object') {
+			delete out.unconfirmed_apply.login;
+			delete out.unconfirmed_apply.client;
+		}
+		reply(out);
+	};
+	if (!sid) {
+		reply(null, STATUS_INVALID_ARGUMENT);
+		return null;
+	}
+	for (let g in NOTICE_GRANTS) {
+		const part = g[0];
+		const cb = (status, r) => {
+			if (done)
+				return;
+			try {
+				if (status)
+					return reply(null, status);
+				if (r?.access == true)
+					out[part] = NOTICE_PART[part]();
+				if (--left == 0)
+					finish();
+			}
+			catch (e) {
+				syslog(LOG_ERR, 'sewr: notices: %s', e);
+				reply(null, STATUS_UNKNOWN_ERROR);
+			}
+		};
+		if (!ubus.defer('session', 'access', { ubus_rpc_session: sid, scope: 'ubus', object: g[1], function: g[2] }, cb))
+			cb(ubus.error(true) || STATUS_UNKNOWN_ERROR, null);
+	}
+	// that grant's check failing only leaves login and client out
+	const who_cb = (status, r) => {
+		if (done)
+			return;
+		try {
+			who = !status && r?.access == true;
+			if (--left == 0)
+				finish();
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr: notices: %s', e);
+			reply(null, STATUS_UNKNOWN_ERROR);
+		}
+	};
+	if (!ubus.defer('session', 'access', { ubus_rpc_session: sid, scope: 'ubus', object: NOTICE_WHO[0], function: NOTICE_WHO[1] }, who_cb))
+		who_cb(ubus.error(true) || STATUS_UNKNOWN_ERROR, null);
+	return done ? null : req.defer();
+}
+
+// The caller's login (rpcd's session data: what it signed in as), then
+// done(login) for the reply: its data, or [ data, status ]. No session,
+// or one without a login (the anonymous one): INVALID_ARGUMENT.
+function with_login(req, done) {
+	const sid = req.args.ubus_rpc_session;
+	let replied = false;
+	const reply = (data, status) => {
+		if (replied)
+			return;
+		replied = true;
+		try {
+			req.reply(data, status ?? 0);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr: prefs: %s', e);
+		}
+	};
+	if (type(sid) != 'string' || !sid || sid == ANONYMOUS) {
+		reply(null, STATUS_INVALID_ARGUMENT);
+		return null;
+	}
+	const cb = (status, r) => {
+		try {
+			const login = !status && type(r?.values?.username) == 'string' && r.values.username != '' ? r.values.username : null;
+			if (login == null)
+				return reply(null, status || STATUS_INVALID_ARGUMENT);
+			const out = done(login);
+			if (type(out) == 'array')
+				reply(out[0], out[1]);
+			else
+				reply(out);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'sewr: prefs: %s', e);
+			reply(null, STATUS_UNKNOWN_ERROR);
+		}
+	};
+	if (!ubus.defer('session', 'get', { ubus_rpc_session: sid, keys: [ 'username' ] }, cb))
+		cb(ubus.error(true) || STATUS_UNKNOWN_ERROR, null);
+	return replied ? null : req.defer();
+}
+
+const methods = {
+	// What this router's sewr has: { version, api, objects, ext: { format,
+	// guards, features } } (api/README.md, Discovery). Not queued: it asks
+	// rpcd nothing.
+	info: {
+		args: { ubus_rpc_session: '' },
+		call: () => info(),
+	},
+
+	// The configs asked for as committed (committed()): { configs: { NAME:
+	// { SECTION: { .name, .type, .anonymous, .index, options } } } }, as
+	// uci get gives a config; one that's there but couldn't be read
+	// { error, detail } in its place. A config the caller may not read
+	// (rpcd's uci read access, which uci get checks) or that isn't there
+	// is left out. INVALID_ARGUMENT: configs isn't a list of at most 16
+	// config names, or no session; UNKNOWN_ERROR: no config can be read
+	// (committed_ready(), logged).
+	committed: {
+		args: { configs: [], ubus_rpc_session: '' },
+		call: req => serial(req, reply => {
+			const sid = req.args.ubus_rpc_session, names = req.args.configs;
+			if (!sid || type(names) != 'array' || length(names) > COMMITTED_MAX
+				|| length(filter(names, n => type(n) == 'string' && match(n, /^[A-Za-z0-9_-]{1,64}$/))) != length(names))
+				return reply(null, STATUS_INVALID_ARGUMENT);
+			// what can't work for any config: UNKNOWN_ERROR (logged)
+			if (!committed_ready())
+				return reply(null, STATUS_UNKNOWN_ERROR);
+			const out = {};
+			let step;
+			step = i => {
+				if (i >= length(names))
+					return reply({ configs: out });
+				call('session', 'access', { ubus_rpc_session: sid, scope: 'uci', object: names[i], function: 'read' }, (status, r) => {
+					if (status)
+						return reply(null, status);
+					const v = r?.access == true ? committed(names[i]) : null;
+					if (v != null)
+						out[names[i]] = v;
+					step(i + 1);
+				});
+			};
+			step(0);
+		}),
+	},
+
+	// Applies the caller's staged changes with rollback after `timeout`
+	// seconds (30-600; absent: 90): { token, remaining, holdoff, boot_id }
+	// (boot_id: this boot's, so a client can tell the router restarted;
+	// null if unreadable), or
+	// { refused: 'pending' } (an apply already waits for confirmation;
+	// with external: an outside tool's rollback is pending), busy (what:
+	// external while a tool arms one). INVALID_ARGUMENT: a timeout out of
+	// range (refused, not changed), no session; NO_DATA: nothing staged;
+	// TIMEOUT: rpcd may still carry it out (ask pending).
+	// api/ubus/sewr.json has every reply.
+	// client: what the caller calls itself (web, terminal), for the
+	// history; one that isn't a short lower-case name is left out.
+	apply: {
+		args: { timeout: 90, client: '', ubus_rpc_session: '' },
+		call: req => serial(req, (answered, later) => {
+			// a timeout out of range is refused, not changed (what's asked
+			// is what rpcd waits for); no session: nothing to apply
+			const sid = req.args.ubus_rpc_session, timeout = req.args.timeout ?? 90;
+			if (!sid || type(timeout) != 'int' || timeout < 30 || timeout > 600)
+				return answered(null, STATUS_INVALID_ARGUMENT);
+
+			// no outside tool arms its rollback until rpcd has this apply
+			// (or the call ends otherwise); one arming now: busy (logged
+			// once); no lock to take (the directory isn't only root's, or
+			// the lock is broken: logged), and it goes on without
+			external_release();
+			const held = sewr('external').lock(true);
+			if (held === false)
+				return answered(BUSY_EXTERNAL);
+			external_held = held;
+			const reply = (data, status) => {
+				external_release();
+				answered(data, status);
+			};
+
+			// first record how an apply nobody asked about ended
+			current((old, waiting, last, ended, status) => {
+				if (status)
+					return reply(null, status);
+				if (waiting)
+					return reply(PENDING);
+				// an outside tool's rollback pending: its restore would undo
+				// this apply (any apply: it may restore more than configs)
+				const tool = external_blocker();
+				if (tool)
+					return reply({ ...PENDING, external: tool });
+				// what rpcd will apply: the session's delta files; none, and
+				// there's nothing to apply
+				const d = deltas(SAVEDIR + sid + '/') ?? {};
+				if (!length(d))
+					return reply(null, STATUS_NO_DATA);
+				// for the history, what it changes, while it's still staged;
+				// the times after it, so it shortens neither the holdoff nor
+				// the deadline
+				const tok = token();
+				history_prepare(tok, sid, d, client_name(req.args.client), login => {
+					// its configs marked before rpcd commits them, while
+					// they're watched (sewr.drift)
+					drift_mark(keys(d));
+					const now = time(), m = mono();
+					const s = { token: tok, session: sid, timeout: now + timeout, sent: now, mono: m, mono_deadline: m + timeout };
+					// The slot to be goes first, apart from the slot: if the
+					// apply's call times out, rpcd may still carry it out,
+					// and the next call makes it the slot then. A new apply:
+					// the last one's record goes (LuCI's confirm leaves none);
+					// the ended ones stay.
+					store({ 'sewr-applying': { ...s, deltas: d }, 'sewr-last': {} }, status => {
+						if (status) {
+							history_drop();
+							return reply(null, status);
+						}
+						// what the session has staged now, marked too, right
+						// before rpcd applies it: more may have been staged
+						// since it was read (the session's get and the store
+						// above let other calls in)
+						drift_mark(keys(deltas(SAVEDIR + sid + '/') ?? {}));
+						call('uci', 'apply', { ubus_rpc_session: sid, rollback: true, timeout }, status => {
+							// which apply rpcd took, for its note once answered:
+							// read before anything else (a throw only means no
+							// note)
+							const ident = status ? null : unconfirmed_identity(d);
+							// rpcd has answered: a tool's probe sees this apply now
+							external_release();
+							// what rpcd applied, marked too: the session may have
+							// staged more while the apply was being read
+							if (!status || status == STATUS_TIMEOUT)
+								drift_mark(keys(deltas(SNAPSHOT_DELTA) ?? {}));
+							// TIMEOUT: rpcd may still carry it out, and it may be
+							// confirmed (what's kept for it stays)
+							if (status == STATUS_TIMEOUT)
+								return reply(null, status);
+							// PERMISSION_DENIED: an apply came first (LuCI's,
+							// outside the queue)
+							if (status) {
+								history_drop();
+								return store({ 'sewr-applying': {} }, () => status == STATUS_PERMISSION_DENIED ? reply(PENDING) : reply(null, status));
+							}
+							// rpcd waits for this apply, so no other (LuCI's
+							// included) can have a slot now
+							store({ rollback: s, 'sewr-applying': {} }, status => {
+								if (status)
+									return reply(null, status);
+								if (ident)
+									later(() => unconfirmed_note(s, ident, login, client_name(req.args.client), s.mono_deadline));
+								reply({ token: s.token, remaining: timeout, holdoff: HOLDOFF, boot_id: BOOT_ID });
+							});
+						});
+					});
+				});
+			}, later);
+		}),
+	},
+
+	// What's waiting for confirmation:
+	//   own: the caller's apply; remaining: seconds to the rollback;
+	//   holdoff: seconds until a confirm counts; token: only to callers
+	//   whose ACL lets them confirm (LuCI hands it to every page it renders
+	//   for a signed-in user); foreign: rpcd waits for an apply made with a
+	//   plain `uci apply`, which nobody here can confirm.
+	// With nothing pending, last: how the last apply ended ({ result, own,
+	// age } in seconds since it was sent), for callers who may confirm.
+	// In every case, outside tools' rollbacks when there are any
+	// (sewr.external): external, external_more, external_unnamed, or
+	// external_error.
+	pending: {
+		args: { ubus_rpc_session: '' },
+		call: req => serial(req, (reply, later) => {
+			const sid = req.args.ubus_rpc_session;
+			current((s, waiting, last, ended, status) => {
+				if (status)
+					return reply(null, status);
+				call('session', 'access', { ubus_rpc_session: sid, scope: 'ubus', object: 'sewr', function: 'confirm' },
+					(status, r) => {
+						const may = r?.access == true;
+						if (!s) {
+							const out = { pending: waiting };
+							if (waiting)
+								out.foreign = true;
+							else if (last && may)
+								out.last = { result: last.result, own: last.session == sid, age: max(0, time() - last.sent) };
+							return reply(external_into(out));
+						}
+						const out = { pending: true, own: s.session == sid, remaining: remaining(s), holdoff: holdoff(s) };
+						if (may)
+							out.token = s.token;
+						reply(external_into(out));
+					});
+			}, later);
+		}),
+	},
+
+	// Keeps the applied changes: { confirmed: true }. Within the holdoff:
+	// { refused: 'holdoff', wait } (try again then). For an apply that has
+	// ended: { ended: 'confirmed' | 'rolled-back' | 'timed-out' | 'not-applied'
+	// | 'ended' }. { refused: 'pending' }: another apply waits; busy.
+	// INVALID_ARGUMENT: no token ('' included); NO_DATA: an unknown token
+	// and nothing waits; TIMEOUT: rpcd may still carry it out.
+	confirm: {
+		args: { token: '', ubus_rpc_session: '' },
+		call: req => settle(req, 'confirm'),
+	},
+
+	// Undoes the caller's own waiting apply now: { ended: 'rolled-back' },
+	// or how it ended before; { refused: 'pending' } (another apply waits)
+	// or 'not_own' (another session's); busy. NO_DATA and TIMEOUT as for
+	// confirm.
+	rollback: {
+		args: { token: '', ubus_rpc_session: '' },
+		call: req => settle(req, 'rollback'),
+	},
+
+	// The applies made and confirmed through sewr, newest first, with what
+	// each changed (secrets included): { records, keep } (sewr.history's
+	// list()). Not queued: it reads only its own files.
+	history: {
+		args: { ubus_rpc_session: '' },
+		call: () => sewr('history').list(),
+	},
+
+	// Which configs differ from what's watched, by name (sewr.drift's
+	// status()): { watching: false }, or { watching: true, since, key,
+	// added, changed, removed, unsure, unreadable }; unsure: those an apply
+	// through sewr marked (it may have made the change: it couldn't be
+	// checked). Not queued: it reads files, and writes only RAM.
+	drift: {
+		args: { ubus_rpc_session: '' },
+		call: () => sewr('drift').status(),
+	},
+
+	// The checks behind the clients' notices, one call: clock_set (the
+	// year is past 2020), reboot_pending (the package job replaced the
+	// kernel or a module since boot), and for a session with each one's
+	// grant (NOTICE_GRANTS; without it, the part is left out):
+	// root_password (root has one: yes or no), initramfs (/ is),
+	// job ({ id, running, ended? } or null), upgrades (apk-upgradable's
+	// { count, mtime, hash }, or null without its list), firmware
+	// (sewr-app-owut's { check, enabled }, or null without it), external
+	// (outside rollbacks), unconfirmed_apply (an apply through sewr a
+	// reboot or rpcd restart left unconfirmed, or null; its login and
+	// client only for a session granted sewr history too). boot_id: this
+	// boot's. A part that can't be read is null. INVALID_ARGUMENT: no
+	// session.
+	notices: {
+		args: { ubus_rpc_session: '' },
+		call: req => notices(req),
+	},
+
+	// Every config watched as it is now (sewr.drift's seen()), if it's
+	// still what drift showed with key ('': start watching, with nothing
+	// watched): drift's new reply, or { refused: 'pending' } (an apply
+	// waits, anyone's: its configs may yet change back; with external: an
+	// outside tool's rollback is pending), 'conflict' (it
+	// changed since: ask drift again), 'unreadable' (with configs),
+	// 'too_big' (with max); busy. UNKNOWN_ERROR: it couldn't be written
+	// (logged).
+	// The caller's own preferences for sewr's clients (sewr.prefs): { user,
+	// prefs } (prefs: {} without any). Every session may read its own
+	// login's, never another's. INVALID_ARGUMENT: no session, or one
+	// without a login.
+	prefs: {
+		args: { ubus_rpc_session: '' },
+		call: req => with_login(req, login => ({ user: login, prefs: sewr('prefs').get(login) })),
+	},
+
+	// The caller's own preferences changed: set's keys put in, unset's taken
+	// out, the rest kept; { user, prefs } (the record now), or { refused:
+	// invalid_key (with key), too_big (with max), too_many (with max: the
+	// router keeps no more logins' records), unreadable }. Only the
+	// caller's own login's record, so every session may (the grant is
+	// read). UNKNOWN_ERROR: it couldn't be written (logged).
+	prefs_set: {
+		args: { set: {}, unset: [], ubus_rpc_session: '' },
+		call: req => {
+			const a = req.args;
+			if ((a.set != null && type(a.set) != 'object') || (a.unset != null && type(a.unset) != 'array')) {
+				req.reply(null, STATUS_INVALID_ARGUMENT);
+				return null;
+			}
+			return with_login(req, login => {
+				const r = sewr('prefs').set(login, a.set ?? {}, a.unset ?? []);
+				if (r == null)
+					return [ null, STATUS_UNKNOWN_ERROR ];
+				return r.refused ? r : { user: login, prefs: r.prefs };
+			});
+		},
+	},
+
+	drift_seen: {
+		args: { key: '', ubus_rpc_session: '' },
+		call: req => serial(req, (reply, later) => current((s, waiting, last, ended, status) => {
+			if (status)
+				return reply(null, status);
+			if (waiting)
+				return reply(PENDING);
+			const tool = external_blocker();
+			if (tool)
+				return reply({ ...PENDING, external: tool });
+			const r = sewr('drift').seen(req.args.key ?? '', time());
+			reply(r, r == null ? STATUS_UNKNOWN_ERROR : 0);
+		}, later)),
+	},
+};
+
+// --- the other sewr objects, from this one file
+//
+// rpcd keeps every file a plugin compiles open (the plugin, and each
+// module it imports, once per plugin), without close-on-exec, and a
+// reload (SIGHUP; every LuCI package's postinst sends one) makes rpcd exec
+// itself: the old descriptors stay, and the plugins open their files
+// again. At its limit (1024 on a router) plugins stop loading, silently.
+// So rpcd loads only this file: the other objects' scripts (PARTS) and
+// sewr's modules (MODULES) are read here and compiled from strings,
+// which keeps no file open. In them, an `import … from 'sewr.NAME'`
+// line becomes NAME from the cache below (on that line, so errors keep
+// their line numbers), and a module's exports are what it returns. They
+// are ordinary scripts and modules still: the job runner, the tests and
+// `ucode -c` use them as they are.
+const PARTS = '/usr/share/sewr/rpcd';
+const MODULES = '/usr/share/ucode/sewr';
+const loaded = {};
+
+// one line of a script, its sewr imports (and a module's exports, named
+// in exported) rewritten
+function rewrite(line, exported) {
+	let m = match(line, /^import \* as ([A-Za-z_][A-Za-z0-9_]*) from 'sewr\.([a-z]+)';(.*)$/);
+	if (m)
+		return sprintf('const %s = __sewr(%J);%s', m[1], m[2], m[3]);
+	m = match(line, /^import \{([^}]*)\} from 'sewr\.([a-z]+)';(.*)$/);
+	if (m) {
+		const names = map(filter(split(m[1], ','), n => trim(n) != ''), n => {
+			const p = split(trim(n), /[ \t]+as[ \t]+/);
+			return sprintf('%s = __sewr(%J).%s', p[1] ?? p[0], m[2], p[0]);
+		});
+		return 'const ' + join(', ', names) + ';' + m[3];
+	}
+	if (exported == null)
+		return line;
+	m = match(line, /^export (const|let|function) ([A-Za-z_][A-Za-z0-9_]*)(.*)$/);
+	if (m) {
+		push(exported, m[2]);
+		return sprintf('%s %s%s', m[1], m[2], m[3]);
+	}
+	m = match(line, /^export \{([^}]*)\};(.*)$/);
+	if (m) {
+		for (let n in split(m[1], ','))
+			if (trim(n) != '')
+				push(exported, trim(n));
+		return m[2];
+	}
+	return line;
+}
+
+// path compiled from a string, run with the module cache in its scope
+function run(path, module) {
+	const src = readfile(path);
+	if (src == null)
+		die(sprintf('can\'t read %s', path));
+	const exported = module ? [] : null;
+	// only the lines that start with import or export: one pass, not a
+	// match per line (that was seconds at a router's start)
+	let code = replace(src, /(^|\n)((import|export) [^\n]*)/g, (all, before, line) => before + rewrite(line, exported));
+	if (module)
+		code += sprintf('\nreturn { %s };\n', join(', ', exported));
+	// global.call: this file has a call() of its own
+	return global.call(loadstring(code), null, proto({ __sewr: sewr }, global));
+}
+
+// a sewr module (sewr.NAME), once
+sewr = name => {
+	if (!match(name, /^[a-z]+$/))
+		die(sprintf('not a sewr module: %s', name));
+	loaded[name] ??= run(sprintf('%s/%s.uc', MODULES, name), true);
+	return loaded[name];
+};
+
+// An apply through sewr that rpcd went (restarted, reloaded, or the
+// router rebooted) while it waited: its note becomes the notice
+// (sewr.unconfirmed's load()). Before anything else of this file's: what
+// it throws is logged, and the objects load all the same (rpcd skips a
+// script that throws at its top level, every sewr object with it).
+try {
+	if (IN_RPCD)
+		sewr('unconfirmed').load();
+	else
+		syslog(LOG_WARNING, 'sewr: unconfirmed: not running as rpcd (/proc/self/comm): no apply is noted, and no note becomes a notice');
+}
+catch (e) {
+	syslog(LOG_ERR, sprintf('sewr: unconfirmed: %s', e));
+}
+
+// rpcd's main loop guarded for this VM (sewr.common's guard_loop()), so an
+// exception a timer or ubus callback of this file or of a part doesn't
+// catch is logged instead of ending rpcd; set before any part loads
+try {
+	sewr('common').guard_loop();
+}
+catch (e) {
+	syslog(LOG_ERR, 'sewr: %s', e);
+}
+
+// the other objects; one that fails to load is left out (and logged)
+objects = { 'sewr': methods };
+for (let f in sort(lsdir(PARTS) ?? [])) {
+	if (!match(f, /^sewr-[a-z]+$/) || stat(PARTS + '/' + f)?.type != 'file')
+		continue;
+	try {
+		const o = run(PARTS + '/' + f, false);
+		if (type(o) != 'object')
+			die('it returned no objects');
+		for (let k, v in o)
+			if (exists(objects, k))
+				syslog(LOG_WARNING, sprintf('sewr: %s: %s again, left out', f, k));
+			else
+				objects[k] = v;
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('sewr: %s didn\'t load: %s', f, e));
+	}
+}
+
+return objects;

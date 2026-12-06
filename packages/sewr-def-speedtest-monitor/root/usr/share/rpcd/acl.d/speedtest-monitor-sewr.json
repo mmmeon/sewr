@@ -1,0 +1,35 @@
+{
+	"speedtest-monitor-sewr": {
+		"description": "Speed test page: results, progress and settings (read); running tests and changing settings (write, root-equivalent). Changes are applied with rollback. The history file's path is where runs write as root.",
+		"read": {
+			"ubus": {
+				"file": [ "read", "stat", "exec" ],
+				"network.interface": [ "dump" ],
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending" ]
+			},
+			"file": {
+				"/usr/bin/speedtest-monitor history *": [ "exec" ],
+				"/usr/bin/speedtest-monitor latest": [ "exec" ],
+				"/var/run/speedtest-monitor/status": [ "read" ],
+				"/var/run/librespeed-curl/servers.tsv": [ "read" ],
+				"/usr/bin/librespeed-curl": [ "list" ],
+				"/usr/bin/iperf3": [ "list" ]
+			},
+			"uci": [ "speedtest-monitor" ]
+		},
+		"write": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback" ]
+			},
+			"file": {
+				"/usr/bin/speedtest-monitor start librespeed": [ "exec" ],
+				"/usr/bin/speedtest-monitor start iperf3": [ "exec" ],
+				"/usr/bin/speedtest-monitor servers": [ "exec" ]
+			},
+			"uci": [ "speedtest-monitor" ]
+		}
+	}
+}

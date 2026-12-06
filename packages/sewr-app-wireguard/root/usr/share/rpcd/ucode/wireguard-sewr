@@ -1,0 +1,727 @@
+// wireguard-sewr: WireGuard on sewr's Interfaces page, for the
+// sewr-app-wireguard package's definition (/usr/share/sewr/ext.d/
+// wireguard.json): keys, the tunnels' state and .conf files, through
+// wireguard-tools' /usr/bin/wg. Without wg the methods that run it answer
+// NOT_SUPPORTED. Its replies are what the definition's buttons and
+// sources take (docs/extensions.md, Buttons that use a reply):
+//
+//   generate_key   { values: { private_key } }: `wg genkey` (write)
+//   generate_pair  { values: { public_key, private_key } }: a peer's pair
+//                  (write)
+//   generate_psk   { values: { preshared_key } }: `wg genpsk` (write)
+//   get_public_key { private_key } → { public_key }: `wg pubkey` (read:
+//                  it hands out nothing the caller didn't send)
+//   status         { time, interfaces: [{ name, public_key, listen_port,
+//                  fwmark, peers: [{ public_key, title, title_message?,
+//                  description?,
+//                  endpoint, allowed_ips, latest_handshake, handshake_age,
+//                  recent, rx, tx, persistent_keepalive }] }] }: `wg show
+//                  all dump`; a handshake's age and whether it's recent
+//                  (within 180 s) by the router's clock (read)
+//   parse_conf     { text } → { values, children, notes } or { error }: a
+//                  wg-quick .conf read strictly, every wrong line said
+//                  (read: it answers only with what the caller sent)
+//   export_peer    { interface, public_key, endpoint, addresses, dns,
+//                  allowed } → { text, name, notes } or { error }: a peer's
+//                  .conf, with its private key, from the network config as
+//                  the caller's session has it, staged changes included:
+//                  rpcd's own uci object reads it, and refuses a caller
+//                  who may not read it (write)
+//
+// A key is 44 characters of base64 that decode to 32 bytes (its last
+// character before the = carries 4 bits, the 2 after them zero), checked
+// on the way in and on the way out: wg's output that isn't one is an
+// error, never passed on.
+//
+// Private and preshared keys never meet a shell's parser, a command line
+// or the log. Every command is a constant in this file with nothing of
+// the caller in it, run by fs.popen (`sh -c`):
+// - generate_pair: one shell that keeps the new private key in a
+//   variable and pipes it to `wg pubkey` with printf, a shell builtin (no
+//   process, so no command line ps could show); both keys come back on
+//   its stdout.
+// - get_public_key, export_peer: the private key, checked to be a key
+//   (base64 only: nothing a shell could read), is written to the stdin of
+//   `wg pubkey`, whose stdout goes to a file in a directory only root may
+//   use (the public key only), read and removed. LuCI's luci.wireguard
+//   instead puts the key into an `echo '…' | wg pubkey` command line.
+// - status: `wg show all dump` has each interface's private key and each
+//   peer's preshared key in fixed columns: they're dropped as each line
+//   is split, and never kept, returned or logged. A peer is named by the
+//   description of the network config's wireguard_<interface> section
+//   with its public key (an enabled one first), as LuCI's getWgInstances
+//   does, without its look-up of endpoint names.
+// Failures are logged by what failed, never with a key.
+//
+// What a reply says to a person (an error, a note) is a message: { text,
+// key, args }, its code (key, wireguard.…) and the named values its words
+// need (args), for a client that words it (docs/extensions.md, Labels and
+// translation), and the English sentence (text), which every client
+// shows until it has words for the key (one from before keys shows text).
+//
+// One self-contained file (docs/extensions.md, Packages): what it takes
+// from sewr is copied in, from sewr.common (fail, a directory only root
+// may use, a deferred reply). uhttpd adds ubus_rpc_session (the caller's
+// session) to every call, and a ucode method refuses arguments it doesn't
+// declare, so each declares it.
+
+'use strict';
+
+import { access, lstat, mkdir, popen, readfile, unlink } from 'fs';
+import { syslog, LOG_ERR } from 'log';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+
+const TAG = 'wireguard-sewr';
+const WG = '/usr/bin/wg';
+const RUN_DIR = '/var/run/rpcd';
+const DIR = RUN_DIR + '/wireguard-sewr';
+const PUBLIC = DIR + '/public';
+const DUMP_MAX = 262144;   // bytes of `wg show all dump` read (about 1500 peers)
+const NAME_MAX = 15;       // a network device's name
+const RECENT = 180;        // seconds: a handshake since then is recent (WireGuard rekeys every 2 minutes)
+const CONF_MAX = 32768;    // bytes of a .conf read
+const PEERS_MAX = 256;
+const LIST_MAX = 64;       // addresses, allowed IPs per line or section
+
+const STATUS_INVALID_ARGUMENT = 2;
+const STATUS_PERMISSION_DENIED = 6;
+const STATUS_NOT_SUPPORTED = 8;
+const STATUS_UNKNOWN_ERROR = 9;
+
+// constant commands: nothing of the caller is ever in them
+const GENKEY = `${WG} genkey 2>/dev/null`;
+const GENPAIR = `k=$(${WG} genkey 2>/dev/null) && printf '%s\\n' "$k" && printf '%s\\n' "$k" | ${WG} pubkey 2>/dev/null`;
+const GENPSK = `${WG} genpsk 2>/dev/null`;
+const PUBKEY = `${WG} pubkey >${PUBLIC} 2>/dev/null`;
+const DUMP = `${WG} show all dump 2>/dev/null`;
+
+// rpcd's own objects answer a plain call from inside rpcd only once it
+// gives up: those calls are deferred, on a connection of the plugin's own
+const ubus = connect(null, 10);
+
+// --- from sewr.common
+
+// answer req with an error status; null, for `return fail(…)`
+function fail(req, status) {
+	req.reply(null, status);
+	return null;
+}
+
+// a directory only root may use
+const root_only = s => s?.type == 'directory' && s.uid == 0 && !(s.mode & 0077);
+
+// dir (made 0700 if it isn't there), under parent; false (and logged)
+// unless both are directories only root may use
+function private_dir(parent, dir) {
+	if (!root_only(lstat(parent))) {
+		syslog(LOG_ERR, sprintf('%s: %s is not a directory only root may use; not using it', TAG, parent));
+		return false;
+	}
+	let s = lstat(dir);
+	if (!s) {
+		mkdir(dir, 0700);
+		s = lstat(dir);
+	}
+	if (!root_only(s)) {
+		syslog(LOG_ERR, sprintf('%s: %s is not a directory only root may use; not using it', TAG, dir));
+		return false;
+	}
+	return true;
+}
+
+// A deferred method: start(reply) calls reply(data) or reply(null,
+// status) once, maybe at once; the request is deferred unless it has been
+// answered by then. An error in start is logged.
+function deferred(req, start) {
+	let replied = false;
+	const reply = (data, status) => {
+		if (replied)
+			return;
+		replied = true;
+		try {
+			if (status)
+				req.reply(null, status);
+			else
+				req.reply(data);
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		}
+	};
+	try {
+		start(reply);
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		reply(null, STATUS_UNKNOWN_ERROR);
+	}
+	return replied ? null : req.defer();
+}
+
+// --- keys and wg
+
+// a WireGuard key: 32 bytes as base64 (44 characters, the last one =)
+function is_key(s) {
+	if (type(s) != 'string' || !match(s, /^[A-Za-z0-9+\/]{42}[AEIMQUYcgkosw048]=$/))
+		return false;
+	const b = b64dec(s);
+	return type(b) == 'string' && length(b) == 32;
+}
+
+const available = () => access(WG, 'x');
+
+// a command's whole output (at most max bytes), and whether it exited 0
+function read_command(cmd, max) {
+	const h = popen(cmd, 'r');
+	if (!h)
+		return null;
+	let out = null;
+	try {
+		out = h.read(max);
+	}
+	catch (e) {
+		out = null;
+	}
+	const code = h.close();
+	return code == 0 && type(out) == 'string' ? out : null;
+}
+
+// a key from a command that prints one, or null
+function one_key(cmd) {
+	const k = trim(read_command(cmd, 256) ?? '');
+	return is_key(k) ? k : null;
+}
+
+// the private key on wg pubkey's stdin; its public key, or null
+function derive(key) {
+	if (!is_key(key) || !private_dir(RUN_DIR, DIR))
+		return null;
+	unlink(PUBLIC);
+	const h = popen(PUBKEY, 'w');
+	if (!h)
+		return null;
+	let ok = false;
+	try {
+		const data = key + '\n';
+		ok = h.write(data) == length(data);
+	}
+	catch (e) {
+		ok = false;
+	}
+	// wg gone before reading it: rpcd ignores SIGPIPE, so the write fails
+	// (EPIPE, or a throw) and the call answers UNKNOWN_ERROR
+	// always closed: wg sees the end of its input and exits
+	const code = h.close();
+	const out = trim(readfile(PUBLIC, 128) ?? '');
+	unlink(PUBLIC);
+	return ok && code == 0 && is_key(out) ? out : null;
+}
+
+function generate_key(req) {
+	if (!available())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	const k = one_key(GENKEY);
+	if (k == null) {
+		syslog(LOG_ERR, sprintf('%s: wg genkey gave no key', TAG));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { values: { private_key: k } };
+}
+
+function generate_pair(req) {
+	if (!available())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	const lines = split(read_command(GENPAIR, 256) ?? '', '\n');
+	if (length(lines) != 3 || lines[2] != '' || !is_key(lines[0]) || !is_key(lines[1]) || lines[0] == lines[1]) {
+		syslog(LOG_ERR, sprintf('%s: wg genkey or pubkey gave no key', TAG));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { values: { public_key: lines[1], private_key: lines[0] } };
+}
+
+function generate_psk(req) {
+	if (!available())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	const k = one_key(GENPSK);
+	if (k == null) {
+		syslog(LOG_ERR, sprintf('%s: wg genpsk gave no key', TAG));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { values: { preshared_key: k } };
+}
+
+function get_public_key(req) {
+	const key = req.args.private_key;
+	if (!is_key(key))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (!available())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	const pub = derive(key);
+	if (pub == null) {
+		syslog(LOG_ERR, sprintf('%s: wg pubkey gave no key', TAG));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { public_key: pub };
+}
+
+// --- the tunnels' state
+
+// a dump's number (seconds, bytes, a port): digits only, else null
+const count = s => match(s ?? '', /^[0-9]{1,15}$/) ? +s : null;
+const name_ok = s => type(s) == 'string' && length(s) >= 1 && length(s) <= NAME_MAX && match(s, /^[A-Za-z0-9_.@-]+$/) != null;
+
+// a message: its code (wireguard.code), the values its words need, and
+// its English text
+const msg = (code, args, text) => ({ text, key: 'wireguard.' + code, args });
+
+// a peer's title: its description, else the start of its public key;
+// the latter also as a message (title_message: wireguard.status.peer, the
+// key's start in args.key), title its English, which clients from before
+// it show
+const title = (description, key) => description ?? sprintf('Peer %s…', substr(key, 0, 8));
+
+// The peers' descriptions by interface and public key, from the network
+// config (an enabled section's first)
+function descriptions(names) {
+	const c = cursor();
+	const out = {};
+	for (let n in names) {
+		const by = out[n] = {};
+		const off = {};
+		c.foreach('network', 'wireguard_' + n, s => {
+			if (!is_key(s.public_key) || type(s.description) != 'string')
+				return;
+			const disabled = s.disabled == '1';
+			if (!exists(by, s.public_key) || (off[s.public_key] && !disabled)) {
+				by[s.public_key] = s.description;
+				off[s.public_key] = disabled;
+			}
+		});
+	}
+	return out;
+}
+
+// `wg show all dump`: an interface's line has 5 columns (name, private
+// key, public key, listen port, fwmark), a peer's 9 (name, public key,
+// preshared key, endpoint, allowed IPs, latest handshake, received, sent,
+// keepalive). The key columns are skipped when a line is split.
+function parse_dump(text, now) {
+	const ifaces = [];
+	const by = {};
+	for (let line in split(text, '\n')) {
+		const f = split(line, '\t');
+		if (length(f) == 5 && name_ok(f[0]) && !exists(by, f[0])) {
+			const iface = {
+				name: f[0],
+				public_key: is_key(f[2]) ? f[2] : null,
+				listen_port: count(f[3]) || null,
+				fwmark: f[4] == 'off' ? null : match(f[4], /^0x[0-9a-f]{1,8}$/) ? f[4] : null,
+				peers: [],
+			};
+			push(ifaces, iface);
+			by[f[0]] = iface;
+		}
+		else if (length(f) == 9 && exists(by, f[0]) && is_key(f[1])) {
+			const hs = count(f[5]) ?? 0;
+			const age = hs ? max(0, now - hs) : null;
+			push(by[f[0]].peers, {
+				public_key: f[1],
+				endpoint: f[3] == '(none)' ? null : substr(f[3], 0, 64),
+				// at most LIST_MAX, as a client takes a list; the rest isn't said
+				allowed_ips: f[4] == '(none)' || f[4] == '' ? [] : slice(split(f[4], ','), 0, LIST_MAX),
+				latest_handshake: hs,
+				handshake_age: age,
+				recent: age != null && age <= RECENT,
+				rx: count(f[6]) ?? 0,
+				tx: count(f[7]) ?? 0,
+				persistent_keepalive: f[8] == 'off' ? null : count(f[8]),
+			});
+		}
+	}
+	const named = descriptions(map(ifaces, i => i.name));
+	for (let i in ifaces)
+		for (let p in i.peers) {
+			if (exists(named[i.name], p.public_key))
+				p.description = named[i.name][p.public_key];
+			p.title = title(p.description, p.public_key);
+			if (p.description == null)
+				p.title_message = msg('status.peer', { key: substr(p.public_key, 0, 8) }, p.title);
+		}
+	return ifaces;
+}
+
+function status(req) {
+	if (!available())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	const text = read_command(DUMP, DUMP_MAX);
+	if (text == null) {
+		syslog(LOG_ERR, sprintf('%s: wg show all dump failed', TAG));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	const now = time();
+	return { time: now, interfaces: parse_dump(text, now) };
+}
+
+// --- values: addresses, names, ports
+
+const is_ipv4 = s => type(s) == 'string' && match(s, /^[0-9.]+$/) && length(iptoarr(s) ?? []) == 4;
+const is_ipv6 = s => type(s) == 'string' && match(s, /^[0-9A-Fa-f:.]+$/) && index(s, ':') >= 0 && length(iptoarr(s) ?? []) == 16;
+const is_address = s => is_ipv4(s) || is_ipv6(s);
+
+// an address, or one with a prefix length within its family's bits
+function is_prefix(s) {
+	if (type(s) != 'string')
+		return false;
+	const p = split(s, '/');
+	if (length(p) == 1)
+		return is_address(s);
+	if (length(p) != 2 || !match(p[1], /^(0|[1-9][0-9]{0,2})$/))
+		return false;
+	return is_ipv4(p[0]) ? +p[1] <= 32 : is_ipv6(p[0]) ? +p[1] <= 128 : false;
+}
+
+// RFC 1123 host names (underscores too); a dotted name needs a non-digit
+function is_hostname(s) {
+	if (type(s) != 'string' || length(s) < 1 || length(s) > 253)
+		return false;
+	if (index(s, '.') >= 0 && match(s, /^[0-9.]+$/))
+		return false;
+	for (let l in split(s, '.'))
+		if (!match(l, /^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$/))
+			return false;
+	return true;
+}
+
+const is_port = s => type(s) == 'string' && match(s, /^[1-9][0-9]{0,4}$/) && +s <= 65535;
+const is_section = s => type(s) == 'string' && match(s, /^[A-Za-z0-9_]{1,15}$/) != null;
+// no control characters (tabs and line breaks included)
+const plain = s => type(s) == 'string' && !match(s, /[[:cntrl:]]/);
+
+// what's wrong with a list of strings each ok(), at most LIST_MAX, as a
+// message (null if nothing): code its code's start, label its English
+// name, what what each should be
+function list_error(v, ok, code, label, what) {
+	if (type(v) != 'array')
+		return msg(code + '.not_list', {}, sprintf('%s: not a list', label));
+	if (length(v) > LIST_MAX)
+		return msg(code + '.too_many', { max: LIST_MAX }, sprintf('%s: more than %d', label, LIST_MAX));
+	for (let x in v)
+		if (!plain(x) || !ok(x))
+			return plain(x) && length(x) <= 64
+				? msg(code + '.not_valid', { value: x }, sprintf('%s: “%s” is not %s', label, x, what))
+				: msg(code + '.entry_not_valid', {}, sprintf('%s: an entry is not %s', label, what));
+	return null;
+}
+
+// --- a .conf read: parse_conf
+
+// what's left out, by the key, as a code and its English sentence (%d the
+// line, %s the key as written)
+const IGNORED = {
+	dns: [ 'ignored_dns', 'Line %d: %s left out (DNS servers are the router\'s own settings (Interfaces, DHCP)).' ],
+	table: [ 'ignored_table', 'Line %d: %s left out (routes come from each peer\'s “Route the allowed IPs”).' ],
+	preup: [ 'ignored_script', 'Line %d: %s left out (wg-quick runs it; netifd doesn\'t).' ],
+	postup: [ 'ignored_script', 'Line %d: %s left out (wg-quick runs it; netifd doesn\'t).' ],
+	predown: [ 'ignored_script', 'Line %d: %s left out (wg-quick runs it; netifd doesn\'t).' ],
+	postdown: [ 'ignored_script', 'Line %d: %s left out (wg-quick runs it; netifd doesn\'t).' ],
+	saveconfig: [ 'ignored_saveconfig', 'Line %d: %s left out (wg-quick only).' ],
+};
+
+// wg-quick's format read strictly: sections and keys in any case, #
+// comments, list keys (Address, AllowedIPs, DNS) on several lines, every
+// other key once; an error per wrong line, and nothing taken from a file
+// with one. What netifd has no option for is in notes, by line. Each a
+// message (msg) whose code starts conf.; a line's has the line in args, a
+// value out of range its bounds (min, max); too_long's max is in bytes.
+function parse_conf(req) {
+	if (type(req.args.text) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// a leading byte order mark isn't a line's: ucode's trim() keeps it
+	const source = replace(req.args.text, /^\xEF\xBB\xBF/, '');
+	if (length(source) > CONF_MAX)
+		return { error: [ msg('conf.too_long', { max: CONF_MAX }, sprintf('Longer than %d KiB: not a WireGuard configuration', CONF_MAX / 1024)) ] };
+	const errors = [], notes = [];
+	// line n's error: its code, values (the line added) and English (after "Line n: ")
+	const err = (n, code, args, text) => push(errors, { line: n, code, args: { line: n, ...args }, text });
+	const iface = {}, peers = [], peer_line = [];
+	let section = null, seen_interface = false, peer = null, seen = {};
+	const lines = split(replace(source, /\r\n?/g, '\n'), '\n');
+	for (let i = 0; i < length(lines); i++) {
+		const n = i + 1;
+		const line = trim(replace(lines[i], /#.*$/, ''));
+		if (line == '')
+			continue;
+		const head = match(line, /^\[[ \t]*([A-Za-z]+)[ \t]*\]$/);
+		if (head) {
+			const name = lc(head[1]);
+			seen = {};
+			if (name == 'interface') {
+				if (seen_interface)
+					err(n, 'interface_twice', {}, '[Interface] a second time');
+				seen_interface = true;
+				section = 'interface';
+			}
+			else if (name == 'peer') {
+				if (length(peers) >= PEERS_MAX) {
+					if (section != 'skip')
+						err(n, 'too_many_peers', { max: PEERS_MAX }, sprintf('More than %d peers: the rest left out', PEERS_MAX));
+					section = 'skip';
+					continue;
+				}
+				section = 'peer';
+				peer = {};
+				push(peers, peer);
+				push(peer_line, n);
+			}
+			else if (section != 'skip') {
+				err(n, 'not_section', { section: head[1] }, sprintf('[%s]: not a section of a WireGuard configuration', head[1]));
+				section = null;
+			}
+			continue;
+		}
+		if (section == 'skip')
+			continue;
+		const kv = match(line, /^([A-Za-z]+)[ \t]*=[ \t]*(.*)$/);
+		if (!kv || !section) {
+			if (section)
+				err(n, 'not_key_value', {}, 'Not “Key = value”');
+			else
+				err(n, 'outside_section', {}, 'Not in a section ([Interface] or [Peer])');
+			continue;
+		}
+		const key = lc(kv[1]), value = trim(kv[2]);
+		// keys that take a list may come again; the others once
+		if (!(key in [ 'address', 'allowedips', 'dns' ])) {
+			if (seen[key]) {
+				err(n, 'key_twice', { name: kv[1] }, sprintf('%s a second time', kv[1]));
+				continue;
+			}
+			seen[key] = true;
+		}
+		const items = () => filter(map(split(value, ','), x => trim(x)), x => x != '');
+		// (every list is of addresses or prefixes)
+		const add_to = (v, option, list) => {
+			for (let x in list)
+				if (!is_prefix(x))
+					return err(n, 'not_prefix', { name: kv[1], value: x }, sprintf('%s: “%s” is not an address or prefix', kv[1], x));
+			const all = [ ...(v[option] ?? []), ...list ];
+			if (length(all) > LIST_MAX)
+				return err(n, 'too_many', { name: kv[1], max: LIST_MAX }, sprintf('%s: more than %d', kv[1], LIST_MAX));
+			v[option] = all;
+		};
+		const key_value = (v, option) => {
+			if (!is_key(value))
+				return err(n, 'not_key', { name: kv[1] }, sprintf('%s: not a WireGuard key (44 characters of base64, ending in =)', kv[1]));
+			v[option] = value;
+		};
+		if (section == 'interface') {
+			if (key == 'privatekey')
+				key_value(iface, 'private_key');
+			else if (key == 'listenport') {
+				if (is_port(value))
+					iface.listen_port = value;
+				else
+					err(n, 'not_port', { value: value, min: 1, max: 65535 }, sprintf('ListenPort: “%s” is not a port (1–65535)', value));
+			}
+			else if (key == 'address')
+				add_to(iface, 'addresses', items());
+			else if (key == 'mtu') {
+				const m = match(value, /^[1-9][0-9]{0,3}$/) ? +value : 0;
+				if (m >= 576 && m <= 8940)
+					iface.mtu = value;
+				else
+					err(n, 'not_mtu', { value: value, min: 576, max: 8940 }, sprintf('MTU: “%s” is not from 576 to 8940', value));
+			}
+			else if (key == 'fwmark') {
+				if (lc(value) == 'off' || value == '0')
+					continue;
+				const m = match(value, /^0[xX][0-9a-fA-F]{1,8}$/) ? hex(substr(value, 2)) : match(value, /^[1-9][0-9]{0,9}$/) ? +value : -1;
+				if (m >= 1 && m <= 0xffffffff)
+					iface.fwmark = sprintf('0x%x', m);
+				else
+					err(n, 'not_mark', { value: value }, sprintf('FwMark: “%s” is not a mark (a number, or hexadecimal with 0x)', value));
+			}
+			else if (key in IGNORED)
+				push(notes, msg('conf.' + IGNORED[key][0], { line: n, name: kv[1] }, sprintf(IGNORED[key][1], n, kv[1])));
+			else
+				err(n, 'not_interface_key', { name: kv[1] }, sprintf('%s: not a key of [Interface]', kv[1]));
+			continue;
+		}
+		if (key == 'publickey')
+			key_value(peer, 'public_key');
+		else if (key == 'presharedkey')
+			key_value(peer, 'preshared_key');
+		else if (key == 'allowedips')
+			add_to(peer, 'allowed_ips', items());
+		else if (key == 'endpoint') {
+			const m = match(value, /^\[([^\]]+)\]:([0-9]+)$/) ?? match(value, /^([^: \t]+):([0-9]+)$/);
+			if (!m || !(is_address(m[1]) || is_hostname(m[1])) || (substr(value, 0, 1) == '[' && !is_ipv6(m[1])) || !is_port(m[2]))
+				err(n, 'not_endpoint', { value: value }, sprintf('Endpoint: “%s” is not host:port (an IPv6 address in [ ])', value));
+			else {
+				peer.endpoint_host = m[1];
+				peer.endpoint_port = m[2];
+			}
+		}
+		else if (key == 'persistentkeepalive') {
+			if (lc(value) == 'off')
+				continue;
+			if (match(value, /^(0|[1-9][0-9]{0,4})$/) && +value <= 65535)
+				peer.persistent_keepalive = value;
+			else
+				err(n, 'not_keepalive', { value: value, min: 0, max: 65535 }, sprintf('PersistentKeepalive: “%s” is not a number of seconds (0–65535) or off', value));
+		}
+		else
+			err(n, 'not_peer_key', { name: kv[1] }, sprintf('%s: not a key of [Peer]', kv[1]));
+	}
+	for (let i, p in peers)
+		if (!p.public_key)
+			err(peer_line[i], 'peer_without_key', {}, '[Peer] without a PublicKey');
+	if (!seen_interface && !length(peers) && !length(errors))
+		return { error: [ msg('conf.empty', {}, 'No [Interface] or [Peer]: not a WireGuard configuration') ] };
+	if (length(errors))
+		return { error: map(sort(errors, (a, b) => a.line - b.line), e => msg('conf.' + e.code, e.args, sprintf('Line %d: %s', e.line, e.text))) };
+	// each peer's allowed IPs routed through the tunnel, as wg-quick routes them
+	return { values: iface, children: map(peers, p => ({ ...p, route_allowed_ips: '1' })), notes };
+}
+
+// --- a peer's .conf: export_peer
+
+// a file name: <interface>-<peer>.conf, of safe characters
+function conf_name(iface, peer) {
+	const part = s => substr(replace(replace(s ?? '', /[^A-Za-z0-9._-]+/g, '_'), /^[._]+|_+$/g, ''), 0, 32);
+	const p = part(peer.description) || part(substr(peer.public_key ?? '', 0, 8)) || 'peer';
+	return sprintf('%s-%s.conf', part(iface) || 'wg', p);
+}
+
+// the peer (by public key) among the interface's sections in the config's
+// order: the first enabled one, else the first
+function find_peer(sections, iface, key) {
+	let found = null;
+	for (let s in sort(values(sections), (a, b) => a['.index'] - b['.index'])) {
+		if (s['.type'] != 'wireguard_' + iface || s.public_key != key)
+			continue;
+		if (s.disabled != '1')
+			return s;
+		found ??= s;
+	}
+	return found;
+}
+
+// [Interface] with the peer's private key (if the router keeps one), the
+// addresses and DNS servers given; [Peer] with the interface's public key,
+// the preshared key, the allowed IPs given (everything by default), the
+// endpoint given with the interface's listen port, the keepalive.
+// sections: the network config's, by name, as rpcd's uci get gives them.
+// Its messages' codes start export.
+function peer_conf(sections, a) {
+	const ifs = sections[a.interface];
+	const named = { interface: a.interface };
+	if (ifs?.['.type'] != 'interface')
+		return { error: msg('export.no_interface', named, sprintf('There\'s no interface %s in the settings as saved', a.interface)) };
+	if (ifs.proto != 'wireguard')
+		return { error: msg('export.not_wireguard', named, sprintf('%s isn\'t a WireGuard interface in the settings as saved', a.interface)) };
+	const peer = find_peer(sections, a.interface, a.public_key);
+	if (!peer)
+		return { error: msg('export.no_peer', named, sprintf('No peer of %s has that public key in the settings as saved', a.interface)) };
+	const pub = derive(ifs.private_key);
+	if (pub == null)
+		return { error: msg('export.no_public_key', {}, 'The interface\'s public key isn\'t known (its private key is missing, or wg couldn\'t work it out)') };
+	const notes = [];
+	const priv = is_key(peer.private_key) ? peer.private_key : null;
+	const psk = is_key(peer.preshared_key) ? peer.preshared_key : null;
+	const port = is_port(ifs.listen_port) ? ifs.listen_port : null;
+	const keep = match(peer.persistent_keepalive ?? '', /^[1-9][0-9]{0,4}$/) ? peer.persistent_keepalive : null;
+	if (!priv)
+		push(notes, msg('export.no_private_key', {}, 'The router has no private key for this peer: the configuration has none, add the peer\'s own to it.'));
+	if (a.endpoint != '' && !port)
+		push(notes, msg('export.no_listen_port', {}, 'The interface has no listen port: the configuration has no endpoint (set a listen port to give one).'));
+	const lines = [
+		'[Interface]',
+		priv ? `PrivateKey = ${priv}` : '# PrivateKey = (the peer\'s own)',
+	];
+	if (length(a.addresses))
+		push(lines, `Address = ${join(', ', a.addresses)}`);
+	if (length(a.dns))
+		push(lines, `DNS = ${join(', ', a.dns)}`);
+	push(lines, '', '[Peer]', `PublicKey = ${pub}`);
+	if (psk)
+		push(lines, `PresharedKey = ${psk}`);
+	push(lines, `AllowedIPs = ${join(', ', length(a.allowed) ? a.allowed : [ '0.0.0.0/0', '::/0' ])}`);
+	if (a.endpoint != '' && port)
+		push(lines, sprintf('Endpoint = %s:%s', index(a.endpoint, ':') >= 0 ? `[${a.endpoint}]` : a.endpoint, port));
+	if (keep)
+		push(lines, `PersistentKeepalive = ${keep}`);
+	return { text: join('\n', lines) + '\n', name: conf_name(a.interface, peer), notes };
+}
+
+function export_peer(req) {
+	const a = req.args;
+	const sid = a.ubus_rpc_session;
+	// the session the config is read as: 32 hex digits only
+	if (type(sid) != 'string' || !match(sid, /^[0-9a-f]{32}$/) || !is_section(a.interface) || !is_key(a.public_key))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// an IPv6 address as typed may come in [ ]
+	const endpoint = replace(trim(a.endpoint ?? ''), /^\[(.*)\]$/, '$1');
+	const addresses = a.addresses ?? [], dns = a.dns ?? [], allowed = a.allowed ?? [];
+	const errors = [];
+	if (!plain(endpoint) || (endpoint != '' && !is_address(endpoint) && !is_hostname(endpoint)))
+		push(errors, msg('export.endpoint.not_valid', {}, 'The router\'s address: not a host name or address'));
+	for (let l in [
+		[ addresses, is_prefix, 'export.addresses', 'The peer\'s addresses', 'an address or prefix' ],
+		[ dns, is_address, 'export.dns', 'DNS servers', 'an address' ],
+		[ allowed, is_prefix, 'export.allowed', 'Through the tunnel', 'an address or prefix' ],
+	]) {
+		const bad = list_error(l[0], l[1], l[2], l[3], l[4]);
+		if (bad)
+			push(errors, bad);
+	}
+	if (length(errors))
+		return { error: errors };
+	if (!available())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	return deferred(req, reply => {
+		// the config as the caller's session has it (its staged changes, not
+		// root's in /tmp/.uci, which a cursor of ours would read too); rpcd
+		// refuses a caller who may not read it (this hands out private keys)
+		const sent = ubus.defer('uci', 'get', { ubus_rpc_session: sid, config: 'network' }, (status, r) => {
+			try {
+				if (status == STATUS_PERMISSION_DENIED)
+					return reply(null, STATUS_PERMISSION_DENIED);
+				if (status || type(r?.values) != 'object') {
+					syslog(LOG_ERR, sprintf('%s: export: uci get network: %s', TAG, status));
+					return reply(null, STATUS_UNKNOWN_ERROR);
+				}
+				const out = peer_conf(r.values, { interface: a.interface, public_key: a.public_key, endpoint, addresses, dns, allowed });
+				if (out.error?.key == 'wireguard.export.no_public_key')
+					syslog(LOG_ERR, sprintf('%s: export: no public key for %s', TAG, a.interface));
+				reply(out.error ? { error: out.error } : out);
+			}
+			catch (e) {
+				syslog(LOG_ERR, sprintf('%s: export: %s', TAG, e));
+				reply(null, STATUS_UNKNOWN_ERROR);
+			}
+		});
+		if (!sent) {
+			syslog(LOG_ERR, sprintf('%s: uci get: %s', TAG, ubus.error()));
+			reply(null, STATUS_UNKNOWN_ERROR);
+		}
+	});
+}
+
+const methods = {
+	generate_key: { args: { ubus_rpc_session: '' }, call: generate_key },
+	generate_pair: { args: { ubus_rpc_session: '' }, call: generate_pair },
+	generate_psk: { args: { ubus_rpc_session: '' }, call: generate_psk },
+	// INVALID_ARGUMENT: not a key
+	get_public_key: { args: { private_key: '', ubus_rpc_session: '' }, call: get_public_key },
+	status: { args: { ubus_rpc_session: '' }, call: status },
+	parse_conf: { args: { text: '', ubus_rpc_session: '' }, call: parse_conf },
+	// PERMISSION_DENIED: the caller may not read the network config
+	export_peer: {
+		args: { interface: '', public_key: '', endpoint: '', addresses: [], dns: [], allowed: [], ubus_rpc_session: '' },
+		call: export_peer,
+	},
+};
+
+return { 'wireguard-sewr': methods };

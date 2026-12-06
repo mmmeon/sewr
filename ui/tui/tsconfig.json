@@ -1,0 +1,10 @@
+{
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"lib": ["es2023"],
+		"types": ["node"],
+		"jsx": "react-jsx",
+		"jsxImportSource": "react"
+	},
+	"include": ["src", "test", "build.ts", "sea.ts", "sewr-floor.ts"]
+}

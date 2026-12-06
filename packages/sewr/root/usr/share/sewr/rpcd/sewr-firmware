@@ -1,0 +1,1075 @@
+// sewr-firmware: the Firmware page's upgrade: upload an image, check
+// it, and flash it with or without the settings. Nothing the caller sends
+// becomes a path, a command or an argument to a command: the commands and
+// every path are the constants below (an image's name is a random one
+// made here, and so is a settings backup's); the caller only picks
+// "keep settings", "force", the packages' list and unchanged files, each
+// a fixed option, and which of its own uploads is the settings backup.
+//
+// upload: the image comes in chunks over /ubus (sewr.upload: uhttpd
+// takes requests of at most 64 KiB; cgi-io, LuCI's way, is part of LuCI),
+// into a file of a new random name for each upload (fw-ID.bin) in DIR,
+// under rpcd's own root-only /var/run/rpcd (refused unless both are
+// directories only root may use). The first chunk says how big the image
+// is; at most UPLOAD_MAX bytes, only if /tmp (a tmpfs, RAM) has room for
+// it with TMP_RESERVE to spare (busybox df), and only while the rest of
+// the image leaves RESERVE bytes of RAM available (MemAvailable, asked
+// before every chunk; the upgrade itself needs some). Only the session
+// that started it can add to, check, flash or discard it. An upload
+// nobody touched for IDLE_MAX s is removed (on the next call, and by a
+// timer where ucode's uloop module is there). When the plugin loads (an
+// rpcd restart or reload), every file in DIR goes but the image an
+// upgrade marker names (see below).
+//
+// check_upload: procd's `system validate_firmware_image` (fwtool's
+// signature and device checks and the target's platform_check_image, as
+// sysupgrade runs them): valid, forceable, allow_backup and each test; the
+// image's sha256 and md5 (busybox, through rpcd's file exec), to compare
+// with the download page; and what the checks printed (the same script run
+// through file exec: procd keeps its stderr to itself), e.g. which devices
+// an image is for. The verdict is kept with the upload until its next
+// chunk.
+//
+// upgrade: takes the router's host name (the page has the user type it),
+// "keep" and "force", and only an upload checked since its last chunk:
+// keep only where the check allowed a backup; force only for an image the
+// check found invalid but forceable, and an invalid one never without
+// it. Right before flashing it checks the image again (validation and
+// sha256) and refuses if anything differs from the check the page showed.
+// Then it writes MARKER (the image's name, when, keep, force, the
+// settings backup's name) and runs `/sbin/sysupgrade [-n | -k -u | -f
+// CONFIG] [--force] IMAGE` through file exec (as LuCI does; -n: don't keep
+// settings; options below): the script makes the configuration
+// backup, checks the image once more and hands over to procd's `system
+// sysupgrade` (path, backup, prefix, command, options), which stops
+// everything (rpcd included) and flashes. The answer goes out as soon as
+// the command is started: { started: true }. From then on everything
+// that would act answers { refused: 'upgrading' }, until:
+//   - sysupgrade ends with an error (it stopped before flashing): status
+//     says how (failed);
+//   - sysupgrade ended without one, or rpcd killed it (its exec timeout,
+//     30 s by default: the script waits in its call to procd once it
+//     handed over), and HANDOVER_WAIT s later this rpcd still runs and no
+//     process of procd's second stage does (STAGE2: an argument of a
+//     root process), nor the sysupgrade itself: it never handed over, and
+//     status says so (failed, code -1).
+// Options of an upgrade that keeps the settings (base-files 25.12's
+// sysupgrade): packages (-k) adds the installed packages' list,
+// /etc/backup/installed_packages.txt, to the backup the script makes
+// (sewr-backup's top says what it holds; sysupgrade fails before
+// flashing without apk's or opkg's database: refused, no_packages);
+// unchanged (-u) leaves out of that backup the files of the keep list
+// (/etc/sysupgrade.conf, /lib/upgrade/keep.d) that are the same as in
+// /rom (find's `-exec cmp -s /{} /rom/{}`; changed settings files of
+// packages are kept either way; sysupgrade exits at once without /rom:
+// refused, no_rom). Both act on that backup only: without keep the script
+// makes none, and with a settings backup (-f) it takes that archive as it
+// is, so there they are INVALID_ARGUMENT. LuCI 25.12's flash.js offers -k
+// and -u (the latter only with rootfs_data or the overlay) under keep.
+//
+// A settings backup (config, sysupgrade -f): a second upload of the
+// caller's (cfg-ID.tar.gz in DIR, at most CONFIG_MAX bytes; RAM and /tmp
+// checked as for the image, with the bytes still to come plus its full size
+// reserved: sysupgrade copies it to /tmp/sysupgrade.tgz; a settings backup
+// there also reserves the copy in an image upload's check), with config_upload, check_config and
+// discard_config as the image has upload, check_upload and discard; a new
+// image upload leaves it, and the other way round. check_config runs
+// sewr.archive's checks (what sewr-backup's restore refuses is refused
+// here: the new image's preinit, /lib/preinit/80_mount_root, extracts it
+// in / with `tar xzf` as sysupgrade -r would, the running router's files
+// standing in for the new image's) and says what of it is another
+// router's: its host name, its board (etc/board.json's model id, where the
+// backup has it: sysupgrade -b keeps it only when a keep list names it),
+// the MAC addresses its network settings set (and whether this router has
+// them), the network devices they name that this router hasn't (ports,
+// bridges' and VLANs' ports, an interface's device, old ifname), its
+// swconfig switch sections (and this router's), its radios' paths
+// (/sys/devices/PATH: a radio whose path isn't there stays down), and the
+// LAN's static address (where the router comes back). Those are read from
+// the backup's etc/config/system, network and wireless and etc/board.json,
+// only of an archive checked valid, each a file of at most SETTINGS_MAX
+// bytes: extracted (busybox tar -x of those names) into a directory of
+// DIR's, parsed by uci there, and the directory removed at once.
+// upgrade takes config (the upload's id) with keep false, only checked
+// valid since its last chunk, with outside: the paths outside /etc
+// nothing covers, exactly (sewr.archive's recheck: not_kept, outside;
+// config_unchecked when the check no longer holds), and only where the
+// image allows a backup (procd refuses one otherwise: no_backup); it runs
+// `sysupgrade [--force] -f CONFIG IMAGE` (-f sets the script's
+// SAVE_CONFIG itself). LuCI 25.12 has no -f, and its restore says nothing
+// of another router's settings.
+//
+// MARKER keeps this across an rpcd restart: a plugin that loads with one
+// is upgrading, by the same rules (the image stays, nothing else is
+// taken). procd's `system sysupgrade` isn't called directly: it takes a
+// command to run and a backup archive's path, and skips what the script
+// does first.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { access, lsdir, lstat, mkdir, readfile, realpath, rmdir, stat, unlink } from 'fs';
+import { syslog, LOG_ERR, LOG_INFO, LOG_WARNING } from 'log';
+import { connect } from 'ubus';
+import { cursor } from 'uci';
+import * as common from 'sewr.common';
+import * as uploads from 'sewr.upload';
+import * as archive from 'sewr.archive';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_TIMEOUT, STATUS_NOT_SUPPORTED, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+
+const TAG = 'sewr-firmware';
+
+const RUN_DIR = '/var/run/rpcd';
+const DIR = RUN_DIR + '/sewr-firmware';
+const MARKER = DIR + '/upgrading';
+const SYSUPGRADE = '/sbin/sysupgrade';
+const VALIDATE = '/usr/libexec/validate_firmware_image';
+const BUSYBOX = '/bin/busybox';
+// sewr.archive's paths (sewr-backup's): what lists a settings backup, the
+// PATH sysupgrade inherits, the keep list, installed packages
+const LISTER = BUSYBOX;
+const PATH = getenv('PATH') || '/usr/sbin:/usr/bin:/sbin:/bin';
+const KEEP = '/etc/sysupgrade.conf';
+const KEEP_D = '/lib/upgrade/keep.d';
+const APK_PACKAGES = '/lib/apk/packages';
+// sysupgrade -k reads one of these (fails without either), -u needs ROM
+const OPKG_INFO = '/usr/lib/opkg/info';
+const ROM = '/rom';
+// what a settings backup is compared with
+const BOARD_JSON = '/etc/board.json';
+const SYS_NET = '/sys/class/net';
+const SYS_DEVICES = '/sys/devices';
+// what says how much room /tmp has: `df -Pk RUN_DIR`
+const DF = BUSYBOX;
+const MEMINFO = '/proc/meminfo';
+// procd's object with validate_firmware_image
+const SYSTEM = 'system';
+// procd's second stage of a sysupgrade: what runs it (procd's upgraded,
+// in the RAM root) and the scripts it runs
+const STAGE2 = [ '/sbin/upgraded', '/lib/upgrade/do_stage2', '/lib/upgrade/stage2' ];
+
+const UPLOAD_MAX = 134217728; // bytes of an image
+const RESERVE = 12582912;     // bytes of RAM left available with the whole image in /tmp
+const TMP_RESERVE = 4194304;  // bytes /tmp keeps free with the whole image in it
+const IDLE_MAX = 600;         // s an upload stays untouched
+const HANDOVER_WAIT = 120;    // s after sysupgrade's command ended for procd to take over
+const MESSAGES_MAX = 2048;    // bytes of what the checks printed
+const CONFIG_MAX = 2097152;   // bytes of a settings backup (sewr-backup's limit)
+const SETTINGS_MAX = 65536;   // bytes of a settings file read of it
+const LIST_MAX = 64;          // entries of each list check_config says
+
+// an image's name in DIR, and a settings backup's
+const NAME = /^fw-[0-9a-f]{32}\.bin$/;
+const CONFIG_NAME = /^cfg-[0-9a-f]{32}\.tar\.gz$/;
+// what check_config reads of a settings backup
+const SETTINGS = [ 'etc/config/system', 'etc/config/network', 'etc/config/wireless', 'etc/board.json' ];
+
+const P = common.plugin(TAG);
+const run = P.exec;
+const deferred = P.deferred;
+// sysupgrade runs on a connection of its own that waits longer than rpcd
+// lets a command run, so rpcd's own answer (or its TIMEOUT, when it
+// killed the script) says how it ended
+const flash = connect(null, 900);
+
+const short = common.short;
+const private_dir = () => common.private_dir(RUN_DIR, DIR, TAG);
+
+// --- state
+
+const busy = common.busy_flag(120);
+const is_busy = busy.on;
+
+// MemAvailable in bytes, or null if the kernel doesn't say
+function mem_available() {
+	const m = match(readfile(MEMINFO, 8192) ?? '', /(^|\n)MemAvailable: *([0-9]+) kB/);
+	return m ? +m[2] * 1024 : null;
+}
+
+// a new image's path, or null; a new settings backup's
+function new_image() {
+	const id = common.random_id();
+	return id ? DIR + '/fw-' + id + '.bin' : null;
+}
+function new_config() {
+	const id = common.random_id();
+	return id ? DIR + '/cfg-' + id + '.tar.gz' : null;
+}
+
+// refused while the bytes still to come (needed, plus what extra(size) says
+// they take in RAM besides, size being the upload's whole size) would leave
+// less than RESERVE available
+const ram_room = extra => (needed, size) => {
+	const available = mem_available();
+	const total = needed + extra(size);
+	return available != null && available - total < RESERVE ? { refused: 'no_room', needed: total, available, reserve: RESERVE } : null;
+};
+
+// (declared first: the image's room counts the settings backup's copy)
+let config = null;
+
+// the upload (sewr.upload's; checked: the verdict check_upload found, see
+// verdict below)
+const upload = uploads.store({ path: new_image, max: UPLOAD_MAX, idle: IDLE_MAX, dir: () => private_dir(), room: ram_room(() => config.current()?.received ?? 0) });
+// the settings backup (checked: sewr.archive's remember, of a valid
+// archive); sysupgrade -f copies it to /tmp/sysupgrade.tgz, so it takes
+// its full size again beside the bytes still to come
+config = uploads.store({ path: new_config, max: CONFIG_MAX, idle: IDLE_MAX, dir: () => private_dir(), room: ram_room(size => size) });
+// sewr.archive's checks, with this plugin's paths and run
+const arc = archive.checker({ run, tag: TAG, lister: LISTER, path: PATH, keep: KEEP, keep_d: KEEP_D, packages: APK_PACKAGES, accounts: true });
+
+// once an upgrade started: { since, keep, force, image (its path), real
+// (where sysupgrade has it), config (the settings backup's path, or
+// null), exec (sysupgrade's command hasn't ended), deadline (when it
+// should have handed over to procd) }; nothing else runs meanwhile
+let after = null;
+// how the last upgrade ended here: { code, output, since (when that
+// attempt started, so a page tells it from another's) }, or null
+let failed = null;
+
+// Refusals (api/README.md, Errors; api/ubus/sewr-firmware.json lists them):
+// while an upgrade runs, anything that would act answers upgrading before
+// anything else but its arguments is checked; busy while a check or an
+// upgrade's revalidation runs
+const upgrading = () => after ? { refused: 'upgrading' } : null;
+const BUSY = { refused: 'busy', what: 'command' };
+
+// --- processes
+
+// the argument vectors of root's processes
+function root_argvs() {
+	const out = [];
+	for (let p in lsdir('/proc') ?? []) {
+		if (!match(p, /^[0-9]+$/))
+			continue;
+		const uid = match(readfile('/proc/' + p + '/status', 4096) ?? '', /\nUid:[ \t]+([0-9]+)/);
+		if (uid?.[1] != '0')
+			continue;
+		const c = readfile('/proc/' + p + '/cmdline', 4096);
+		if (c)
+			push(out, split(rtrim(c, '\x00'), '\x00'));
+	}
+	return out;
+}
+
+// procd's second stage runs (it's flashing)
+function stage2_running() {
+	for (let argv in root_argvs())
+		for (let a in argv)
+			if (index(STAGE2, a) >= 0)
+				return true;
+	return false;
+}
+
+// a sysupgrade of image runs (its first stage)
+function sysupgrade_running(image) {
+	for (let argv in root_argvs())
+		if (index(argv, SYSUPGRADE) >= 0 && index(argv, image) >= 0)
+			return true;
+	return false;
+}
+
+// --- the upgrade's latch
+
+// the upgrade didn't happen: say why, take the latch and the marker away
+function give_up(code, output) {
+	failed = { code, output, ...(after ? { since: after.since } : {}) };
+	syslog(LOG_ERR, sprintf('%s: the upgrade didn\'t happen: %s', TAG, output));
+	// the upload, checked again before another try; an image no upload
+	// has (the latch came from MARKER) goes
+	const u = upload.current(), c = config.current();
+	if (u && after && u.path == after.image)
+		u.checked = null;
+	else if (after)
+		unlink(after.image);
+	if (c && after?.config && c.path == after.config)
+		arc.forget(c);
+	else if (after?.config)
+		unlink(after.config);
+	after = null;
+	unlink(MARKER);
+}
+
+// past the deadline: procd's second stage runs, or sysupgrade still does
+// (the latch stays a while more), or it never handed over
+function settle() {
+	if (!after || after.exec || time() < after.deadline)
+		return;
+	if (stage2_running() || sysupgrade_running(after.real)) {
+		after.deadline = time() + HANDOVER_WAIT;
+		return;
+	}
+	give_up(-1, 'sysupgrade didn\'t hand over to procd within rpcd\'s exec timeout; nothing was flashed');
+}
+
+const watch_after = common.repeat(HANDOVER_WAIT * 1000 + 1000, () => {
+	settle();
+	return after != null && !after.exec;
+}, TAG + ' (the upgrade\'s handover)');
+
+// an upload untouched for IDLE_MAX s goes, file and all (not while an
+// upgrade runs)
+function expire() {
+	settle();
+	if (!after && upload.stale(time()) && !is_busy())
+		upload.drop();
+	if (!after && config.stale(time()) && !is_busy())
+		config.drop();
+}
+
+const watch = common.repeat(IDLE_MAX * 1000 + 1000, () => {
+	expire();
+	return upload.current() != null || config.current() != null;
+}, TAG + ' (the upload\'s expiry)');
+
+// a directory of DIR's and everything in it (what tar extracted there:
+// files and directories only), gone
+function remove_tree(d) {
+	if (lstat(d)?.type == 'directory') {
+		for (let n in lsdir(d) ?? [])
+			remove_tree(d + '/' + n);
+		rmdir(d);
+	}
+	else
+		unlink(d);
+}
+
+// a dotted IPv4 address as the clients take it: four octets 0-255, none
+// with a leading zero (some readers take those as octal)
+function is_ipv4(a) {
+	if (type(a) != 'string' || !match(a, /^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$/))
+		return false;
+	for (let o in split(a, '.'))
+		if (+o > 255)
+			return false;
+	return true;
+}
+
+// When the plugin loads: an upgrade MARKER names is still under way (by
+// settle's rules); every other file in DIR is from an rpcd that ran
+// before, which nobody can use now.
+if (common.root_only(lstat(RUN_DIR)) && common.root_only(lstat(DIR))) {
+	const m = common.read_json(MARKER);
+	if (m) {
+		const image = DIR + '/' + m.image;
+		const cfg = type(m.config) == 'string' && match(m.config, CONFIG_NAME) && lstat(DIR + '/' + m.config)?.type == 'file' ? DIR + '/' + m.config : null;
+		if (type(m.image) == 'string' && match(m.image, NAME) && lstat(image)?.type == 'file' && type(m.since) == 'int' && (m.config == null || cfg)) {
+			after = { since: m.since, keep: m.keep == true, force: m.force == true, image, real: realpath(image), config: cfg, lan: cfg && is_ipv4(m.lan) ? m.lan : null, exec: false, deadline: m.since + HANDOVER_WAIT };
+			syslog(LOG_WARNING, sprintf('%s: an upgrade started at %d is under way', TAG, m.since));
+		}
+		else {
+			unlink(MARKER);
+			failed = { code: -1, output: 'an upgrade marker without its image', ...(type(m.since) == 'int' ? { since: m.since } : {}) };
+		}
+	}
+	for (let f in lsdir(DIR) ?? [])
+		if (DIR + '/' + f != MARKER && !(after && (DIR + '/' + f == after.image || DIR + '/' + f == after.config)))
+			remove_tree(DIR + '/' + f);
+	if (after) {
+		settle();
+		watch_after();
+	}
+}
+
+// the caller's upload, by its id, or null
+function own(req) {
+	expire();
+	return upload.own(req);
+}
+
+// the caller's settings backup, by id, or null
+function own_config(req, id) {
+	expire();
+	return config.own(req, id);
+}
+
+// what sysupgrade -k and -u need: a package database, /rom
+const packages_db = () => stat(APK_PACKAGES)?.type == 'directory' || stat(OPKG_INFO)?.type == 'directory';
+const has_rom = () => stat(ROM)?.type == 'directory';
+
+// sysupgrade can run here
+const supported = () => access(SYSUPGRADE, 'x') && access(VALIDATE, 'x');
+// where sysupgrade has path: under /tmp (an image elsewhere it copies to
+// /tmp first: twice the RAM), or null
+const image_path = path => {
+	const p = realpath(path);
+	return p && substr(p, 0, 5) == '/tmp/' ? p : null;
+};
+
+// --- what a settings backup says of the router it came from
+
+const MAC = /^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$/;
+const cut = l => slice(l, 0, LIST_MAX);
+// a uci list, or an option of space-separated words (old ifname)
+const words = v => type(v) == 'array' ? filter(v, w => type(w) == 'string') : type(v) == 'string' ? filter(split(trim(v), /[ \t]+/), w => w != '') : [];
+const sections = (cfg, t) => filter(values(cfg ?? {}), sec => type(sec) == 'object' && sec['.type'] == t);
+const plain = v => type(v) == 'string' && v != '' && length(v) <= 256 && common.control_free(v);
+
+// this router's network devices and their MAC addresses (lower case)
+function net_here() {
+	const names = {}, macs = {};
+	for (let n in lsdir(SYS_NET) ?? []) {
+		names[n] = true;
+		const a = lc(trim(readfile(SYS_NET + '/' + n + '/address', 64) ?? ''));
+		if (match(a, MAC))
+			macs[a] = true;
+	}
+	return { names, macs };
+}
+
+// board.json's model id, or null
+function board_id(text) {
+	let j = null;
+	try {
+		j = json(text ?? 'null');
+	}
+	catch (e) {
+		j = null;
+	}
+	return plain(j?.model?.id) ? j.model.id : null;
+}
+
+// a radio's path under SYS_DEVICES is there (a relative path without . or
+// .. names)
+function radio_here(path) {
+	for (let n in split(path, '/'))
+		if (n == '' || n == '.' || n == '..')
+			return false;
+	return lstat(SYS_DEVICES + '/' + path) != null;
+}
+
+// What the backup's settings (uci's get_all of its system, network and
+// wireless, its board.json's text; null where it has none) say of the
+// router it came from, beside this one: { hostname, board, router_board,
+// macs: [{ section, mac, here }], devices (names it uses this router
+// hasn't), switch, router_switch, radios: [{ section, path, here }], lan }
+function settings_of(sys, net, wifi, board_text) {
+	const here = net_here();
+	const name = sections(sys, 'system')[0]?.hostname;
+	// device names the backup defines, its interfaces (a protocol's device
+	// can be named after one: pppoe-wan, br-lan of an old bridge), and the
+	// names it uses
+	const defined = {}, ifaces = {}, used = [];
+	for (let sec in sections(net, 'device'))
+		if (plain(sec.name))
+			defined[sec.name] = true;
+	for (let n, sec in net ?? {})
+		if (sec?.['.type'] == 'interface')
+			ifaces[n] = true;
+	const use = d => {
+		if (plain(d) && index(used, d) < 0)
+			push(used, d);
+	};
+	for (let sec in sections(net, 'device'))
+		for (let d in [ ...words(sec.ports), ...words(sec.ifname) ])
+			use(d);
+	for (let sec in sections(net, 'bridge-vlan'))
+		for (let d in words(sec.ports))
+			use(split(d, ':')[0]);
+	for (let sec in sections(net, 'interface')) {
+		use(sec.device);
+		for (let d in words(sec.ifname))
+			use(d);
+	}
+	const known = d => here.names[d] || defined[d];
+	const devices = filter(used, d => {
+		if (known(d) || substr(d, 0, 1) == '@' || ifaces[d])
+			return false;
+		const p = match(d, /^[a-z0-9]+-(.+)$/);
+		if (p && ifaces[p[1]])
+			return false;
+		// a VLAN (base.VID) or an alias (base:N) of a device that's there
+		const b = match(d, /^(.+)[.:][0-9]+$/);
+		return !(b && known(b[1]));
+	});
+	const macs = [];
+	for (let n, sec in net ?? {})
+		if (type(sec?.macaddr) == 'string' && match(sec.macaddr, MAC)) {
+			const mac = lc(replace(sec.macaddr, /-/g, ':'));
+			push(macs, { section: n, mac, here: here.macs[mac] == true });
+		}
+	const radios = [];
+	for (let n, sec in wifi ?? {})
+		if (sec?.['.type'] == 'wifi-device' && plain(sec.path))
+			push(radios, { section: n, path: sec.path, here: radio_here(sec.path) });
+	const has_switch = cfg => length(sections(cfg, 'switch')) + length(sections(cfg, 'switch_vlan')) > 0;
+	// the LAN's static address: the first of ipaddr (an option or a list,
+	// with or without a /prefix)
+	const lan = net?.lan, addr = lan?.proto == 'static' ? split(words(lan.ipaddr)[0] ?? '', '/')[0] : null;
+	return {
+		hostname: plain(name) ? name : null,
+		board: board_id(board_text),
+		router_board: board_id(readfile(BOARD_JSON, SETTINGS_MAX)),
+		macs: cut(macs), devices: cut(devices),
+		switch: has_switch(net), router_switch: has_switch(cursor().get_all('network')),
+		radios: cut(radios),
+		lan: is_ipv4(addr) ? addr : null,
+	};
+}
+
+// What check_config says of the settings in the gzip tar at path (info:
+// its listing, valid): its SETTINGS files that are there extracted into a
+// directory of DIR's, read by uci, and that directory removed: cb(settings)
+function read_settings(path, info, cb, reply) {
+	const names = [];
+	for (let f in info.files)
+		if (index(SETTINGS, f.path) >= 0 && f.type == 'file' && f.size <= SETTINGS_MAX)
+			push(names, f.path);
+	const id = common.random_id();
+	if (!id)
+		return cb(null);
+	const d = DIR + '/cfg-' + id + '.d';
+	if (!length(names) || !mkdir(d, 0700))
+		return cb(length(names) ? null : settings_of(null, null, null, null));
+	run(reply, LISTER, [ 'tar', '-xzf', path, '-C', d, ...names ], (status, r) => {
+		let out = null;
+		try {
+			if (!status && r?.code == 0) {
+				const u = cursor(d + '/etc/config', d + '/delta');
+				const has = f => index(names, 'etc/config/' + f) >= 0;
+				out = settings_of(has('system') ? u.get_all('system') : null, has('network') ? u.get_all('network') : null,
+					has('wireless') ? u.get_all('wireless') : null, index(names, 'etc/board.json') >= 0 ? readfile(d + '/etc/board.json', SETTINGS_MAX) : null);
+			}
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('%s: reading a settings backup: %s', TAG, e));
+			out = null;
+		}
+		remove_tree(d);
+		cb(out);
+	});
+}
+
+// --- checking an image
+
+// procd's call on this plugin's connection: cb(status, data) once; a
+// throw in cb is logged and answers reply (ucode drops what a deferred
+// call's reply callback throws, unlogged, and the request would wait for
+// rpcd's timeout with busy set)
+function system_call(reply, method, args, cb) {
+	let done = false;
+	const finish = (status, data) => {
+		if (done)
+			return;
+		done = true;
+		try {
+			cb(status, data);
+		}
+		catch (e) {
+			syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+			reply(null, STATUS_UNKNOWN_ERROR);
+		}
+	};
+	try {
+		if (!P.ubus.defer(SYSTEM, method, args, finish)) {
+			syslog(LOG_ERR, sprintf('%s: %s %s: %s', TAG, SYSTEM, method, P.ubus.error()));
+			finish(STATUS_UNKNOWN_ERROR);
+		}
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+		finish(STATUS_UNKNOWN_ERROR);
+	}
+}
+
+// the hash busybox's sum applet (sha256sum, md5sum) prints for path:
+// cb(hex) or cb(null)
+function hash(reply, applet, path, hexlen, cb) {
+	run(reply, BUSYBOX, [ applet, path ], (status, r) => {
+		const m = !status && r?.code == 0 ? match(r.stdout ?? '', /^([0-9a-f]+)  /) : null;
+		cb(m && length(m[1]) == hexlen ? m[1] : null);
+	});
+}
+
+// what the checks printed: the lines, without control characters, at
+// most MESSAGES_MAX bytes
+function messages(s) {
+	let out = [];
+	for (let l in split(s ?? '', '\n')) {
+		l = trim(replace(l, /[[:cntrl:]]/g, ' '));
+		if (l != '')
+			push(out, l);
+	}
+	return substr(join('\n', out), 0, MESSAGES_MAX);
+}
+
+// The verdict on the image at path: cb({ size, sha256, valid, forceable,
+// allow_backup, tests: [{ name, passed }] }, plus md5 and messages when
+// full), or cb(null, status). Validation, hashes and messages run at once.
+function verdict(path, full, cb, reply) {
+	const s = lstat(path);
+	if (s?.type != 'file')
+		return cb(null, STATUS_NOT_FOUND);
+	const v = { size: s.size };
+	let left = full ? 4 : 2, status = 0;
+	const done = () => {
+		if (--left > 0)
+			return;
+		if (status)
+			return cb(null, status);
+		// still the same file (nothing wrote it meanwhile)
+		if (lstat(path)?.size != v.size)
+			return cb(null, STATUS_NOT_FOUND);
+		cb(v);
+	};
+	system_call(reply, 'validate_firmware_image', { path }, (st, r) => {
+		if (st || type(r?.valid) != 'bool' || type(r?.forceable) != 'bool') {
+			syslog(LOG_ERR, sprintf('%s: %s validate_firmware_image failed (%s)', TAG, SYSTEM, st || 'no verdict'));
+			status = st == STATUS_TIMEOUT ? STATUS_TIMEOUT : STATUS_UNKNOWN_ERROR;
+		}
+		else {
+			v.valid = r.valid;
+			v.forceable = r.forceable;
+			// allow_backup came later than the others; missing: allowed
+			v.allow_backup = r.allow_backup != false;
+			v.tests = [];
+			for (let k, t in r.tests ?? {})
+				if (type(t) == 'bool')
+					push(v.tests, { name: k, passed: t });
+		}
+		done();
+	});
+	hash(reply, 'sha256sum', path, 64, h => {
+		if (!h && !status)
+			status = STATUS_UNKNOWN_ERROR;
+		v.sha256 = h;
+		done();
+	});
+	if (!full)
+		return;
+	hash(reply, 'md5sum', path, 32, h => {
+		v.md5 = h;
+		done();
+	});
+	run(reply, VALIDATE, [ path ], (st, r) => {
+		v.messages = st ? '' : messages(r?.stderr);
+		done();
+	});
+}
+
+// what the checked verdict v says to an upgrade with keep and force:
+// null (go ahead) or the refusal
+function refusal(v, keep, force) {
+	if (keep && !v.allow_backup)
+		return { refused: 'no_backup' };
+	if (force && (v.valid || !v.forceable))
+		return { refused: 'force_refused' };
+	if (!v.valid && !force)
+		return { refused: 'invalid', forceable: v.forceable };
+	return null;
+}
+
+const same = (a, b) => a.size == b.size && a.sha256 == b.sha256 && a.valid == b.valid && a.forceable == b.forceable && a.allow_backup == b.allow_backup;
+
+// /tmp's free bytes (df -Pk): cb(bytes), or cb(null) if df doesn't say
+function tmp_free(reply, cb) {
+	run(reply, DF, [ 'df', '-Pk', RUN_DIR ], (status, r) => {
+		const l = split(trim(r?.stdout ?? ''), '\n');
+		const m = !status && r?.code == 0 && length(l) == 2 ? match(l[1], /^[^ ]+ +[0-9]+ +[0-9]+ +([0-9]+) /) : null;
+		cb(m ? +m[1] * 1024 : null);
+	});
+}
+
+// --- methods
+
+// a deferred method's reply that also frees busy (an error in a callback
+// answers through it too)
+const freeing = reply => (data, st) => {
+	busy.clear();
+	reply(data, st);
+};
+
+function info(req) {
+	expire();
+	return { hostname: common.hostname(), supported: supported(), upgrading: after != null, now: time(), packages: packages_db(), rom: has_rom() };
+}
+
+// sewr.upload's, with the RAM: what's available, and what has to stay so;
+// config: the settings backup's
+function upload_info(req) {
+	expire();
+	const ci = config.info(req);
+	return {
+		...upload.info(req), reserve: RESERVE, mem_available: mem_available(),
+		config: { max: ci.max, ...(ci.upload ? { upload: ci.upload } : {}), ...(ci.other_upload ? { other_upload: ci.other_upload } : {}) },
+	};
+}
+
+// A chunk of the image (store upload) or of the settings backup (store
+// config, factor 2: sysupgrade copies it)
+function chunk(req, store, max, factor) {
+	const c = store.parse(req);
+	expire();
+	if (!c)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return upgrading();
+	if (is_busy())
+		return BUSY;
+	// to: the request a status goes to (the deferred reply's, past df)
+	const add = (to) => {
+		const r = store.add(to ?? req, c);
+		if (r?.id)
+			watch();
+		return r;
+	};
+	if (c.offset)
+		return add();
+	// a new file: /tmp has to have room for all of it
+	if (store == upload)
+		failed = null;
+	if (req.args.size > max)
+		return add();
+	return deferred(req, reply => tmp_free(reply, free => {
+		// as before df: an upgrade or a check may have started meanwhile
+		if (after)
+			return reply(upgrading());
+		if (is_busy())
+			return reply(BUSY);
+		// the upload this one replaces frees its room
+		const available = free == null ? null : free + (store.current()?.received ?? 0);
+		// an image upload leaves room for the copy sysupgrade makes of the settings backup there
+		const needed = req.args.size * factor + (store == upload ? config.current()?.received ?? 0 : 0);
+		if (available != null && available - needed < TMP_RESERVE) {
+			store.drop();
+			return reply({ refused: 'no_room', tmp: true, needed, available, reserve: TMP_RESERVE });
+		}
+		// add() answers a status itself and returns null then: through the
+		// deferred reply, which answers once
+		const r = add({ args: req.args, reply: (data, st) => reply(data, st) });
+		if (r != null)
+			reply(r);
+	}));
+}
+
+function check_upload(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return upgrading();
+	const u = own(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	if (is_busy())
+		return BUSY;
+	const part = upload.incomplete(u);
+	if (part)
+		return part;
+	busy.set();
+	u.used = time();
+	u.checked = null;
+	return deferred(req, done => {
+		const reply = freeing(done);
+		verdict(u.path, true, (v, st) => {
+			if (st)
+				return reply(null, st);
+			if (upload.current() == u && lstat(u.path)?.size == u.received && v.size == u.received)
+				u.checked = { size: v.size, sha256: v.sha256, valid: v.valid, forceable: v.forceable, allow_backup: v.allow_backup };
+			reply(v);
+		}, reply);
+	});
+}
+
+function check_config(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return upgrading();
+	const u = own_config(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	if (is_busy())
+		return BUSY;
+	const part = config.incomplete(u);
+	if (part)
+		return part;
+	busy.set();
+	u.used = time();
+	arc.forget(u);
+	return deferred(req, done => {
+		const reply = freeing(done);
+		// the new image's preinit extracts it, not this router's sysupgrade
+		// -r: whichever tar rpcd's PATH has, the listing is busybox's
+		arc.inspect(u.path, false, (info, st) => {
+			if (st || info?.valid != true) {
+				if (!st && config.current() == u && lstat(u.path)?.size == u.received)
+					arc.remember(u, info);
+				return reply(info, st);
+			}
+			read_settings(u.path, info, settings => {
+				// still the same upload (nothing was added while it was read)
+				if (config.current() == u && lstat(u.path)?.size == u.received) {
+					arc.remember(u, info);
+					// where the router comes back (status says it once it's flashing)
+					u.lan = settings?.lan;
+				}
+				reply({ ...info, settings });
+			}, reply);
+		}, reply);
+	});
+}
+
+function discard_config(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return upgrading();
+	if (!own_config(req))
+		return fail(req, STATUS_NOT_FOUND);
+	if (is_busy())
+		return BUSY;
+	config.drop();
+	syslog(LOG_INFO, sprintf('%s: discarded an uploaded settings backup', TAG));
+	return { discarded: true };
+}
+
+function upgrade(req) {
+	// keep required (absent mustn't mean erasing the settings, the opposite
+	// of sysupgrade's default); force, packages, unchanged: absent is
+	// false; config: the caller's settings backup, with keep false;
+	// packages and unchanged only with keep
+	const name = req.args.hostname, keep = req.args.keep, force = req.args.force ?? false;
+	const packages = req.args.packages ?? false, unchanged = req.args.unchanged ?? false, cid = req.args.config, confirmed = req.args.outside;
+	if (type(req.args.id) != 'string' || type(name) != 'string' || name == '' || type(keep) != 'bool' || type(force) != 'bool'
+		|| type(packages) != 'bool' || type(unchanged) != 'bool' || (cid != null && type(cid) != 'string') || !archive.paths_ok(confirmed)
+		|| ((packages || unchanged) && !keep) || (cid != null && keep) || (confirmed != null && cid == null))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return upgrading();
+	const u = own(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	if (name != common.hostname())
+		return { refused: 'hostname' };
+	if (is_busy())
+		return BUSY;
+	const c = u.checked;
+	if (!c)
+		return { refused: 'unchecked' };
+	// the image takes a backup: kept settings, or the settings backup's
+	const no = refusal(c, keep || cid != null, force);
+	if (no)
+		return no;
+	if (packages && !packages_db())
+		return { refused: 'no_packages' };
+	if (unchanged && !has_rom())
+		return { refused: 'no_rom' };
+	let cfg = null;
+	if (cid != null) {
+		cfg = own_config(req, cid);
+		if (!cfg)
+			return { refused: 'config_gone' };
+		const again = arc.recheck(cfg, confirmed);
+		if (again)
+			return again.refused == 'unchecked' ? { refused: 'config_unchecked' } : again;
+	}
+	const real = image_path(u.path);
+	if (!supported() || !real)
+		return fail(req, STATUS_NOT_SUPPORTED);
+	busy.set();
+	u.used = time();
+	if (cfg)
+		cfg.used = time();
+	const cfg_size = cfg?.received;
+	return deferred(req, done => {
+		const reply = freeing(done);
+		verdict(u.path, false, (v, st) => {
+			// the revalidation's call to procd timed out: nothing was
+			// flashed (a TIMEOUT status would read as "it may be")
+			if (st == STATUS_TIMEOUT)
+				return reply({ refused: 'timeout' });
+			if (st)
+				return reply(null, st);
+			// the image is still what the page showed: the same upload, not
+			// added to, the same bytes and the same verdict
+			if (upload.current() != u || u.checked != c || lstat(u.path)?.size != c.size || !same(v, c)) {
+				if (upload.current() == u)
+					u.checked = null;
+				syslog(LOG_WARNING, sprintf('%s: not upgrading: the image changed since it was checked', TAG));
+				return reply({ refused: 'image_changed' });
+			}
+			const again = refusal(v, keep || cfg != null, force);
+			if (again)
+				return reply(again);
+			// the settings backup is still the one checked
+			if (cfg && (config.current() != cfg || !cfg.checked || lstat(cfg.path)?.size != cfg_size))
+				return reply({ refused: 'config_unchecked' });
+
+			// the latch, kept in MARKER too (an rpcd restart keeps it)
+			const since = time();
+			const lan = cfg && type(cfg.lan) == 'string' ? cfg.lan : null;
+			const mark = { image: substr(u.path, length(DIR) + 1), since, keep, force, ...(cfg ? { config: substr(cfg.path, length(DIR) + 1) } : {}), ...(lan ? { lan } : {}) };
+			if (!common.write_text(MARKER, sprintf('%J\n', mark), 0600)) {
+				syslog(LOG_ERR, sprintf('%s: can\'t write %s; not upgrading', TAG, MARKER));
+				return reply(null, STATUS_UNKNOWN_ERROR);
+			}
+			const latch = { since, keep, force, image: u.path, real, config: cfg?.path, lan, exec: true, deadline: null };
+			after = latch;
+			failed = null;
+			const settings = keep ? [ ...(packages ? [ '-k' ] : []), ...(unchanged ? [ '-u' ] : []) ] : cfg ? [ '-f', cfg.path ] : [ '-n' ];
+			const argv = [ ...settings, ...(force ? [ '--force' ] : []), real ];
+			syslog(LOG_WARNING, sprintf('%s: upgrading the firmware (%s, %d bytes, sha256 %s): %s %s', TAG,
+				keep ? 'keeping settings' : cfg ? 'with a settings backup' : 'without settings', v.size, v.sha256, SYSUPGRADE, join(' ', argv)));
+			let answered = false;
+			run(reply, SYSUPGRADE, argv, (status, r) => {
+				if (after != latch)
+					return;
+				// rpcd killed the script after its exec timeout (TIMEOUT), or
+				// it ended without an error: handed over to procd, or not;
+				// procd's second stage stops rpcd soon if it did
+				if (status == STATUS_TIMEOUT || (!status && r?.code == 0)) {
+					latch.exec = false;
+					latch.deadline = time() + HANDOVER_WAIT;
+					watch_after();
+					return;
+				}
+				// procd's second stage runs after all (the script's call to
+				// procd failed as it took over): it's flashing
+				if (stage2_running()) {
+					latch.exec = false;
+					latch.deadline = time() + HANDOVER_WAIT;
+					watch_after();
+					return;
+				}
+				const out = short(r?.stderr) || short(r?.stdout) || (status ? sprintf('file exec failed (%d)', status) : 'sysupgrade failed');
+				give_up(status ? -1 : r?.code, out);
+				if (!answered) {
+					answered = true;
+					reply({ started: false, failed: true, output: out });
+				}
+			}, flash);
+			if (!answered) {
+				answered = true;
+				// answered at once: sysupgrade stops rpcd and uhttpd soon
+				reply({ started: true, keep, force, config: cfg != null, since, now: since });
+			}
+		}, reply);
+	});
+}
+
+function status(req) {
+	expire();
+	return {
+		upgrading: after != null,
+		now: time(),
+		...(after ? { since: after.since, keep: after.keep, config: after.config != null, ...(after.lan ? { lan: after.lan } : {}) } : {}),
+		...(failed ? { failed } : {}),
+	};
+}
+
+function discard(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return upgrading();
+	if (!own(req))
+		return fail(req, STATUS_NOT_FOUND);
+	if (is_busy())
+		return BUSY;
+	upload.drop();
+	syslog(LOG_INFO, sprintf('%s: discarded an uploaded image', TAG));
+	return { discarded: true };
+}
+
+const methods = {
+	// { hostname (what upgrade takes), supported, upgrading, now (this
+	// router's time, to compare status's with) }
+	info: {
+		args: { ubus_rpc_session: '' },
+		call: info,
+	},
+
+	// { max, chunk, idle, reserve, mem_available, upload?: { id, received,
+	// size, checked } (the caller's), other_upload?: { received } (another
+	// session's: the RAM it takes, which a new upload frees), config: { max,
+	// upload?, other_upload? } (the settings backup's, the same way) }
+	upload_info: {
+		args: { ubus_rpc_session: '' },
+		call: upload_info,
+	},
+
+	// A chunk of an image: offset 0 (with size, the whole image's bytes)
+	// starts a new one, any other adds to upload id at its end. { id,
+	// received, max }, { refused: 'too_big', max }, { refused: 'no_room', needed,
+	// available, reserve } (RAM; with tmp: true, /tmp; the upload is
+	// gone), { refused: 'busy' | 'upgrading' }. INVALID_ARGUMENT: not
+	// base64 of 1 to 36 KiB, not at the end or past size, no session;
+	// NOT_FOUND: not this session's upload
+	upload: {
+		args: { id: '', offset: 0, size: 0, data: '', ubus_rpc_session: '' },
+		call: req => chunk(req, upload, UPLOAD_MAX, 1),
+	},
+
+	// A chunk of a settings backup, as upload's (at most CONFIG_MAX bytes;
+	// no_room reserves the rest plus its full size, for the copy), apart from the image
+	config_upload: {
+		args: { id: '', offset: 0, size: 0, data: '', ubus_rpc_session: '' },
+		call: req => chunk(req, config, CONFIG_MAX, 2),
+	},
+
+	// What settings backup id holds, as sewr-backup's check_upload says it
+	// ({ size, files, rejected, kept, outside, valid }, or { size, invalid,
+	// detail? }), with settings (a valid one's: what of it is another
+	// router's, or null when it couldn't be read); { refused: 'incomplete',
+	// received, size }, 'busy', 'upgrading'
+	check_config: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: check_config,
+	},
+
+	// Removes settings backup id: { discarded: true }, or { refused: 'busy'
+	// | 'upgrading' }
+	discard_config: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: discard_config,
+	},
+
+	// The image's verdict: { size, sha256, md5, valid, forceable,
+	// allow_backup, tests: [{ name, passed }], messages }, or { refused:
+	// 'incomplete', received, size }, 'busy', 'upgrading'
+	check_upload: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: check_upload,
+	},
+
+	// Flashes upload id (checked since its last chunk), given the router's
+	// host name, keep (settings; required), force, packages (-k) and
+	// unchanged (-u; both with keep only), and config (a settings backup's
+	// id, keep false) with outside (its paths outside /etc nothing covers):
+	// { started: true, keep, force, config, since (when it started: status
+	// says it of the attempt), now },
+	// { started: false, failed: true, output } (sysupgrade stopped before
+	// flashing), or { refused: … }: upgrading, hostname (another name),
+	// busy, unchecked, image_changed (the image or its verdict differs from
+	// the check), no_backup (keep, but the image doesn't allow it),
+	// force_refused (force for an image that's valid or not forceable),
+	// invalid (with forceable), timeout (the revalidation didn't answer:
+	// nothing flashed), no_packages, no_rom, config_gone, config_unchecked,
+	// not_kept and outside (with paths). NOT_SUPPORTED: no sysupgrade here; TIMEOUT
+	// (rpcd's): it may be upgrading, ask status. api/ubus/sewr-firmware.json
+	// has every reply.
+	upgrade: {
+		args: { id: '', hostname: '', keep: false, force: false, packages: false, unchanged: false, config: '', outside: [], ubus_rpc_session: '' },
+		call: upgrade,
+	},
+
+	// { upgrading, now, since?, keep?, config?, lan? (the settings backup's
+	// LAN address, where it says one), failed?: { code, output, since? } }
+	// (how the last upgrade started here ended, if it didn't happen; since:
+	// when that attempt started; now: this router's time, to compare)
+	status: {
+		args: { ubus_rpc_session: '' },
+		call: status,
+	},
+
+	// Removes upload id: { discarded: true }, or { refused: 'busy' |
+	// 'upgrading' }
+	discard: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: discard,
+	},
+};
+
+return { 'sewr-firmware': methods };

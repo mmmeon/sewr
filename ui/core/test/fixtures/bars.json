@@ -1,0 +1,47 @@
+{
+	"sewr": 2,
+	"id": "bars",
+	"sources": {
+		"mounts": { "object": "bars-sewr", "method": "get_mounts", "parse": { "as": "json", "path": ["mounts"] } },
+		"channels": { "object": "bars-sewr", "method": "get_channels", "parse": { "as": "json", "path": ["channels"] } },
+		"traffic": { "object": "bars-sewr", "method": "get_traffic", "parse": { "as": "json", "path": ["hosts"] } }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Bars",
+			"blocks": [
+				{
+					"type": "bars", "title": "Storage", "source": "mounts", "category": "mount",
+					"series": [{ "field": "used", "label": "Used" }], "format": "percent"
+				},
+				{
+					"type": "bars", "title": "Channels", "source": "channels", "category": "channel", "order": "source",
+					"series": [{ "field": "networks", "label": "Networks" }], "top": 24,
+					"note": "Networks on each 20 MHz channel."
+				},
+				{
+					"type": "bars", "title": "Traffic per host", "source": "traffic", "category": "host",
+					"labels": { "": "Unknown" },
+					"series": [{ "field": "rx", "label": "Down" }, { "field": "tx", "label": "Up" }],
+					"format": "bytes", "shape": "parts", "top": 3
+				},
+				{
+					"type": "bars", "title": "Down and up", "source": "traffic", "category": "host",
+					"labels": { "": "Unknown" },
+					"series": [{ "field": "rx", "label": "Down" }, { "field": "tx", "label": "Up" }],
+					"format": "bytes", "top": 3
+				}
+			]
+		},
+		{
+			"slot": "status.card", "id": "storage", "title": "Storage",
+			"blocks": [
+				{
+					"type": "bars", "source": "mounts", "category": "mount",
+					"series": [{ "field": "used", "label": "Used" }], "format": "percent", "top": 4
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,29 @@
+#
+# A template for a sewr-app-* package in a feed of your own: copy the
+# directory, rename this file to Makefile, and rename the
+# directory and the ids (see README.md). MIT (LICENSE).
+#
+
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=sewr-app-example
+PKG_VERSION:=0.1.0
+PKG_RELEASE:=1
+PKG_LICENSE:=MIT
+PKG_LICENSE_FILES:=LICENSE
+
+SEWR_TITLE:=Clock on sewr
+# sewr with sewr-ext and the guards named; no sewr-web older than the
+# first whose checker knows everything the definition uses; what the
+# plugin needs (ucode's fs, uci, ubus and log modules come with sewr)
+SEWR_DEPENDS:=sewr (>=0.1.0), !sewr-web (<0.1.0)
+define SEWR_DESCRIPTION
+  The router's clock and setting it now from its NTP servers, as a sewr
+  page (a definition in /usr/share/sewr/ext.d), its ACL group and its
+  rpcd plugin, example-sewr.
+endef
+
+# sewr's rules and checks, from sewr's feed (added to the SDK as `sewr`)
+include $(TOPDIR)/feeds/sewr/sewr.mk
+
+$(eval $(call BuildPackage,$(PKG_NAME)))

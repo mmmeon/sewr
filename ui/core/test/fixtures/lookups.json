@@ -1,0 +1,48 @@
+{
+	"sewr": 2,
+	"id": "lookups",
+	"sources": {
+		"leases": { "object": "lookups-sewr", "method": "get_leases", "parse": { "as": "json", "path": ["leases"] } },
+		"flows": { "object": "lookups-sewr", "method": "get_flows", "parse": { "as": "json", "path": ["flows"] } },
+		"status": { "object": "lookups-sewr", "method": "get_status", "parse": { "as": "json", "path": [] } }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Lookups",
+			"blocks": [
+				{
+					"type": "values", "title": "Status", "source": "status",
+					"items": [
+						{ "label": "Gateway", "field": "gateway", "lookup": { "source": "leases", "key": "ip", "value": "hostname" } },
+						{ "label": "Uplink", "field": "uplink" }
+					]
+				},
+				{
+					"type": "table", "title": "Flows", "source": "flows",
+					"columns": [
+						{ "label": "From", "field": "src", "lookup": { "source": "leases", "key": "ip", "value": "hostname" } },
+						{ "label": "To", "field": "dst", "lookup": { "source": "leases", "key": "ip", "value": "hostname" } },
+						{ "label": "Port", "field": "port", "format": "number" },
+						{ "label": "Sent", "field": "sent", "format": "bytes" }
+					],
+					"filter": true,
+					"sort": true,
+					"groupBy": { "field": "src", "label": "Per host", "sum": ["sent"], "count": "Flows" }
+				}
+			]
+		},
+		{
+			"slot": "status.card", "id": "flows", "title": "Flows",
+			"blocks": [
+				{
+					"type": "table", "source": "flows",
+					"columns": [
+						{ "label": "From", "field": "src", "lookup": { "source": "leases", "key": "ip", "value": "hostname" } },
+						{ "label": "Sent", "field": "sent", "format": "bytes" }
+					]
+				}
+			]
+		}
+	]
+}

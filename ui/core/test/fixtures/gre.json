@@ -1,0 +1,21 @@
+{
+	"sewr": 2,
+	"id": "gre",
+	"guards": {
+		"handler": { "file": "/lib/netifd/proto/gre.sh" }
+	},
+	"contribute": [
+		{
+			"slot": "interfaces.proto", "when": ["handler"],
+			"proto": "gre", "label": "GRE tunnel", "device": "own",
+			"fields": [
+				{ "option": "ipaddr", "label": "Local address", "type": "text", "validate": "ipv4", "help": "This end's, on the uplink" },
+				{ "option": "peeraddr", "label": "Remote address", "type": "text", "required": true, "validate": "ipv4" },
+				{ "option": "mtu", "label": "MTU", "type": "number", "min": 576, "max": 9000, "placeholder": "1280" },
+				{ "option": "ttl", "label": "TTL", "type": "number", "min": 1, "max": 255, "depends": [{ "mtu": { "not": [""] } }] },
+				{ "option": "metric", "label": "Metric", "type": "number" }
+			],
+			"summary": ["peeraddr"]
+		}
+	]
+}

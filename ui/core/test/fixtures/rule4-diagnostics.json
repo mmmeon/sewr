@@ -1,0 +1,68 @@
+{
+	"sewr": 2,
+	"id": "rule4-diagnostics",
+	"sources": {
+		"tools": { "object": "rule4-diagnostics-sewr", "method": "get_tools", "parse": { "as": "json", "path": ["tools"] } }
+	},
+	"actions": {
+		"ping": {
+			"label": "Ping (IPv4)…",
+			"call": { "object": "rule4-diagnostics-sewr", "method": "run", "params": { "tool": "ping", "target": { "field": "target" } } },
+			"fields": [{ "name": "target", "label": "Host name or address", "type": "text", "validate": "host", "placeholder": "e.g. openwrt.org or 192.168.1.10", "required": true }],
+			"needs": ["tools"],
+			"unavailable": "This router has none of the tools (ping, traceroute, nslookup).",
+			"reply": "show"
+		},
+		"ping6": {
+			"label": "Ping (IPv6)…",
+			"call": { "object": "rule4-diagnostics-sewr", "method": "run", "params": { "tool": "ping6", "target": { "field": "target" } } },
+			"fields": [{ "name": "target", "label": "Host name or address", "type": "text", "validate": "host", "placeholder": "e.g. openwrt.org or 2001:db8::1", "required": true }],
+			"needs": ["tools"],
+			"unavailable": "This router has none of the tools (ping, traceroute, nslookup).",
+			"reply": "show"
+		},
+		"traceroute": {
+			"label": "Traceroute (IPv4)…",
+			"call": { "object": "rule4-diagnostics-sewr", "method": "run", "params": { "tool": "traceroute", "target": { "field": "target" } } },
+			"fields": [{ "name": "target", "label": "Host name or address", "type": "text", "validate": "host", "placeholder": "e.g. openwrt.org or 192.168.1.10", "required": true }],
+			"needs": ["tools"],
+			"unavailable": "This router has none of the tools (ping, traceroute, nslookup).",
+			"reply": "show"
+		},
+		"traceroute6": {
+			"label": "Traceroute (IPv6)…",
+			"call": { "object": "rule4-diagnostics-sewr", "method": "run", "params": { "tool": "traceroute6", "target": { "field": "target" } } },
+			"fields": [{ "name": "target", "label": "Host name or address", "type": "text", "validate": "host", "placeholder": "e.g. openwrt.org or 2001:db8::1", "required": true }],
+			"needs": ["tools"],
+			"unavailable": "This router has none of the tools (ping, traceroute, nslookup).",
+			"reply": "show"
+		},
+		"nslookup": {
+			"label": "DNS lookup…",
+			"call": { "object": "rule4-diagnostics-sewr", "method": "run", "params": { "tool": "nslookup", "target": { "field": "target" } } },
+			"fields": [{ "name": "target", "label": "Host name or address", "type": "text", "validate": "host", "placeholder": "e.g. openwrt.org", "required": true }],
+			"needs": ["tools"],
+			"unavailable": "This router has none of the tools (ping, traceroute, nslookup).",
+			"reply": "show"
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Ping and trace",
+			"group": "Network",
+			"blocks": [
+				{
+					"type": "table", "title": "Tools", "source": "tools",
+					"columns": [
+						{ "label": "Tool", "field": "id" },
+						{ "label": "What", "field": "label", "sub": { "field": "help" } }
+					],
+					"empty": "This router has none of the tools (ping, traceroute, nslookup)."
+				},
+				{ "type": "actions", "actions": ["ping", "ping6", "traceroute", "traceroute6", "nslookup"] },
+				{ "type": "text", "text": "Each tool runs on the router with fixed settings and a time limit; only one runs at a time." }
+			]
+		}
+	]
+}

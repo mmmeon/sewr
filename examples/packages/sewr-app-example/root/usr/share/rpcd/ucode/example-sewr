@@ -1,0 +1,145 @@
+// example-sewr: the router's clock, and setting it now from the NTP
+// servers of the system config (busybox ntpd, once), for
+// sewr-app-example's definition (/usr/share/sewr/ext.d/example.json). A
+// template: its contract is api/example-sewr.json in the package's sources.
+//
+//   status {} → { now, enabled, servers, syncing } (read)
+//   sync   {} → { now } once ntpd has ended and a server answered with
+//          its time (write)
+//
+// The error convention (sewr's api/README.md, Errors):
+//   - a ubus status when the call itself is wrong or impossible:
+//     NOT_SUPPORTED, no ntpd; TIMEOUT, no server answered with its time
+//     within ntpd's 10 s (the work ended with the call: try again);
+//     UNKNOWN_ERROR, it couldn't be run or failed (logged)
+//   - { refused: CODE } when a valid request is declined by a rule:
+//     no_servers, the system config names no NTP server
+//   - { refused: 'busy', what: 'command' } while a sync runs
+//
+// One self-contained file that imports no other .uc: every rpcd reload
+// leaks a descriptor per plugin file and per imported ucode module
+// (sewr's docs/rpcd-fd-leak.md); ucode's C modules (fs, uci, ubus, log)
+// hold none. uhttpd adds ubus_rpc_session to every call, and a ucode
+// method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { access } from 'fs';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+import { syslog, LOG_ERR } from 'log';
+
+const STATUS_NOT_SUPPORTED = 8;
+const STATUS_TIMEOUT = 7;
+const STATUS_UNKNOWN_ERROR = 9;
+
+const NTPD = '/usr/sbin/ntpd';
+const SERVERS_MAX = 8;
+// a host name or an address, never an option (no leading -)
+const HOST = /^[A-Za-z0-9_:][A-Za-z0-9_.:-]{0,252}$/;
+
+// the plugin's own ubus connection, for file exec (sync says why); its
+// calls give up after 28 s, rpcd answers a call itself after 30 s, and
+// ntpd -q gives up after 10 s
+const conn = connect(null, 28);
+
+let syncing = false;
+
+function fail(req, status) {
+	req.reply(null, status);
+	return null;
+}
+
+// the system config's NTP settings, the servers usable as ntpd's peers
+function ntp() {
+	const c = cursor();
+	let servers = c.get('system', 'ntp', 'server') ?? [];
+	if (type(servers) != 'array')
+		servers = [servers];
+	servers = filter(servers, s => type(s) == 'string' && match(s, HOST) != null);
+	// enabled: as sysntpd reads it (a timeserver section ntp, enabled
+	// unless 0); no such section, false
+	const enabled = c.get('system', 'ntp') == 'timeserver' && c.get('system', 'ntp', 'enabled') != '0';
+	return { enabled, servers: slice(servers, 0, SERVERS_MAX) };
+}
+
+function status(req) {
+	const n = ntp();
+	return { now: time(), enabled: n.enabled, servers: n.servers, syncing };
+}
+
+// A command that takes seconds runs through rpcd's `file exec` (fork and
+// exec, no shell), deferred: the method returns req.defer() and answers
+// once ntpd has ended. `file` is rpcd's own object, so a plain call from
+// a plugin would wait for rpcd, which is waiting for the plugin: the call
+// goes on a connection of the plugin's own (conn), deferred. It carries
+// no ubus_rpc_session, so rpcd checks no file ACL: the caller's ACL grants
+// this method, and this method only ever runs ntpd with fixed options and
+// checked peers.
+function sync(req) {
+	if (!access(NTPD, 'x'))
+		return fail(req, STATUS_NOT_SUPPORTED);
+	if (syncing)
+		return { refused: 'busy', what: 'command' };
+	const n = ntp();
+	if (!length(n.servers))
+		return { refused: 'no_servers' };
+
+	// -d: a line per reply. A reply with the server's time reads
+	// "reply from ADDRESS: offset:…"; one from a server with no time to
+	// give, "reply from ADDRESS: peer is unsynced". ntpd's output is the
+	// only sign: file exec's code is 0 when ntpd's own alarm ends it.
+	const args = ['-n', '-q', '-d'];
+	for (let s in n.servers)
+		push(args, '-p', s);
+
+	// the one answer, whatever happens: syncing ends with it
+	let replied = false;
+	const answer = (data, st) => {
+		if (replied)
+			return;
+		replied = true;
+		syncing = false;
+		try {
+			if (st)
+				req.reply(null, st);
+			else
+				req.reply(data);
+		}
+		catch (e) {
+			syslog(LOG_ERR, `example-sewr: ${e}`);
+		}
+	};
+	const done = (st, r) => {
+		try {
+			if (st || r?.code !== 0)
+				return answer(null, STATUS_UNKNOWN_ERROR);
+			if (!match(r?.stderr ?? '', /reply from [^ ]+: offset:/))
+				return answer(null, STATUS_TIMEOUT);
+			answer({ now: time() });
+		}
+		catch (e) {
+			syslog(LOG_ERR, `example-sewr: ${e}`);
+			answer(null, STATUS_UNKNOWN_ERROR);
+		}
+	};
+	syncing = true;
+	try {
+		if (!conn?.defer('file', 'exec', { command: NTPD, params: args }, done)) {
+			syslog(LOG_ERR, `example-sewr: file exec: ${conn?.error() ?? 'no ubus connection'}`);
+			answer(null, STATUS_UNKNOWN_ERROR);
+		}
+	}
+	catch (e) {
+		syslog(LOG_ERR, `example-sewr: ${e}`);
+		answer(null, STATUS_UNKNOWN_ERROR);
+	}
+	return replied ? null : req.defer();
+}
+
+return {
+	'example-sewr': {
+		status: { args: { ubus_rpc_session: '' }, call: status },
+		sync: { args: { ubus_rpc_session: '' }, call: sync },
+	},
+};

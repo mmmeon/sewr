@@ -1,0 +1,190 @@
+{
+	"sewr": 2,
+	"id": "pbr",
+	"guards": {
+		"pbr": { "file": "/etc/init.d/pbr" }
+	},
+	"sources": {
+		"init": {
+			"object": "rc", "method": "list",
+			"params": { "name": "pbr" },
+			"parse": { "as": "json", "path": ["pbr"] },
+			"optional": true
+		},
+		"gateways": {
+			"object": "service", "method": "list",
+			"params": { "name": "pbr" },
+			"parse": { "as": "json", "path": ["pbr", "instances", "main", "data", "gateways", "*"] },
+			"optional": true
+		},
+		"errors": {
+			"object": "service", "method": "list",
+			"params": { "name": "pbr" },
+			"parse": { "as": "json", "path": ["pbr", "instances", "main", "data", "errors"] },
+			"optional": true
+		},
+		"warnings": {
+			"object": "service", "method": "list",
+			"params": { "name": "pbr" },
+			"parse": { "as": "json", "path": ["pbr", "instances", "main", "data", "warnings"] },
+			"optional": true
+		},
+		"interfaces": {
+			"object": "network.interface", "method": "dump",
+			"parse": { "as": "json", "path": ["interface"] },
+			"optional": true
+		},
+		"resolvers": {
+			"object": "pbr-sewr", "method": "get_resolvers",
+			"parse": { "as": "json", "path": ["resolvers"] },
+			"optional": true
+		}
+	},
+	"actions": {
+		"start": {
+			"label": { "text": "Start", "key": "pbr.start" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/pbr", "params": ["start"] } },
+			"done": { "text": "pbr started.", "key": "pbr.pbr_started" },
+			"refresh": ["init", "gateways", "errors", "warnings"]
+		},
+		"reload": {
+			"label": { "text": "Reload", "key": "pbr.reload" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/pbr", "params": ["reload"] } },
+			"done": { "text": "pbr reloaded its policies.", "key": "pbr.pbr_reloaded_its_policies" },
+			"refresh": ["init", "gateways", "errors", "warnings"]
+		},
+		"restart": {
+			"label": { "text": "Restart", "key": "pbr.restart" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/pbr", "params": ["restart"] } },
+			"confirm": { "text": "Restart pbr? Its routing rules are taken down and set up again: connections through the uplinks it chose may drop.", "key": "pbr.restart_pbr_its_routing_rules_are" },
+			"done": { "text": "pbr restarted.", "key": "pbr.pbr_restarted" },
+			"refresh": ["init", "gateways", "errors", "warnings"]
+		},
+		"stop": {
+			"label": { "text": "Stop", "key": "pbr.stop" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/pbr", "params": ["stop"] } },
+			"confirm": { "text": "Stop pbr? Its policies no longer apply: all traffic takes the default route, and with strict enforcement nothing holds traffic back from it.", "key": "pbr.stop_pbr_its_policies_no_longer" },
+			"done": { "text": "pbr stopped.", "key": "pbr.pbr_stopped" },
+			"refresh": ["init", "gateways", "errors", "warnings"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["pbr"],
+			"title": { "text": "Policy routing", "key": "pbr.policy_routing" },
+			"intro": { "text": "Sends chosen traffic through a chosen uplink (a VPN tunnel, a second WAN) by its source and destination, with pbr. Policies are matched in their order: the first that matches decides.", "key": "pbr.sends_chosen_traffic_through_a_chosen" },
+			"group": "Services",
+			"blocks": [
+				{
+					"type": "values",
+					"title": { "text": "State", "key": "pbr.state" },
+					"source": "init",
+					"row": "first",
+					"items": [
+						{ "label": { "text": "Starts at boot", "key": "pbr.starts_at_boot" }, "field": "enabled", "map": { "1": { "text": "Yes", "key": "pbr.yes" }, "0": { "text": "No", "key": "pbr.no" } } }
+					],
+					"empty": { "text": "pbr's init script isn't there.", "key": "pbr.pbrs_init_script_isnt_there" }
+				},
+				{
+					"type": "actions",
+					"title": { "text": "Control", "key": "pbr.control" },
+					"actions": ["start", "reload", "restart", "stop"],
+					"note": { "text": "Applying changed settings reloads pbr.", "key": "pbr.applying_changed_settings_reloads_pbr" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Uplinks", "key": "pbr.uplinks" },
+					"source": "gateways",
+					"columns": [
+						{ "label": { "text": "Interface", "key": "pbr.interface" }, "field": "name" },
+						{ "label": { "text": "Device", "key": "pbr.device" }, "field": "device_ipv4" },
+						{ "label": { "text": "Gateway", "key": "pbr.gateway" }, "field": "gateway_ipv4", "sub": { "field": "gateway_ipv6" } },
+						{ "label": { "text": "Default", "key": "pbr.default" }, "field": "default", "map": { "1": { "text": "Yes", "key": "pbr.yes" }, "0": { "text": "No", "key": "pbr.no" } } }
+					],
+					"empty": { "text": "No uplinks: pbr isn't running, or found none.", "key": "pbr.no_uplinks_pbr_isnt_running_or" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Errors", "key": "pbr.errors" },
+					"source": "errors",
+					"columns": [
+						{ "label": { "text": "Code", "key": "pbr.code" }, "field": "code" },
+						{ "label": { "text": "About", "key": "pbr.about" }, "field": "info" }
+					],
+					"empty": { "text": "None.", "key": "pbr.no_rows" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Warnings", "key": "pbr.warnings" },
+					"source": "warnings",
+					"columns": [
+						{ "label": { "text": "Code", "key": "pbr.code" }, "field": "code" },
+						{ "label": { "text": "About", "key": "pbr.about" }, "field": "info" }
+					],
+					"empty": { "text": "None.", "key": "pbr.no_rows" }
+				},
+				{ "type": "form" }
+			],
+			"form": {
+				"config": "pbr",
+				"sections": [
+					{
+						"title": { "text": "Policies", "key": "pbr.policies" },
+						"type": "policy",
+						"rowTitle": { "option": "name", "fallback": { "text": "Unnamed policy", "key": "pbr.unnamed_policy" } },
+						"summary": ["enabled", { "option": "src_addr", "label": { "text": "from", "key": "pbr.from" } }, { "option": "dest_addr", "label": { "text": "to", "key": "pbr.to" } }, { "option": "interface", "label": { "text": "via", "key": "pbr.via" } }],
+						"add": { "label": { "text": "Add a policy", "key": "pbr.add_a_policy" }, "values": { "enabled": "1" } },
+						"remove": true,
+						"sortable": true,
+						"empty": { "text": "No policies.", "key": "pbr.no_policies" },
+						"help": { "text": "A policy needs a name, an interface and at least one address or port. Several addresses or ports are separated by spaces; a ! before one excludes it.", "key": "pbr.a_policy_needs_a_name_an" },
+						"fields": [
+							{ "option": "enabled", "label": { "text": "Enabled", "key": "pbr.enabled" }, "type": "flag", "default": "1" },
+							{ "option": "name", "label": { "text": "Name", "key": "pbr.name" }, "type": "text", "required": true },
+							{ "option": "src_addr", "label": { "text": "Local addresses", "key": "pbr.local_addresses" }, "type": "text", "placeholder": "192.168.1.10",
+								"help": { "text": "Addresses, networks, MAC addresses or devices of the LAN side.", "key": "pbr.addresses_networks_mac_addresses_or_devices" } },
+							{ "option": "src_port", "label": { "text": "Local ports", "key": "pbr.local_ports" }, "type": "text", "placeholder": "0-65535" },
+							{ "option": "dest_addr", "label": { "text": "Remote addresses", "key": "pbr.remote_addresses" }, "type": "text", "placeholder": "example.com",
+								"help": { "text": "Addresses, networks or domain names (domains need the resolver set support below).", "key": "pbr.addresses_networks_or_domain_names_domains" } },
+							{ "option": "dest_port", "label": { "text": "Remote ports", "key": "pbr.remote_ports" }, "type": "text", "placeholder": "0-65535" },
+							{ "option": "proto", "label": { "text": "Protocol", "key": "pbr.protocol" }, "type": "select", "default": "",
+								"choices": [["", { "text": "all", "key": "pbr.all" }], ["tcp", { "text": "tcp", "key": "pbr.tcp" }], ["udp", { "text": "udp", "key": "pbr.udp" }], ["tcp udp", { "text": "tcp udp", "key": "pbr.tcp_udp" }], ["icmp", { "text": "icmp", "key": "pbr.icmp" }]] },
+							{ "option": "chain", "label": { "text": "Chain", "key": "pbr.chain" }, "type": "select", "default": "",
+								"choices": [["", { "text": "prerouting", "key": "pbr.prerouting" }], ["forward", { "text": "forward", "key": "pbr.forward" }], ["output", { "text": "output", "key": "pbr.output" }]],
+								"help": { "text": "prerouting: traffic of the LAN; output: the router's own.", "key": "pbr.prerouting_traffic_of_the_lan_output" } },
+							{ "option": "interface", "label": { "text": "Interface", "key": "pbr.interface" }, "type": "select", "required": true,
+								"choices": [["ignore", { "text": "ignore (leave to the main table)", "key": "pbr.ignore_leave_to_the_main_table" }]], "choicesFrom": { "source": "interfaces", "value": "interface" },
+								"help": { "text": "The uplink this traffic goes through.", "key": "pbr.the_uplink_this_traffic_goes_through" } }
+						]
+					},
+					{
+						"title": { "text": "Settings", "key": "pbr.settings" },
+						"section": "config",
+						"fields": [
+							{ "option": "enabled", "label": { "text": "Enabled", "key": "pbr.enabled" }, "type": "flag",
+								"help": { "text": "pbr does nothing until enabled.", "key": "pbr.pbr_does_nothing_until_enabled" } },
+							{ "option": "verbosity", "label": { "text": "Output verbosity", "key": "pbr.output_verbosity" }, "type": "select",
+								"choices": [["0", { "text": "None", "key": "pbr.verbosity_none" }], ["1", { "text": "Condensed", "key": "pbr.condensed" }], ["2", { "text": "Verbose", "key": "pbr.verbose" }]] },
+							{ "option": "strict_enforcement", "label": { "text": "Strict enforcement", "key": "pbr.strict_enforcement" }, "type": "select",
+								"choices": [["0", { "text": "Don't enforce policies whose gateway is down", "key": "pbr.dont_enforce_policies_whose_gateway_is" }], ["1", { "text": "Enforce policies whose gateway is down", "key": "pbr.enforce_policies_whose_gateway_is_down" }]],
+								"help": { "text": "Strict: traffic of a policy whose uplink is down is dropped rather than sent out the default route.", "key": "pbr.strict_traffic_of_a_policy_whose" } },
+							{ "option": "resolver_set", "label": { "text": "Resolver set support", "key": "pbr.resolver_set_support" }, "type": "select",
+								"choicesFrom": { "source": "resolvers", "value": "value", "label": "label", "typed": true },
+								"help": { "text": "Lets policies match domain names. Only the options this router supports are offered. If none can be listed, type none, dnsmasq.nftset, dnsmasq.ipset or adguardhome.ipset.", "key": "pbr.lets_policies_match_domain_names_only" } },
+							{ "option": "ipv6_enabled", "label": { "text": "IPv6 support", "key": "pbr.ipv6_support" }, "type": "flag" },
+							{ "option": "supported_interface", "label": { "text": "Supported interfaces", "key": "pbr.supported_interfaces" }, "type": "list",
+								"help": { "text": "Interfaces to support besides those found (e.g. an OpenVPN tunnel whose device isn't tun* or tap*).", "key": "pbr.interfaces_to_support_besides_those_found" } },
+							{ "option": "ignored_interface", "label": { "text": "Ignored interfaces", "key": "pbr.ignored_interfaces" }, "type": "list",
+								"help": { "text": "Interfaces pbr leaves alone (e.g. an OpenVPN server's).", "key": "pbr.interfaces_pbr_leaves_alone_e_g" } },
+							{ "option": "rule_create_option", "label": { "text": "Rule creation", "key": "pbr.rule_creation" }, "type": "select",
+								"choices": [["add", { "text": "Add", "key": "pbr.add" }], ["insert", { "text": "Insert", "key": "pbr.insert" }]] },
+							{ "option": "icmp_interface", "label": { "text": "Default ICMP interface", "key": "pbr.default_icmp_interface" }, "type": "select", "default": "",
+								"choices": [["", { "text": "No change", "key": "pbr.no_change" }]], "choicesFrom": { "source": "interfaces", "value": "interface" } }
+						]
+					}
+				]
+			}
+		}
+	]
+}

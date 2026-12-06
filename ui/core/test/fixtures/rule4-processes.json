@@ -1,0 +1,60 @@
+{
+	"sewr": 2,
+	"id": "rule4-processes",
+	"sources": {
+		"processes": { "object": "rule4-processes-sewr", "method": "get_processes", "parse": { "as": "json", "path": ["processes"] }, "poll": 5 },
+		"counts": { "object": "rule4-processes-sewr", "method": "get_counts", "parse": { "as": "json", "path": [] }, "poll": 5 }
+	},
+	"actions": {
+		"end": {
+			"label": "End",
+			"call": { "object": "rule4-processes-sewr", "method": "kill", "params": { "pid": { "row": "pid" }, "start": { "row": "start" }, "signal": "TERM" }, "types": { "pid": "int" } },
+			"confirm": { "text": "Send TERM to this process? It asks it to end. A service procd watches may be started again.", "key": "processes.end", "field": "who" },
+			"done": "TERM sent.",
+			"refresh": ["processes", "counts"]
+		},
+		"kill": {
+			"label": "Kill",
+			"call": { "object": "rule4-processes-sewr", "method": "kill", "params": { "pid": { "row": "pid" }, "start": { "row": "start" }, "signal": "KILL" }, "types": { "pid": "int" } },
+			"confirm": { "text": "Send KILL to this process? It ends it at once, without a chance to clean up.", "key": "processes.kill", "field": "who" },
+			"done": "KILL sent.",
+			"refresh": ["processes", "counts"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Tasks",
+			"group": "Status",
+			"blocks": [
+				{
+					"type": "values", "source": "counts",
+					"items": [
+						{ "label": "Processes", "field": "total", "format": "number" },
+						{ "label": "Kernel threads", "field": "threads", "format": "number" },
+						{ "label": "Listed", "field": "truncated", "map": { "0": "all", "1": "first 1024" } }
+					]
+				},
+				{ "type": "text", "text": "Every 5 s. CPU is the share of all cores since the last poll. Arguments that look secret are hidden, but not every secret is." },
+				{
+					"type": "table", "source": "processes",
+					"columns": [
+						{ "label": "PID", "field": "pid", "format": "number" },
+						{ "label": "User", "field": "user" },
+						{ "label": "State", "field": "state" },
+						{ "label": "Memory", "field": "rss", "format": "bytes" },
+						{ "label": "CPU", "field": "cpu", "format": "percent", "rate": { "of": "ticks", "per": "cpu_total", "scale": 100 } },
+						{ "label": "Command", "field": "command", "sub": { "field": "note" } }
+					],
+					"filter": { "placeholder": "command, user or pid" },
+					"sort": { "field": "cpu", "descending": true },
+					"least": { "field": "kind", "label": "Kernel threads", "values": [["thread", "Shown"], ["process", "Hidden"]], "default": "process" },
+					"rateBy": ["pid", "start"],
+					"state": { "field": "cpu", "atLeast": { "warning": 50 } },
+					"rowActions": ["end", "kill"],
+					"empty": "No processes."
+				}
+			]
+		}
+	]
+}

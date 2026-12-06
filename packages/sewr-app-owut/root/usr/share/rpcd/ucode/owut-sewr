@@ -1,0 +1,374 @@
+// owut-sewr: sewr-app-owut's firmware check (docs/notifications.md, "The
+// firmware check"), for its definition (/usr/share/sewr/ext.d/owut.json)
+// and the clients' notices:
+//
+//   status     {} → { enabled, setting, ran?, installed?, newest?,
+//              series_version?, blocked?, missing?, failed?, checked?,
+//              sutype?, fstype?, rootfs_max?, configured }
+//              (read; checked: the last good check's age in words): the
+//              setting (LuCI's attendedsysupgrade.client.login_check_for_upgrades:
+//              enabled true, false, null while unset; setting the same as
+//              on, off, unset) and the last check, flattened for a card
+//              (sewr notices has it whole); what upgrade's options need
+//              (the image type, root file system and the server's largest
+//              root size the check found), and configured: the owut
+//              section's add, remove and rootfs_size (owut reads them
+//              first, below)
+//   set_check  { enabled } → { enabled, started? } (write): sets and commits
+//              the setting at once (attendedsysupgrade isn't a config sewr's
+//              apply stages); turned on, the first check starts in the
+//              background (started: whether it did; cron checks daily
+//              either way); turned off, the last check's file goes
+//   upgrade    { version, add?, remove?, rootfs_size? } → { started: true,
+//              job, now } (write): owut upgrade to version, the newest
+//              release the last check found on the router's branch, as
+//              sewr's package job (sewr.apk's files, one at a time with
+//              apk's: the clients follow it with sewr-packages job and end
+//              it with sewr-packages stop), run by
+//              /usr/libexec/sewr-owut/upgrade, with packages added (-a) and
+//              removed (-r) and a root file system size in MB (-S), the
+//              job's file passing them on (options, below). Refused: busy
+//              (what: job, with the job that runs, or the download that ended and isn't settled yet), unchecked (no check, or
+//              a snapshot), changed (the check's newest isn't version:
+//              newest), current (not newer than what runs), blocked
+//              (owut's checks would refuse it: missing, less what remove
+//              takes out), and the options' refusals below. Only for a session
+//              that may also flash an image (sewr-firmware upgrade, asked
+//              of rpcd): flashing is flashing, whichever way the image comes
+//
+// upgrade's options, as owut 2026.04.09 (25.12's) takes them: add and
+// remove are lists of package names (sewr.apk's name_ok: owut splits each
+// option's value at commas and white space, which no name has), at most
+// NAMES_MAX each, no name twice or in both (INVALID_ARGUMENT), passed as
+// one -a and one -r (owut takes each option once: "may only be used once
+// per invocation"). owut removes before it adds; a name to remove that
+// isn't installed fails its build ("is not installed and cannot be
+// removed"), so it's refused here (not_installed, with the names: none
+// has /lib/apk/packages/NAME.list, or without that directory, no Package
+// line in /usr/lib/opkg/status); one to add that the server hasn't
+// fails owut ("is not available on this platform"), which only owut
+// knows. owut reads LuCI's attendedsysupgrade config's owut section
+// before its arguments (argparse's add_config, every option by its name),
+// so an add or remove set there and sent again makes owut exit at once:
+// refused, configured (with the option and its value); rootfs_size there
+// is overridden by -S. rootfs_size (-S, MB, an integer from 1) only up to
+// the server's max_custom_rootfs_size_mb the check found (rootfs_max;
+// owut dies above it: rootfs_size_max, with max), and only where the
+// image owut picks has a partition table the build sizes (sutype
+// combined, combined-efi or sdcard: x86, armsr, loongarch and SD card
+// boards; a router's raw flash layout ignores ROOTFS_PARTSIZE):
+// no_rootfs_size, with the sutype; unchecked when the check is older than
+// sutype. owut's help says "DANGER: See wiki before using!": on x86 a
+// root partition of another size changes the partition table, and
+// sysupgrade then writes the whole disk image ("Partition layout has
+// changed. Full image will be written.", x86's platform.sh), settings
+// copied after it; anything else on the disk after the root partition
+// goes, and a later upgrade without -S goes back to the default size.
+//
+// INVALID_ARGUMENT: enabled isn't a boolean, version isn't a release's,
+// an option isn't what it takes;
+// PERMISSION_DENIED: upgrade without sewr-firmware's upgrade grant;
+// NOT_SUPPORTED: no owut, ucode, start-stop-daemon or the check (set_check
+// turning it on: nothing changed). One self-contained
+// file (docs/extensions.md, Packages) besides sewr's own modules (sewr.apk:
+// the job's files). uhttpd adds ubus_rpc_session to every call, so each
+// method declares it.
+
+'use strict';
+
+import { access, lsdir, lstat, readfile, unlink } from 'fs';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+import { syslog, LOG_ERR, LOG_WARNING } from 'log';
+import * as apk from 'sewr.apk';
+import * as common from 'sewr.common';
+
+const CHECK = '/var/run/sewr-owut.json';
+const SCRIPT = '/usr/libexec/sewr-owut/check';
+const CONFIG = 'attendedsysupgrade';
+const START_PID = '/var/run/sewr-owut.start.pid'; // start-stop-daemon's: matches by it, not by ucode
+const SSD = '/sbin/start-stop-daemon';
+const UCODE = '/usr/bin/ucode';
+const OWUT = '/usr/bin/owut';
+const RUNNER = apk.OWUT_RUNNER;
+const APK_PACKAGES = '/lib/apk/packages';
+const OPKG_STATUS = '/usr/lib/opkg/status'; // opkg's, where there is no apk database (24.10)
+const NAMES_MAX = 32;
+// the image types whose partition table the build sizes (owut's sutype)
+const ROOTFS_TYPES = [ 'combined', 'combined-efi', 'sdcard' ];
+// the server's largest root size when the check didn't say (owut's default)
+const ROOTFS_MAX = 1024;
+
+// rpcd's session access, asked from here: deferred (a plain call to
+// rpcd from its own plugin waits for itself), given up after 10 s
+const ubus = connect(null, 10);
+
+const STATUS_INVALID_ARGUMENT = 2;
+const STATUS_PERMISSION_DENIED = 6;
+const STATUS_NOT_SUPPORTED = 8;
+const STATUS_UNKNOWN_ERROR = 9;
+
+function setting() {
+	const v = cursor().get(CONFIG, 'client', 'login_check_for_upgrades');
+	return v == null ? null : v == '1';
+}
+
+// the last check's file, or null
+function check() {
+	let c = null;
+	try {
+		c = json(readfile(CHECK, 65536) ?? 'null');
+	}
+	catch (e) {
+		c = null;
+	}
+	return type(c) == 'object' ? c : null;
+}
+
+// the owut section's options owut reads before its arguments: { add?,
+// remove? (lists, as owut splits them: empty when it is set to nothing but
+// separators), rootfs_size? (as it is) }
+function configured() {
+	const o = cursor().get_all(CONFIG, 'owut') ?? {};
+	const out = {};
+	for (let k in [ 'add', 'remove' ]) {
+		const v = o[k];
+		const l = type(v) == 'array' ? v : type(v) == 'string' ? [ v ] : [];
+		const names = filter(split(join(' ', filter(l, x => type(x) == 'string')), /[,[:space:]]+/), n => n != '');
+		// set whenever owut's storex sees it as truthy: a list with an
+		// entry (even '') or a non-empty string (even ','), however few
+		// names are left of it
+		if (length(l) && (type(v) == 'array' || v != ''))
+			out[k] = slice(names, 0, 64);
+	}
+	if (type(o.rootfs_size) == 'string' && o.rootfs_size != '')
+		out.rootfs_size = substr(o.rootfs_size, 0, 32);
+	return out;
+}
+
+function status() {
+	const on = setting();
+	const out = { enabled: on, setting: on == null ? 'unset' : on ? 'on' : 'off', configured: configured() };
+	const c = check();
+	if (!c)
+		return out;
+	if (type(c.ran) == 'int') {
+		const h = int((time() - c.ran) / 3600);
+		out.checked = h < 1 ? 'within the hour' : h < 48 ? `${h} h ago` : `${int(h / 24)} days ago`;
+	}
+	for (let k in [ 'ran', 'installed', 'newest', 'blocked', 'failed', 'snapshot' ])
+		if (c[k] != null)
+			out[k] = c[k];
+	if (type(c.missing) == 'array' && length(c.missing))
+		out.missing = join(' ', c.missing);
+	if (c.series?.board === true)
+		out.series_version = c.series.version;
+	for (let k in [ 'sutype', 'fstype', 'rootfs_max' ])
+		if (c[k] != null)
+			out[k] = c[k];
+	return out;
+}
+
+function set_check(req) {
+	const on = req.args.enabled;
+	if (type(on) != 'bool') {
+		req.reply(null, STATUS_INVALID_ARGUMENT);
+		return null;
+	}
+	// the first check needs these: none, nothing changed
+	if (on && (!access(SSD, 'x') || !access(UCODE, 'x') || !access(SCRIPT, 'r'))) {
+		req.reply(null, STATUS_NOT_SUPPORTED);
+		return null;
+	}
+	const u = cursor();
+	// owut and LuCI's attendedsysupgrade share the config; its client section may be missing
+	if (u.get(CONFIG, 'client') == null && !u.set(CONFIG, 'client', 'client')) {
+		req.reply(null, STATUS_UNKNOWN_ERROR);
+		return null;
+	}
+	if (!u.set(CONFIG, 'client', 'login_check_for_upgrades', on ? '1' : '0') || !u.commit(CONFIG)) {
+		req.reply(null, STATUS_UNKNOWN_ERROR);
+		return null;
+	}
+	if (!on) {
+		unlink(CHECK);
+		return { enabled: on };
+	}
+	// detached from rpcd (its own session, in the background: the call
+	// doesn't wait, and rpcd's restart doesn't end it); the script runs
+	// owut under nice and its time limit itself. Not started: the setting
+	// stays (cron checks daily), and the reply says so.
+	const code = system([ SSD, '-S', '-b', '-m', '-p', START_PID, '-x', UCODE, '--', SCRIPT ]);
+	if (code != 0)
+		syslog(LOG_ERR, sprintf('owut-sewr: the first check didn\'t start: start-stop-daemon failed (%s)', code));
+	return { enabled: on, started: code == 0 };
+}
+
+// a list of package names as upgrade takes it (absent: none), or null
+function names_of(v) {
+	if (v == null || (type(v) == 'array' && !length(v)))
+		return [];
+	return type(v) == 'array' && length(v) <= NAMES_MAX && apk.names_ok(v) ? v : null;
+}
+
+// upgrade's options read: { add, remove, rootfs_size (null: none) }, or
+// null when one isn't what it takes
+function options_of(args) {
+	const add = names_of(args.add), remove = names_of(args.remove), size = args.rootfs_size;
+	if (add == null || remove == null || (size != null && (type(size) != 'int' || size < 1)))
+		return null;
+	for (let n in add)
+		if (index(remove, n) >= 0)
+			return null;
+	return { add, remove, rootfs_size: size };
+}
+
+// a test of a package name: not installed (apk's per-package list, or where
+// there's no apk database, a Package line of opkg's status)
+function not_installed_test() {
+	if (lstat(APK_PACKAGES)?.type == 'directory')
+		return n => lstat(APK_PACKAGES + '/' + n + '.list')?.type != 'file';
+	const have = {};
+	for (let l in split(readfile(OPKG_STATUS, 4194304) ?? '', '\n'))
+		if (substr(l, 0, 9) == 'Package: ')
+			have[substr(l, 9)] = true;
+	return n => !have[n];
+}
+
+// what the last check says of upgrading to version with the options o:
+// null (it may), or the refusal
+function refused(c, version, o) {
+	if (!c || c.snapshot === true || type(c.newest) != 'string' || type(c.installed) != 'string')
+		return { refused: 'unchecked' };
+	if (c.newest != version)
+		return { refused: 'changed', newest: c.newest };
+	if (apk.release_cmp(version, c.installed) != 1)
+		return { refused: 'current' };
+	// owut counts a package it removes no more (the check lists at most 50)
+	const missing = type(c.missing) == 'array' ? slice(filter(c.missing, n => type(n) == 'string'), 0, 50) : [];
+	const left = filter(missing, n => index(o.remove, n) < 0);
+	if (c.blocked !== false && (length(left) || length(missing) >= 50 || !length(missing)))
+		return { refused: 'blocked', missing: left };
+	const cfg = configured();
+	for (let k in [ 'add', 'remove' ])
+		if (length(o[k]) && cfg[k])
+			return { refused: 'configured', option: k, value: cfg[k] };
+	const absent = length(o.remove) ? filter(o.remove, not_installed_test()) : [];
+	if (length(absent))
+		return { refused: 'not_installed', names: absent };
+	if (o.rootfs_size != null) {
+		if (type(c.sutype) != 'string')
+			return { refused: 'unchecked' };
+		if (index(ROOTFS_TYPES, c.sutype) < 0)
+			return { refused: 'no_rootfs_size', sutype: c.sutype };
+		const max = type(c.rootfs_max) == 'int' && c.rootfs_max > 0 ? c.rootfs_max : ROOTFS_MAX;
+		if (o.rootfs_size > max)
+			return { refused: 'rootfs_size_max', max };
+	}
+	return null;
+}
+
+// the jobs' working directory: there, root's only, and empty (as sewr-packages has it)
+function empty_dir() {
+	if (!common.private_dir(apk.RUN_DIR, apk.DIR, 'owut-sewr') || !common.private_dir(apk.DIR, apk.EMPTY, 'owut-sewr'))
+		return false;
+	if (length(lsdir(apk.EMPTY) ?? [ 'unreadable' ])) {
+		syslog(LOG_ERR, sprintf('owut-sewr: %s is not empty; not starting the upgrade', apk.EMPTY));
+		return false;
+	}
+	return true;
+}
+
+const busy_job = j => ({ refused: 'busy', what: 'job', job: j, now: time() });
+
+// Starts the job, the session's grant to flash already asked: the job's
+// file (the options in it), then the runner detached (start-stop-daemon
+// -b returns at once)
+function launch(version, o) {
+	const no = refused(check(), version, o);
+	if (no)
+		return no;
+	if (!access(SSD, 'x') || !access(UCODE, 'x') || !access(OWUT, 'x') || !access(RUNNER, 'r'))
+		return STATUS_NOT_SUPPORTED;
+	if (!empty_dir())
+		return STATUS_UNKNOWN_ERROR;
+	const cur = apk.job_state();
+	if (cur?.running)
+		return busy_job(cur);
+	// a download that ended but isn't settled yet (sewr-packages does that
+	// on its next call): its file is still there, and replacing its job
+	// file would have the sweep delete it
+	// (job_state leaves a download's upload out; the job file has it)
+	if (cur?.action == 'fetch' && lstat(apk.upload_path(common.read_json(apk.JOB)?.upload) ?? '')?.type == 'file')
+		return busy_job(cur);
+	const id = common.random_id();
+	if (!id)
+		return STATUS_UNKNOWN_ERROR;
+	for (let f in [ apk.STATUS, apk.PID, apk.OUTPUT, apk.CUT ])
+		unlink(f);
+	const opts = { ...(length(o.add) ? { add: o.add } : {}), ...(length(o.remove) ? { remove: o.remove } : {}), ...(o.rootfs_size != null ? { rootfs_size: o.rootfs_size } : {}) };
+	if (!common.write_text(apk.JOB, sprintf('%J\n', { id, action: 'owut_upgrade', name: version, started: time(), ...(length(opts) ? { owut: opts } : {}) }), 0600))
+		return STATUS_UNKNOWN_ERROR;
+	syslog(LOG_WARNING, sprintf('owut-sewr: upgrading the firmware to %s (owut upgrade%s)', version, length(opts) ? sprintf(' %J', opts) : ''));
+	const code = system([ SSD, '-S', '-b', '-m', '-p', apk.PID, '-O', apk.OUTPUT, '-d', apk.EMPTY, '-x', UCODE, '--', RUNNER, id, version ]);
+	if (code != 0) {
+		syslog(LOG_ERR, sprintf('owut-sewr: start-stop-daemon failed (%s)', code));
+		// the job ended before it began, so it doesn't count as running
+		common.write_text(apk.STATUS, sprintf('%J\n', { id, code: -1, ended: time() }), 0600);
+		return STATUS_UNKNOWN_ERROR;
+	}
+	return { started: true, job: apk.job_state(), now: time() };
+}
+
+function upgrade(req) {
+	const version = req.args.version;
+	const sid = req.args.ubus_rpc_session;
+	const o = options_of(req.args);
+	if (type(version) != 'string' || !match(version, apk.RELEASE) || type(sid) != 'string' || sid == '' || !o) {
+		req.reply(null, STATUS_INVALID_ARGUMENT);
+		return null;
+	}
+	// what's refused anyway is said without asking rpcd
+	const no = refused(check(), version, o);
+	if (no)
+		return no;
+	let done = false;
+	const reply = (data, status) => {
+		if (done)
+			return;
+		done = true;
+		try {
+			req.reply(data, status ?? 0);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'owut-sewr: upgrade: %s', e);
+		}
+	};
+	const cb = (status, r) => {
+		if (done)
+			return;
+		try {
+			if (status)
+				return reply(null, status);
+			if (r?.access != true)
+				return reply(null, STATUS_PERMISSION_DENIED);
+			const out = launch(version, o);
+			type(out) == 'int' ? reply(null, out) : reply(out);
+		}
+		catch (e) {
+			syslog(LOG_ERR, 'owut-sewr: upgrade: %s', e);
+			reply(null, STATUS_UNKNOWN_ERROR);
+		}
+	};
+	if (!ubus.defer('session', 'access', { ubus_rpc_session: sid, scope: 'ubus', object: 'sewr-firmware', function: 'upgrade' }, cb))
+		cb(ubus.error(true) || STATUS_UNKNOWN_ERROR, null);
+	return done ? null : req.defer();
+}
+
+return {
+	'owut-sewr': {
+		status: { args: { ubus_rpc_session: '' }, call: () => status() },
+		set_check: { args: { enabled: false, ubus_rpc_session: '' }, call: set_check },
+		upgrade: { args: { version: '', add: [], remove: [], rootfs_size: 0, ubus_rpc_session: '' }, call: upgrade },
+	},
+};

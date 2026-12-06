@@ -1,0 +1,40 @@
+{
+	"name": "sewr-ui",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"description": "Web and terminal client for OpenWrt on ubus",
+	"scripts": {
+		"dev": "pnpm -C web dev",
+		"build": "pnpm -C web build && pnpm -C tui build",
+		"build:web": "pnpm -C web build",
+		"build:client": "pnpm -C client build",
+		"build:themes": "node web/dev/themes.ts",
+		"build:api": "node tools/ext-schema.ts && node tools/theme-contract.ts && node tools/client-api.ts && node tools/api-reference.ts",
+		"tui": "pnpm -C tui start",
+		"test": "node --test client/test/*.test.ts core/test/*.test.ts && node --import ./tui/test/register.ts --test tui/test/*.test.tsx",
+		"typecheck": "tsc -p client && tsc -p core && tsc -p web && tsc -p tui && tsc -p e2e && tsc -p tools",
+		"pack:check": "node tools/pack-check.ts",
+		"sea": "pnpm -C tui sea",
+		"e2e": "node e2e/smoke.ts",
+		"e2e:outside": "node e2e/outside.ts",
+		"e2e:unconfirmed": "node e2e/unconfirmed.ts",
+		"e2e:tui": "node e2e/tui.ts",
+		"e2e:tui-forms": "node e2e/tui-forms.ts",
+		"e2e:startup": "node e2e/startup.ts",
+		"e2e:packages": "node e2e/packages.ts",
+		"e2e:backup": "node e2e/backup.ts",
+		"e2e:firmware": "node e2e/firmware.ts",
+		"e2e:admin": "node e2e/admin.ts",
+		"e2e:acl": "node e2e/acl.ts",
+		"e2e:firewall": "node e2e/firewall.ts"
+	},
+	"engines": {
+		"node": ">=22.18"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.4",
+		"axe-core": "^4.14.0",
+		"typescript": "^7.0.2"
+	}
+}

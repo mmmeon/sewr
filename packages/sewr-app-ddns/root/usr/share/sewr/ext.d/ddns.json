@@ -1,0 +1,200 @@
+{
+	"sewr": 2,
+	"id": "ddns",
+	"guards": {
+		"scripts": { "file": "/etc/init.d/ddns" }
+	},
+	"sources": {
+		"init": {
+			"object": "rc", "method": "list",
+			"params": { "name": "ddns" },
+			"parse": { "as": "json", "path": ["ddns"] },
+			"optional": true
+		},
+		"runfiles": {
+			"object": "file", "method": "list",
+			"params": { "path": "/var/run/ddns" },
+			"parse": { "as": "json", "path": ["entries"] },
+			"optional": true,
+			"poll": 30
+		},
+		"interfaces": {
+			"object": "network.interface", "method": "dump",
+			"parse": { "as": "json", "path": ["interface"] },
+			"optional": true
+		},
+		"service": {
+			"object": "ddns-sewr", "method": "get_service",
+			"params": { "service": { "row": ".name" } },
+			"parse": { "as": "json", "path": [] }
+		},
+		"providers": {
+			"object": "file", "method": "list",
+			"params": { "path": "/usr/share/ddns/default" },
+			"parse": { "as": "json", "path": ["entries"] },
+			"optional": true
+		}
+	},
+	"actions": {
+		"start": {
+			"label": { "text": "Start", "key": "ddns.start" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/ddns", "params": ["start"] } },
+			"done": { "text": "Dynamic DNS started: each enabled service checks its address.", "key": "ddns.dynamic_dns_started_each_enabled_service" },
+			"refresh": ["init", "runfiles"]
+		},
+		"restart": {
+			"label": { "text": "Restart", "key": "ddns.restart" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/ddns", "params": ["restart"] } },
+			"done": { "text": "Dynamic DNS restarted with the applied settings.", "key": "ddns.dynamic_dns_restarted_with_the_applied" },
+			"refresh": ["init", "runfiles"]
+		},
+		"stop": {
+			"label": { "text": "Stop", "key": "ddns.stop" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/ddns", "params": ["stop"] } },
+			"confirm": { "text": "Stop every Dynamic DNS service? Registered addresses aren't updated until it's started again.", "key": "ddns.stop_every_dynamic_dns_service_registered" },
+			"done": { "text": "Dynamic DNS stopped.", "key": "ddns.dynamic_dns_stopped" },
+			"refresh": ["init", "runfiles"]
+		},
+		"reload": {
+			"label": { "text": "Reload", "key": "ddns.reload" },
+			"call": { "object": "ddns-sewr", "method": "reload_service", "params": { "service": { "row": ".name" } } },
+			"done": { "text": "Started again with its applied settings: it checks its address now.", "key": "ddns.started_again_with_its_applied_settings" },
+			"exit": { "127": { "text": "ddns-scripts' dynamic_dns_lucihelper.sh isn't there.", "key": "ddns.ddns_scripts_dynamic_dns_lucihelper_sh" } },
+			"refresh": ["runfiles"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["scripts"],
+			"title": { "text": "Dynamic DNS", "key": "ddns.dynamic_dns" },
+			"intro": { "text": "Keeps host names at DNS providers pointing at this router's changing addresses, with ddns-scripts. Each service checks the registered address every check interval, updates it when it differs, and anyway every force interval.", "key": "ddns.keeps_host_names_at_dns_providers" },
+			"group": "Services",
+			"blocks": [
+				{
+					"type": "values",
+					"title": { "text": "State", "key": "ddns.state" },
+					"source": "init",
+					"row": "first",
+					"items": [
+						{ "label": { "text": "Starts at boot", "key": "ddns.starts_at_boot" }, "field": "enabled", "map": { "1": { "text": "Yes", "key": "ddns.yes" }, "0": { "text": "No", "key": "ddns.no" } } }
+					],
+					"empty": { "text": "ddns-scripts' init script isn't there.", "key": "ddns.ddns_scripts_init_script_isnt_there" }
+				},
+				{
+					"type": "actions",
+					"title": { "text": "All services", "key": "ddns.all_services" },
+					"actions": ["start", "restart", "stop"],
+					"note": { "text": "Restart the services after applying changed settings, for running services to use them.", "key": "ddns.restart_the_services_after_applying_changed" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Status files", "key": "ddns.status_files" },
+					"source": "runfiles",
+					"where": { "type": "file" },
+					"columns": [
+						{ "label": { "text": "File", "key": "ddns.file" }, "field": "name" },
+						{ "label": { "text": "Written", "key": "ddns.written" }, "field": "mtime", "format": "time" },
+						{ "label": { "text": "Size", "key": "ddns.size" }, "field": "size", "format": "bytes" }
+					],
+					"empty": { "text": "No status files: no service has run since the last boot.", "key": "ddns.no_status_files_no_service_has" }
+				},
+				{
+					"type": "text",
+					"text": { "text": "Each service shows its registered address, whether it runs and its last update. Reload restarts it with its applied settings.", "key": "ddns.each_service_shows_its_registered_address" }
+				},
+				{ "type": "form" }
+			],
+			"form": {
+				"config": "ddns",
+				"sections": [
+					{
+						"title": { "text": "Services", "key": "ddns.services" },
+						"type": "service",
+						"summary": ["enabled", { "option": "lookup_host", "label": { "text": "for", "key": "ddns.for" } }, { "option": "service_name", "label": { "text": "at", "key": "ddns.at" } }, "ip_source"],
+						"named": { "label": { "text": "Name", "key": "ddns.name" }, "placeholder": { "text": "e.g. myddns_ipv4", "key": "ddns.e_g_myddns_ipv4" }, "help": { "text": "Letters, digits and _ only: the status and log files are named after it.", "key": "ddns.letters_digits_and_only_the_status" } },
+						"add": { "label": { "text": "Add a service", "key": "ddns.add_a_service" }, "values": { "enabled": "1", "use_ipv6": "0", "ip_source": "network" } },
+						"remove": true,
+						"empty": { "text": "No services.", "key": "ddns.no_services" },
+						"rowValues": [
+							{ "source": "service", "label": { "text": "registered", "key": "ddns.registered" }, "field": "address", "empty": { "text": "nothing yet", "key": "ddns.nothing_yet" } },
+							{ "source": "service", "label": { "text": "running", "key": "ddns.running" }, "field": "running", "format": "state" },
+							{ "source": "service", "label": { "text": "updated", "key": "ddns.updated" }, "field": "updated", "format": "time", "empty": { "text": "not since boot", "key": "ddns.not_since_boot" } }
+						],
+						"rowActions": ["reload"],
+						"checks": [
+							{ "at": "check_interval", "left": { "option": "check_interval", "unit": "check_unit", "empty": 10 }, "op": ">=", "right": { "value": 5, "unit": "minutes" },
+								"units": { "seconds": 1, "minutes": 60, "hours": 3600, "days": 86400 },
+								"message": { "text": "At least 5 minutes in all: ddns-scripts takes no less.", "key": "ddns.at_least_5_minutes_in_all_ddns" } },
+							{ "at": "force_interval", "left": { "option": "force_interval", "unit": "force_unit", "empty": 72 }, "op": ">=", "right": { "option": "check_interval", "unit": "check_unit", "empty": 10 },
+								"units": { "seconds": 1, "minutes": 60, "hours": 3600, "days": 86400 }, "when": [{ "force_interval": { "not": ["0"] } }],
+								"message": { "text": "At least the check interval (or 0: update once).", "key": "ddns.at_least_the_check_interval_or" } },
+							{ "at": "force_interval", "left": { "option": "force_interval", "empty": 72 }, "op": "!=", "right": { "value": 0 }, "level": "hint",
+								"message": { "text": "0: the service updates the provider once, then stops.", "key": "ddns.force_interval_zero" } }
+						],
+						"fields": [
+							{ "option": "enabled", "label": { "text": "Enabled", "key": "ddns.enabled" }, "type": "flag", "default": "0",
+								"help": { "text": "A disabled service isn't started, by the buttons above or at boot.", "key": "ddns.a_disabled_service_isnt_started_by" } },
+							{ "option": "lookup_host", "label": { "text": "Lookup host name", "key": "ddns.lookup_host_name" }, "type": "text", "validate": "hostname", "required": true, "placeholder": "myhost.example.com",
+								"help": { "text": "The name whose registered address is checked against this router's, to decide whether an update is needed.", "key": "ddns.the_name_whose_registered_address_is" } },
+							{ "option": "use_ipv6", "label": { "text": "Address version", "key": "ddns.address_version" }, "type": "select", "default": "0", "choices": [["0", { "text": "IPv4 (A record)", "key": "ddns.ipv4_a_record" }], ["1", { "text": "IPv6 (AAAA record)", "key": "ddns.ipv6_aaaa_record" }]] },
+							{ "option": "service_name", "label": { "text": "Provider", "key": "ddns.provider" }, "type": "select", "choices": [["", { "text": "Custom update URL", "key": "ddns.custom_update_url" }]],
+								"choicesFrom": { "source": "providers", "value": "name", "suffix": ".json", "typed": true },
+								"help": { "text": "The providers in /usr/share/ddns/default (package ddns-scripts-services). Where that list can't be read, the provider is typed: a file NAME.json there or in /usr/share/ddns/custom. None: the custom update URL below.", "key": "ddns.the_providers_in_usr_share_ddns" } },
+							{ "option": "update_url", "label": { "text": "Custom update URL", "key": "ddns.custom_update_url" }, "type": "text", "depends": [{ "service_name": "" }], "clearWhenHidden": true,
+								"help": { "text": "Only without a provider. [USERNAME], [PASSWORD], [DOMAIN] and [IP] are replaced by the values below and the address found.", "key": "ddns.only_without_a_provider_username_password" } },
+							{ "option": "domain", "label": { "text": "Domain", "key": "ddns.domain" }, "type": "text", "placeholder": "myhost.example.com",
+								"help": { "text": "What the provider expects as the domain: usually the host name above, for some providers a zone or a record ID.", "key": "ddns.what_the_provider_expects_as_the" } },
+							{ "option": "username", "label": { "text": "Username", "key": "ddns.username" }, "type": "text" },
+							{ "option": "password", "label": { "text": "Password", "key": "ddns.password" }, "type": "text", "secret": true,
+								"help": { "text": "Or the provider's API token.", "key": "ddns.or_the_providers_api_token" } },
+							{ "option": "use_https", "label": { "text": "Use HTTPS", "key": "ddns.use_https" }, "type": "flag", "default": "0",
+								"help": { "text": "Needs a download client with TLS (curl, or uclient-fetch with libustream) and CA certificates.", "key": "ddns.needs_a_download_client_with_tls" } },
+							{ "option": "ip_source", "label": { "text": "Address source", "key": "ddns.address_source" }, "type": "select", "default": "network",
+								"choices": [["network", { "text": "A network's address", "key": "ddns.a_networks_address" }], ["interface", { "text": "A device's address", "key": "ddns.a_devices_address" }], ["web", { "text": "A web page (behind NAT)", "key": "ddns.a_web_page_behind_nat" }], ["script", { "text": "A script's output", "key": "ddns.a_scripts_output" }]] },
+							{ "option": "ip_network", "label": { "text": "Network", "key": "ddns.network" }, "type": "select", "depends": [{ "ip_source": "network" }],
+								"help": { "text": "Pick one: usually wan for an IPv4 service, wan6 for IPv6 (unset, ddns-scripts picks by the address version).", "key": "ddns.pick_one_usually_wan_for_an" },
+								"choicesFrom": { "source": "interfaces", "value": "interface" } },
+							{ "option": "ip_interface", "label": { "text": "Device", "key": "ddns.device" }, "type": "text", "placeholder": "eth0.2", "depends": [{ "ip_source": "interface" }] },
+							{ "option": "ip_url", "label": { "text": "Address URL", "key": "ddns.address_url" }, "type": "text", "validate": "url", "placeholder": "https://ip.example.net/", "depends": [{ "ip_source": "web" }],
+								"help": { "text": "A page answering with the address it sees.", "key": "ddns.a_page_answering_with_the_address" } },
+							{ "option": "ip_script", "label": { "text": "Address script", "key": "ddns.address_script" }, "type": "text", "depends": [{ "ip_source": "script" }],
+								"help": { "text": "A command line printing the address.", "key": "ddns.a_command_line_printing_the_address" } },
+							{ "option": "interface", "label": { "text": "Event network", "key": "ddns.event_network" }, "type": "select",
+								"choicesFrom": { "source": "interfaces", "value": "interface" },
+								"help": { "text": "The network whose coming up starts this service. With a network as the address source, keep it the same as the network above (LuCI sets it so).", "key": "ddns.the_network_whose_coming_up_starts" } },
+							{ "option": "check_interval", "label": { "text": "Check every", "key": "ddns.check_every" }, "type": "number", "min": 1, "max": 100000, "placeholder": "10",
+								"help": { "text": "At least 5 minutes in all.", "key": "ddns.at_least_5_minutes_in_all" } },
+							{ "option": "check_unit", "label": { "text": "Check unit", "key": "ddns.check_unit" }, "type": "select", "default": "minutes", "choices": [["seconds", { "text": "seconds", "key": "ddns.seconds" }], ["minutes", { "text": "minutes", "key": "ddns.minutes" }], ["hours", { "text": "hours", "key": "ddns.hours" }]] },
+							{ "option": "force_interval", "label": { "text": "Force update every", "key": "ddns.force_update_every" }, "type": "number", "min": 0, "max": 100000, "placeholder": "72",
+								"help": { "text": "Sent even when the address hasn't changed, so the provider doesn't expire the name. At least the check interval; 0: update once and stop.", "key": "ddns.sent_even_when_the_address_hasnt" } },
+							{ "option": "force_unit", "label": { "text": "Force unit", "key": "ddns.force_unit" }, "type": "select", "default": "hours", "choices": [["minutes", { "text": "minutes", "key": "ddns.minutes" }], ["hours", { "text": "hours", "key": "ddns.hours" }], ["days", { "text": "days", "key": "ddns.days" }]] },
+							{ "option": "use_syslog", "label": { "text": "System log", "key": "ddns.system_log" }, "type": "select", "default": "2",
+								"choices": [["0", { "text": "Nothing", "key": "ddns.nothing" }], ["1", { "text": "Info, notices, warnings and errors", "key": "ddns.info_notices_warnings_and_errors" }], ["2", { "text": "Notices, warnings and errors", "key": "ddns.notices_warnings_and_errors" }], ["3", { "text": "Warnings and errors", "key": "ddns.warnings_and_errors" }], ["4", { "text": "Errors only", "key": "ddns.errors_only" }]] },
+							{ "option": "use_logfile", "label": { "text": "Log file", "key": "ddns.log_file" }, "type": "flag", "default": "1",
+								"help": { "text": "Keeps a log per service in the log directory (NAME.log).", "key": "ddns.keeps_a_log_per_service_in" } }
+						]
+					},
+					{
+						"title": { "text": "Global settings", "key": "ddns.global_settings" },
+						"section": "global",
+						"fields": [
+							{ "option": "upd_privateip", "label": { "text": "Allow private addresses", "key": "ddns.allow_private_addresses" }, "type": "flag", "default": "0",
+								"help": { "text": "Also send private and other non-public addresses to the provider.", "key": "ddns.also_send_private_and_other_non" } },
+							{ "option": "ddns_dateformat", "label": { "text": "Date format", "key": "ddns.date_format" }, "type": "text", "placeholder": "%F %R",
+								"help": { "text": "For the log files, as date's +FORMAT.", "key": "ddns.for_the_log_files_as_dates" } },
+							{ "option": "ddns_rundir", "label": { "text": "Status directory", "key": "ddns.status_directory" }, "type": "text", "validate": "abspath", "placeholder": "/var/run/ddns",
+								"help": { "text": "This page lists the default directory's status files only.", "key": "ddns.this_page_lists_the_default_directorys" } },
+							{ "option": "ddns_logdir", "label": { "text": "Log directory", "key": "ddns.log_directory" }, "type": "text", "validate": "abspath", "placeholder": "/var/log/ddns" },
+							{ "option": "ddns_loglines", "label": { "text": "Log length (lines)", "key": "ddns.log_length_lines" }, "type": "number", "min": 1, "max": 100000, "placeholder": "250" },
+							{ "option": "use_curl", "label": { "text": "Use cURL", "key": "ddns.use_curl" }, "type": "flag", "default": "0",
+								"help": { "text": "Use curl rather than wget or uclient-fetch, when it's installed.", "key": "ddns.use_curl_rather_than_wget_or" } },
+							{ "option": "cacert", "label": { "text": "CA certificates", "key": "ddns.ca_certificates" }, "type": "text", "placeholder": "/etc/ssl/certs",
+								"help": { "text": "A file or directory of CA certificates for HTTPS; IGNORE skips the check.", "key": "ddns.a_file_or_directory_of_ca" } }
+						]
+					}
+				]
+			}
+		}
+	]
+}

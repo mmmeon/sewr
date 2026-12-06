@@ -1,0 +1,14 @@
+{
+	"name": "@sewr/core",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.ts",
+		"./demo": "./src/demo/index.ts"
+	},
+	"dependencies": {
+		"@sewr/client": "workspace:*"
+	}
+}

@@ -1,0 +1,514 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-monitor",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-monitor",
+	"description": "What the status pages read from /proc and a few fixed commands, as raw text for the client to parse (ui/core/src/monitor.ts, netstate.ts, conntrack.ts, processes.ts, kmsg.ts); killing a process; scanning for Wi-Fi networks. Every reply is bounded.",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"bounded": {
+			"title": "text",
+			"description": "The start of a file or a command's output in whole lines.",
+			"type": "object",
+			"required": [ "text", "truncated" ],
+			"additionalProperties": false,
+			"properties": { "text": { "type": "string" }, "truncated": { "type": "boolean" } }
+		},
+		"failed": {
+			"title": "error",
+			"description": "A part that couldn't be had (api/README.md, Errors): no_command (the command isn't on this router), failed (it exited non-zero; detail: what it printed, or its exit status), too_long (more output than rpcd's file exec hands back, 256 KiB), exec_failed (rpcd's file exec failed; detail: its status), plugin_error (the plugin threw; it's logged).",
+			"type": "object",
+			"required": [ "error" ],
+			"additionalProperties": false,
+			"properties": {
+				"error": { "enum": [ "no_command", "failed", "too_long", "exec_failed", "plugin_error" ] },
+				"detail": { "type": "string", "maxLength": 300 }
+			}
+		},
+		"busy": {
+			"title": "busy",
+			"description": "WAIT_MAX (8) callers already share the run of this command: nothing run; try again.",
+			"type": "object",
+			"required": [ "refused", "what" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "busy" }, "what": { "const": "limit" } }
+		},
+		"missing": {
+			"title": "missing",
+			"description": "The router hasn't the file.",
+			"type": "object",
+			"required": [ "missing" ],
+			"additionalProperties": false,
+			"properties": { "missing": { "const": true } }
+		}
+	},
+	"methods": {
+		"stats": {
+			"description": "/proc/uptime, loadavg, meminfo, stat's cpu line and net/dev, as text: one call per graph poll.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "uptime", "loadavg", "meminfo", "cpu", "netdev" ],
+				"additionalProperties": false,
+				"properties": {
+					"uptime": { "type": "string" },
+					"loadavg": { "type": "string" },
+					"meminfo": { "type": "string" },
+					"cpu": { "type": "string", "description": "/proc/stat's first line." },
+					"netdev": { "type": "string", "description": "/proc/net/dev, at most 32 KiB in whole lines." }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [ "A file that can't be read is ''." ]
+		},
+		"history": {
+			"description": "What stats reads, sampled by rpcd every interval s while it runs, as numbers: the last 120 samples (10 minutes), oldest first, so the graphs show a trend when they open. Kept in rpcd's memory only: empty after rpcd starts.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "interval", "samples" ],
+				"additionalProperties": false,
+				"properties": {
+					"interval": { "type": "integer", "minimum": 1, "description": "Seconds between two samples." },
+					"samples": {
+						"type": "array",
+						"maxItems": 120,
+						"items": {
+							"type": "object",
+							"required": [ "uptime", "load", "memory", "devices" ],
+							"additionalProperties": false,
+							"properties": {
+								"uptime": { "type": "number", "description": "/proc/uptime's first field: s since boot." },
+								"load": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "/proc/loadavg: 1, 5 and 15 minutes." },
+								"memory": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "/proc/meminfo in bytes: MemTotal and MemAvailable (before Linux 3.14, MemFree + Buffers + Cached)." },
+								"cpu": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "/proc/stat's cpu line in jiffies: busy (all but idle and iowait) and total. None if the line isn't one." },
+								"devices": {
+									"type": "object",
+									"maxProperties": 32,
+									"description": "/proc/net/dev by device, lo left out: received bytes, received packets, sent bytes, sent packets.",
+									"additionalProperties": { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 }
+								}
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [ "A sample is left out when /proc/uptime can't be read; a field that can't be read is 0." ]
+		},
+		"routes": {
+			"description": "/proc/net/route (main IPv4 table) and /proc/net/ipv6_route (every IPv6 table), with the byte order IPv4 addresses are printed in.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "endian", "ipv4", "ipv6" ],
+				"additionalProperties": false,
+				"properties": {
+					"ipv4": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "type": "null" } ], "description": "64 KiB at most; null without the file." },
+					"ipv6": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "type": "null" } ], "description": "64 KiB at most; null without IPv6." },
+					"endian": { "enum": [ "le", "be" ] }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"tables": {
+			"description": "/etc/iproute2/rt_tables: the routing tables' names.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "$ref": "#/$defs/missing" } ] },
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"helpers": {
+			"description": "fw4's conntrack helpers file, and which kernel modules it names are loaded.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"type": "object",
+						"required": [ "text", "truncated", "modules" ],
+						"additionalProperties": false,
+						"properties": {
+							"text": { "type": "string", "description": "/usr/share/firewall4/helpers (UCI syntax), at most 16 KiB." },
+							"truncated": { "type": "boolean" },
+							"modules": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "name", "loaded" ],
+									"additionalProperties": false,
+									"properties": { "name": { "type": "string" }, "loaded": { "type": "boolean", "description": "/sys/module has it." } }
+								},
+								"description": "Each module the file names, once, in its order."
+							}
+						}
+					},
+					{ "$ref": "#/$defs/missing" }
+				]
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"policy": {
+			"description": "IPv4 policy routing: `ip -4 rule show` and `ip -4 route show table all`.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "ran",
+						"type": "object",
+						"required": [ "rules", "routes" ],
+						"additionalProperties": false,
+						"properties": {
+							"rules": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "$ref": "#/$defs/failed" } ] },
+							"routes": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "$ref": "#/$defs/failed" } ] }
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw starting the run" } ],
+			"refused": [ { "code": "busy", "when": "WAIT_MAX (8) callers already share the run (what: limit)" } ],
+			"errors": [
+				{ "at": "/rules/detail", "when": "ip failed (what it printed) or file exec failed" },
+				{ "at": "/routes/detail", "when": "as for rules" }
+			]
+		},
+		"neighbours": {
+			"description": "/proc/net/arp and `ip neigh show`.",
+			"acl": [ { "group": "private-sewr-watch-hosts", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "ran",
+						"type": "object",
+						"required": [ "ip", "arp" ],
+						"additionalProperties": false,
+						"properties": {
+							"arp": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "type": "null" } ], "description": "32 KiB at most; null if unreadable." },
+							"ip": { "anyOf": [ { "$ref": "#/$defs/bounded" }, { "$ref": "#/$defs/failed" } ], "description": "64 KiB at most." }
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw starting the run" } ],
+			"refused": [ { "code": "busy", "when": "WAIT_MAX (8) callers already share the run (what: limit)" } ],
+			"errors": [ { "at": "/ip/detail", "when": "ip neigh failed, or file exec failed: show arp's then" } ],
+			"notes": [ "In a private group (private-sewr-watch-hosts), which a login granted sewr* doesn't get: it shows the LAN's devices." ]
+		},
+		"conntrack": {
+			"description": "/proc/net/nf_conntrack's start in whole lines, and the kernel's count and limit.",
+			"acl": [ { "group": "private-sewr-watch-hosts", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "table",
+						"type": "object",
+						"required": [ "text", "truncated", "count", "limit", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"text": { "type": "string" },
+							"truncated": { "type": "boolean" },
+							"count": { "type": "integer", "description": "Connections the kernel tracks (all of them, not only those in text)." },
+							"limit": { "type": "integer" },
+							"max": { "type": "integer", "minimum": 1, "description": "Bytes of text at most: 65536 before sewr 0.1.6, 262144 since." }
+						}
+					},
+					{ "$ref": "#/$defs/missing" }
+				]
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"processes": {
+			"description": "Every process in /proc (1024 at most) with its stat fields, owner and command line (likely secrets masked); with services, also which are procd services' main processes (the service's and instance's names only).",
+			"acl": [ { "group": "private-sewr-watch-processes", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": {
+				"type": "object",
+				"properties": {
+					"services": { "type": "boolean", "description": "true: ask procd for its services too (a call to procd, up to 3 s; callers at the same time share one), and mark their main processes. Without it (or false) the reply has neither services nor marks. A sewr before the marks refuses it (INVALID_ARGUMENT)." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"type": "object",
+				"required": [ "self", "cpu", "users", "truncated", "processes" ],
+				"additionalProperties": false,
+				"properties": {
+					"self": { "type": "integer", "description": "rpcd's pid." },
+					"cpu": { "type": "string", "description": "/proc/stat's cpu line." },
+					"users": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": [ "uid", "name" ],
+							"additionalProperties": false,
+							"properties": { "uid": { "type": "integer", "minimum": 0 }, "name": { "type": "string" } }
+						},
+						"description": "/etc/passwd's users, the first name of each uid."
+					},
+					"truncated": { "type": "boolean" },
+					"services": {
+						"type": "boolean",
+						"description": "Only with the services argument: whether procd listed its services (service list, asked by the plugin with a 3 s limit): false when it couldn't be asked, didn't answer or listed more than 256 services or instances of one; then no process is marked, and which are services' main processes can't be told."
+					},
+					"processes": {
+						"type": "array",
+						"maxItems": 1024,
+						"items": {
+							"type": "object",
+							"required": [ "pid", "uid", "comm", "state", "ppid", "flags", "utime", "stime", "start", "rss", "cmd" ],
+							"additionalProperties": false,
+							"properties": {
+								"pid": { "type": "integer" },
+								"uid": { "type": "integer", "description": "-1 if it ended meanwhile." },
+								"comm": { "type": "string" },
+								"state": { "type": "string" },
+								"ppid": { "type": "integer" },
+								"flags": { "type": "integer" },
+								"utime": { "type": "integer", "description": "Clock ticks." },
+								"stime": { "type": "integer" },
+								"start": {
+									"type": "string",
+									"pattern": "^[0-9]+$",
+									"description": "Start time in clock ticks since boot (/proc/PID/stat), as digits: an identity kill takes back to tell a reused pid, not a clock time (its tick rate isn't said)."
+								},
+								"rss": { "type": "integer", "description": "Bytes." },
+								"cmd": { "type": "string", "description": "Arguments joined by spaces, cut at 512 bytes, secrets masked as ***." },
+								"service": {
+									"type": "string",
+									"pattern": "^[A-Za-z0-9_.@+-]{1,64}$",
+									"description": "Only with the services argument: the procd service this is a running instance's main process of (its pid in procd's service list); only on those. Nothing else of procd's list (command lines, environments, data) is passed on."
+								},
+								"instance": { "type": "string", "pattern": "^[A-Za-z0-9_.@+-]{1,64}$", "description": "That instance's name, with service." }
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [ "In a private group (private-sewr-watch-processes), which a login granted sewr* doesn't get. Masking is best effort (packages/sewr/tests/masking.txt has the cases).", "The marks tell dropbear's SSH servers from its sessions (the Health page's SSH fix) without granting procd's own service list, which shows every service's command line and environment unmasked." ]
+		},
+		"kill": {
+			"description": "Sends TERM or KILL to a process, only while it still has the start time the caller saw.",
+			"acl": [ { "group": "sewr-kill", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "pid", "signal", "start" ],
+				"properties": {
+					"pid": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+					"signal": { "type": "string", "enum": [ "TERM", "KILL" ] },
+					"start": {
+						"type": "string",
+						"pattern": "^[0-9]{1,20}$",
+						"description": "processes' start, as digits (a number past 2^31 would be refused by rpcd)."
+					},
+					"force": { "type": "boolean", "description": "Needed for rpcd, uhttpd, procd, ubusd, netifd and dropbear." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "killed",
+						"type": "object",
+						"required": [ "killed", "pid", "signal" ],
+						"additionalProperties": false,
+						"properties": { "killed": { "const": true }, "pid": { "type": "integer" }, "signal": { "enum": [ "TERM", "KILL" ] } }
+					},
+					{
+						"title": "failed",
+						"description": "kill exited non-zero (failed, detail: its output) or couldn't run (exec_failed, too_long, plugin_error).",
+						"type": "object",
+						"required": [ "killed", "error" ],
+						"additionalProperties": false,
+						"properties": {
+							"killed": { "const": false },
+							"error": { "enum": [ "no_command", "failed", "too_long", "exec_failed", "plugin_error" ] },
+							"detail": { "type": "string", "maxLength": 300 }
+						}
+					},
+					{
+						"title": "refused",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "enum": [ "init", "self", "kernel", "thread", "changed", "critical" ] },
+							"name": { "type": "string", "description": "With critical: the process's name." }
+						}
+					},
+					{
+						"title": "busy",
+						"description": "Another kill runs: nothing done.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "pid, signal or start missing, or a pid, signal, start or force that isn't one" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "no such process" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out: the signal may still be sent; list the processes" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw" }
+			],
+			"refused": [
+				{ "code": "init", "when": "pid 1" },
+				{ "code": "self", "when": "rpcd itself" },
+				{ "code": "kernel", "when": "a kernel thread" },
+				{ "code": "thread", "when": "a thread, not a process (its Tgid is another)" },
+				{ "code": "changed", "when": "the pid's start time isn't the one sent: another process now" },
+				{ "code": "critical", "when": "rpcd, uhttpd, procd, ubusd, netifd or dropbear without force (with name)" },
+				{ "code": "busy", "when": "another kill runs (what: command)" }
+			],
+			"errors": [ { "at": "/detail", "when": "kill exited non-zero (its output), or file exec failed" } ],
+			"notes": [ "The start-time check narrows pid reuse; it can't close it." ]
+		},
+		"scan": {
+			"description": "rpcd's iwinfo scan of an interface iwinfo devices lists.",
+			"acl": [ { "group": "sewr-scan", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "holds-rpcd", "disconnects-clients" ],
+			"args": {
+				"type": "object",
+				"required": [ "device" ],
+				"properties": {
+					"device": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "results",
+						"type": "object",
+						"required": [ "results", "truncated" ],
+						"additionalProperties": false,
+						"properties": {
+							"results": {
+								"type": "array",
+								"maxItems": 256,
+								"items": { "type": "object" },
+								"description": "rpcd's iwinfo scan entries, as iwinfo answers them (not sewr's schema)."
+							},
+							"truncated": { "type": "boolean" }
+						}
+					},
+					{
+						"title": "busy",
+						"description": "A scan runs: nothing done.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+					},
+					{
+						"title": "interval",
+						"description": "Seconds until the next scan may start (30 after the last ended).",
+						"type": "object",
+						"required": [ "refused", "wait" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "interval" }, "wait": { "type": "integer", "minimum": 1, "maximum": 30 } }
+					},
+					{
+						"title": "not_listed",
+						"description": "iwinfo devices doesn't list the interface.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "not_listed" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "device missing or not an interface name" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "iwinfo's scan didn't answer in time, or rpcd's 30 s ran out: the scan may still run (and take a radio's networks down for it)"
+				},
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "iwinfo devices failed, or the plugin threw" }
+			],
+			"refused": [
+				{ "code": "busy", "when": "a scan runs (what: command)" },
+				{ "code": "interval", "when": "within 30 s of the last scan's end (wait: seconds left)" },
+				{ "code": "not_listed", "when": "an interface iwinfo devices doesn't list" }
+			],
+			"errors": [],
+			"notes": [
+				"Any non-zero status rpcd's iwinfo scan answers (e.g. NOT_FOUND) is passed on as it is; which ones it can answer isn't listed here.",
+				"rpcd answers nothing else while it scans (seconds); where the driver can't add an interface beside an AP, iwinfo takes the AP down and hostapd reloads, disconnecting that radio's clients."
+			]
+		},
+		"dmesg": {
+			"description": "The kernel's log buffer (busybox `dmesg -r -s 65536`) with /proc/uptime for times.",
+			"acl": [ { "group": "sewr-monitor", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "log",
+						"type": "object",
+						"required": [ "text", "uptime" ],
+						"additionalProperties": false,
+						"properties": { "text": { "type": "string", "maxLength": 65536 }, "uptime": { "type": "string" } }
+					},
+					{
+						"title": "error",
+						"description": "No dmesg (no_command), dmesg failed (failed; e.g. 'klogctl: Operation not permitted' in a container), or file exec failed: as a failed part (see $defs/failed), with the uptime.",
+						"type": "object",
+						"required": [ "error", "uptime" ],
+						"additionalProperties": false,
+						"properties": {
+							"error": { "enum": [ "no_command", "failed", "too_long", "exec_failed", "plugin_error" ] },
+							"detail": { "type": "string", "maxLength": 300 },
+							"uptime": { "type": "string" }
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "the plugin threw starting the run" } ],
+			"refused": [ { "code": "busy", "when": "WAIT_MAX (8) callers already share the run (what: limit)" } ],
+			"errors": [ { "at": "/detail", "when": "what dmesg printed, or file exec's status" } ]
+		}
+	}
+}

@@ -1,0 +1,53 @@
+{
+	"sewr": 2,
+	"id": "widgets",
+	"sources": {
+		"state": { "object": "widgets-sewr", "method": "status", "parse": { "as": "json" } },
+		"job": { "object": "widgets-sewr", "method": "get_job", "parse": { "as": "job" }, "then": ["state"] },
+		"notes": { "object": "widgets-sewr", "method": "read_notes", "parse": { "as": "file" } },
+		"export": { "object": "widgets-sewr", "method": "get_report", "parse": { "as": "file" } },
+		"public": { "object": "widgets-sewr", "method": "get_public", "params": { "key": { "row": "key" } }, "parse": { "as": "json" } }
+	},
+	"actions": {
+		"run": { "label": "Run the job", "call": { "object": "widgets-sewr", "method": "run" }, "busyWhile": "job", "refresh": ["job"] },
+		"stop": { "label": "Stop it", "call": { "object": "widgets-sewr", "method": "stop" }, "needs": ["job"], "refresh": ["job"] },
+		"write": { "label": "Save the notes", "call": { "object": "widgets-sewr", "method": "write_notes" }, "refresh": ["state"] },
+		"backup": { "label": "Make a backup", "reply": "file", "call": { "object": "widgets-sewr", "method": "make_backup", "params": { "address": { "host": true } } }, "confirm": "Make a backup now?" },
+		"generate": { "label": "Generate", "reply": "fill", "call": { "object": "widgets-sewr", "method": "generate" } }
+	},
+	"contribute": [
+		{
+			"slot": "menu", "title": "Widgets", "intro": "A fixture: every widget of step 6a.",
+			"blocks": [
+				{ "type": "values", "source": "state", "items": [
+					{ "label": "Signal", "field": "signal", "format": "signal" },
+					{ "label": "Peer", "field": "peer", "empty": "None yet" }
+				] },
+				{ "type": "tabs", "title": "Sections", "tabs": [
+					{ "label": "Job", "blocks": [
+						{ "type": "log", "title": "The job", "source": "job", "empty": "It hasn't run yet." },
+						{ "type": "actions", "actions": ["run", "stop"] }
+					] },
+					{ "label": "Files", "blocks": [
+						{ "type": "file", "title": "Notes", "read": "notes", "write": "write", "note": "/tmp/widgets-notes on the router." },
+						{ "type": "download", "title": "Export", "label": "Download the export", "source": "export", "name": "export.txt" },
+						{ "type": "download", "title": "Backup", "action": "backup", "name": "backup.bin", "secret": true }
+					] },
+					{ "label": "Code", "blocks": [
+						{ "type": "qr", "title": "Join", "source": "state", "field": "join", "empty": "Nothing to join.", "note": "Scan it with a phone." }
+					] }
+				] },
+				{ "type": "form" }
+			],
+			"form": { "config": "widgets", "sections": [
+				{ "title": "Settings", "section": "main", "fields": [
+					{ "option": "name", "label": "Name", "type": "text" },
+					{ "option": "motd", "label": "Message", "type": "textarea", "file": true, "help": "Several lines." },
+					{ "option": "cert", "label": "Certificate (DER)", "type": "textarea", "file": true, "binary": true },
+					{ "option": "key", "label": "Key", "type": "text", "generate": "generate" },
+					{ "type": "computed", "name": "public", "label": "Public", "source": "public", "value": "public" }
+				] }
+			] }
+		}
+	]
+}

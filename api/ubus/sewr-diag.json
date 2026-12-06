@@ -1,0 +1,91 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-diag",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-diag",
+	"description": "ping, traceroute and nslookup from the router with fixed argument vectors and a checked target; no file exec grant for the caller.",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"tool": { "enum": [ "ping", "ping6", "traceroute", "traceroute6", "nslookup" ] }
+	},
+	"methods": {
+		"tools": {
+			"description": "The tools this router has, and their fixed limits.",
+			"acl": [ { "group": "sewr-diag", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "tools", "count", "hops" ],
+				"additionalProperties": false,
+				"properties": {
+					"tools": { "type": "array", "items": { "$ref": "#/$defs/tool" } },
+					"count": { "const": 5, "description": "Echoes ping sends." },
+					"hops": { "const": 20, "description": "traceroute's hop limit." }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"run": {
+			"description": "Runs a tool against a target and answers its output once it's done.",
+			"acl": [ { "group": "sewr-diag", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "tool", "target" ],
+				"properties": {
+					"tool": { "type": "string", "enum": [ "ping", "ping6", "traceroute", "traceroute6", "nslookup" ] },
+					"target": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 253,
+						"description": "An IPv4 address (ping, traceroute, nslookup), an IPv6 address without zone id (ping6, traceroute6, nslookup) or an RFC 1123 host name whose last label isn't numeric."
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "ran",
+						"type": "object",
+						"required": [ "tool", "target", "code", "stdout", "stderr" ],
+						"additionalProperties": false,
+						"properties": {
+							"tool": { "$ref": "#/$defs/tool" },
+							"target": { "type": "string" },
+							"code": { "type": "integer", "description": "The tool's exit status." },
+							"stdout": { "type": "string", "maxLength": 16384 },
+							"stderr": { "type": "string", "maxLength": 16384 },
+							"truncated": { "const": true, "description": "An output was cut at 16 KiB." }
+						}
+					},
+					{
+						"title": "busy",
+						"description": "This session's last run hasn't ended (what: session), or four run (what: limit): nothing was run.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "enum": [ "session", "limit" ] } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "no session, tool or target missing, an unknown tool, or a target the tool doesn't take" },
+				{ "status": 7, "name": "TIMEOUT", "when": "file exec's call gave up after 28 s (the tools' limits end them first)" },
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "the router hasn't the tool" },
+				{
+					"status": 9,
+					"name": "UNKNOWN_ERROR",
+					"when": "rpcd's file object is missing, more output than its file exec hands back (256 KiB), or another file exec failure"
+				}
+			],
+			"refused": [ { "code": "busy", "when": "this session's last run hasn't ended (what: session), or four run (what: limit)" } ],
+			"errors": [ { "at": "/stdout", "when": "always: the tool's output" }, { "at": "/stderr", "when": "always: the tool's errors" } ],
+			"notes": [ "Doesn't wait for, or hold up, an apply." ]
+		}
+	}
+}

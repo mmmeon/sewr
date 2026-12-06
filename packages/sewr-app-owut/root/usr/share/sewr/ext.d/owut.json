@@ -1,0 +1,39 @@
+{
+	"sewr": 2,
+	"id": "owut",
+	"guards": {
+		"owut": { "file": "/usr/libexec/sewr-owut/check" }
+	},
+	"sources": {
+		"check": {
+			"object": "owut-sewr", "method": "status",
+			"parse": { "as": "json", "path": [] }
+		}
+	},
+	"contribute": [
+		{
+			"slot": "status.card",
+			"when": ["owut"],
+			"id": "firmware-check",
+			"title": { "text": "Firmware check", "key": "owut.firmware_check" },
+			"order": 55,
+			"blocks": [
+				{
+					"type": "values",
+					"source": "check",
+					"row": "first",
+					"items": [
+						{ "label": { "text": "Online check", "key": "owut.online_check" }, "field": "setting", "map": { "on": { "text": "On, daily (owut)", "key": "owut.on_daily_owut" }, "off": { "text": "Off", "key": "owut.off" }, "unset": { "text": "Not asked yet", "key": "owut.not_asked_yet" } } },
+						{ "label": { "text": "Installed", "key": "owut.installed" }, "field": "installed", "empty": { "text": "not checked yet", "key": "owut.not_checked_yet" } },
+						{ "label": { "text": "Newest release", "key": "owut.newest_release" }, "field": "newest", "empty": { "text": "not checked yet", "key": "owut.not_checked_yet" } },
+						{ "label": { "text": "Newer series", "key": "owut.newer_series" }, "field": "series_version", "empty": { "text": "none for this board", "key": "owut.none_for_this_board" } },
+						{ "label": { "text": "Missing packages", "key": "owut.missing_packages" }, "field": "missing", "empty": { "text": "none", "key": "owut.none" } },
+						{ "label": { "text": "Checked", "key": "owut.checked" }, "field": "checked", "empty": { "text": "never", "key": "owut.never" } },
+						{ "label": { "text": "Last good check", "key": "owut.last_good_check" }, "field": "ran", "format": "time", "empty": { "text": "never", "key": "owut.never" } },
+						{ "label": { "text": "Last check failed", "key": "owut.last_check_failed" }, "field": "failed", "empty": { "text": "no", "key": "owut.no" } }
+					]
+				}
+			]
+		}
+	]
+}

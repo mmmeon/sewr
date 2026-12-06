@@ -1,0 +1,84 @@
+{
+	"sewr": 2,
+	"id": "rule4-routing",
+	"sources": {
+		"routes": { "object": "rule4-routing-sewr", "method": "get_routes", "parse": { "as": "json", "path": ["routes"] }, "poll": 10 },
+		"policy": { "object": "rule4-routing-sewr", "method": "get_policy", "parse": { "as": "json", "path": ["rows"] }, "poll": 10 },
+		"neighbours": { "object": "rule4-routing-sewr", "method": "get_neighbours", "parse": { "as": "json", "path": ["rows"] }, "poll": 10 },
+		"leases": { "object": "dhcp", "method": "ipv4leases", "parse": { "as": "json", "path": ["device", "*", "leases"] }, "optional": true, "poll": 10 }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Kernel routes",
+			"group": "Status",
+			"blocks": [
+				{ "type": "text", "text": "What the kernel routes by now: IPv4's main table (its other tables below), and IPv6's from every table, policy routing's included (the router's own addresses, multicast and cached routes left out). Static routes are set on the Routes page." },
+				{
+					"type": "table", "title": "IPv4", "source": "routes", "where": { "family": ["4"] },
+					"columns": [
+						{ "label": "Target", "field": "target", "map": { "0.0.0.0/0": "0.0.0.0/0 (default)" } },
+						{ "label": "Via", "field": "via" },
+						{ "label": "Device", "field": "dev" },
+						{ "label": "Metric", "field": "metric", "format": "number" }
+					],
+					"empty": "None."
+				},
+				{
+					"type": "table", "title": "IPv6", "source": "routes", "where": { "family": ["6"] },
+					"columns": [
+						{ "label": "Target", "field": "target", "map": { "::/0": "::/0 (default)" } },
+						{ "label": "Via", "field": "via" },
+						{ "label": "Device", "field": "dev" },
+						{ "label": "Metric", "field": "metric", "format": "number" }
+					],
+					"empty": "None."
+				},
+				{ "type": "text", "text": "Policy routing. Which table a packet looks up (IPv4): the rules in priority order, the first that matches and finds a route wins." },
+				{
+					"type": "values", "source": "policy", "where": { "kind": ["error"] },
+					"items": [{ "label": "Failed", "field": "error" }]
+				},
+				{
+					"type": "table", "title": "IPv4 rules", "source": "policy", "where": { "kind": ["rule"] },
+					"columns": [
+						{ "label": "Priority", "field": "priority", "format": "number" },
+						{ "label": "Rule", "field": "rule" }
+					],
+					"empty": "None."
+				},
+				{
+					"type": "table", "title": "Other tables", "source": "policy", "where": { "kind": ["route"] },
+					"columns": [
+						{ "label": "Table", "field": "table" },
+						{ "label": "Target", "field": "target", "map": { "0.0.0.0/0": "0.0.0.0/0 (default)" } },
+						{ "label": "Via", "field": "via" },
+						{ "label": "Device", "field": "dev", "empty": "–" },
+						{ "label": "Metric", "field": "metric", "format": "number" }
+					],
+					"empty": "None."
+				},
+				{ "type": "text", "text": "Neighbours. The devices the router has talked to directly lately, with what it knows of each (ARP for IPv4, neighbour discovery for IPv6); names from the DHCP leases." },
+				{
+					"type": "values", "source": "neighbours", "where": { "kind": ["note"] },
+					"items": [
+						{ "label": "From", "field": "source", "map": { "ip": "ip neigh", "arp": "/proc/net/arp: IPv4 only" } },
+						{ "label": "Listed", "field": "truncated", "map": { "0": "all", "1": "only the start: more than the router hands over" } }
+					]
+				},
+				{
+					"type": "table", "source": "neighbours", "where": { "kind": ["neighbour"] },
+					"columns": [
+						{ "label": "Address", "field": "ip", "sub": { "field": "router" } },
+						{ "label": "Host", "field": "ip", "lookup": { "source": "leases", "key": "address", "value": "hostname" } },
+						{ "label": "MAC", "field": "mac", "empty": "–" },
+						{ "label": "Device", "field": "dev" },
+						{ "label": "State", "field": "state" }
+					],
+					"state": { "field": "state", "problem": ["failed", "incomplete"], "warning": ["stale", "delay", "probe"] },
+					"empty": "None."
+				}
+			]
+		}
+	]
+}

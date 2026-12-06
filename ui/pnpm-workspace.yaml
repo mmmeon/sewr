@@ -1,0 +1,9 @@
+packages:
+  - client
+  - core
+  - web
+  - tui
+
+# esbuild checks its platform binary on install
+allowBuilds:
+  esbuild: true

@@ -1,0 +1,12 @@
+{
+	"lists-sewr": {
+		"description": "The fixture of sewr/tests/lists.sh: its lists",
+		"read": { "ubus": { "lists-sewr": [ "get_vendors", "get_ifstate", "get_services", "get_tables", "get_broken", "get_busy", "get_ready", "report" ] }, "uci": [ "lists" ] },
+		"write": { "ubus": { "lists-sewr": [ "wake", "kick", "probe", "check", "suggest" ] }, "uci": [ "lists" ] }
+	},
+	"rows-sewr": {
+		"description": "The fixture of sewr/tests/lists.sh: a protocol's rows and a section's fields",
+		"read": { "ubus": { "rows-sewr": [ "get_busy", "get_modems", "get_public" ] } },
+		"write": { "ubus": { "rows-sewr": [ "reconnect", "fill_peer", "generate", "generate_tag" ] } }
+	}
+}

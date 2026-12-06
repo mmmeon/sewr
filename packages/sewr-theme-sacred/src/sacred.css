@@ -1,0 +1,192 @@
+/* SRCL's look (SRCL 2.0.13, github.com/internet-development/www-sacred,
+   MIT) for sewr, written against the theme contract. SRCL is a React kit
+   of a terminal's look; here its values and habits are sewr's variables
+   and rules over sewr's markup: monospace on a grid of characters and
+   lines, cards framed with their titles in the frame, buttons inverse and
+   in capitals, fields filled blocks, a highlight behind what has the
+   pointer or is current, and SRCL's palette (colours a terminal can show:
+   the ANSI 16, the 256-colour cube and its grey ramp).
+
+   Not taken from it: its fonts (bitmap fonts and Fira Code, loaded from
+   the web; a theme has system fonts alone), its components (sewr's
+   markup is sewr-web's) and its tints. Its dark focus colour is its own
+   relative oklch() of ANSI fuchsia. Its light greys are too faint for a
+   field's edge or a muted line at AA, so --muted and --control are
+   darker steps of the same ramp; the state colours are cube steps at AA.
+
+   The layout is the reference theme's (a sidebar, a bar when there's no
+   room), framed. --sacred-* are the theme's own, for what base has no
+   variable for. */
+:root {
+	--bg: #ffffff;
+	--fg: #000000;
+	--muted: #585858;
+	--line: #c6c6c6;
+	--control: #6c6c6c;
+	--accent: #000000;
+	--accent-fg: #ffffff;
+	--panel: #e4e4e4;
+	--success: #005f00;
+	--warning: #5f5f00;
+	--danger: #870000;
+	/* SRCL's focus: what has the pointer, what's current */
+	--tint: #55ff55;
+	--sacred-shadow: #a8a8a8; /* a window's hard shadow */
+	/* the grid: a line of text is --sacred-line tall, a character 1ch wide */
+	--sacred-line: 1.25rem;
+	--card-inset: calc(2ch + var(--edge)); /* a card's padding and its edge */
+	--font-size: 16px;
+	--font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+	--font-body: var(--font-mono);
+	--text-small: 1rem;
+	--text-mono: 1em;
+	--text-h1: 1rem;
+	--text-h2: 1rem;
+	--text-h3: 1rem;
+	--space: calc(var(--sacred-line) / 4);
+	--pad: var(--sacred-line);
+	--flow: var(--sacred-line);
+	--radius: 0;
+	--edge: 2px;
+	--indent: 2ch;
+	--current-weight: 400;
+	--stack-label: 14ch;
+	--field-max: 64ch;
+	--page-max: 100ch;
+	/* the sidebar (the reference theme's) */
+	--page-min: 60ch;
+	--rail-max: 32ch;
+}
+:root[data-darkmode="true"] {
+	--bg: #000000;
+	--fg: #ffffff;
+	--muted: #a8a8a8;
+	--line: #585858;
+	--control: #8a8a8a;
+	--accent: #ffffff;
+	--accent-fg: #000000;
+	--panel: #3a3a3a;
+	--success: #5fd75f;
+	--warning: #ffd75f;
+	--danger: #ff8787;
+	--tint: oklch(from #ff00ff 0.55 c h);
+	--sacred-shadow: #262626;
+}
+
+body { line-height: var(--sacred-line); font-variant-numeric: tabular-nums; }
+h1, h2, h3, th, dt, strong, b, legend, .group-label, .field > label { font-weight: 400; }
+h1, h2, h3 { line-height: var(--sacred-line); }
+.facts dt { color: var(--muted); }
+::selection { background: var(--tint); color: var(--fg); }
+
+/* links: SRCL's, a faint block behind the text; the highlight under the
+   pointer */
+a { color: var(--fg); background: var(--panel); text-decoration: none; }
+a:hover { background: var(--tint); }
+
+/* buttons: inverse blocks two lines tall, in capitals; the others
+   outlined; the highlight under the pointer */
+button { border: 0; background: var(--accent); color: var(--accent-fg); padding: calc(var(--sacred-line) / 2) 2ch; line-height: var(--sacred-line); text-transform: uppercase; letter-spacing: 1px; }
+button.secondary { background: var(--bg); color: var(--fg); box-shadow: inset 0 0 0 1px var(--control); }
+button.danger { background: var(--danger); color: var(--accent-fg); }
+button:hover:enabled, button.secondary:hover:enabled { background: var(--tint); color: var(--fg); box-shadow: none; }
+/* the plain ones: text, as a link is */
+button.link, .row-toggle { text-transform: none; letter-spacing: 0; }
+button.link { background: var(--panel); color: var(--fg); padding: 0 1ch; }
+
+/* fields: a filled block with an edge */
+/* (two lines tall, as a button is: half a line above and below, less the edge) */
+input, select, textarea { border: var(--edge) solid var(--control); background: var(--panel); color: var(--fg); padding: calc(var(--sacred-line) / 2 - var(--edge)) 1ch; line-height: var(--sacred-line); }
+/* checkboxes and radios: a character in a cell, SRCL's ╳ when chosen */
+input:is([type="checkbox"], [type="radio"]) { appearance: none; display: inline-grid; place-content: center; width: 3ch; min-height: 0; height: var(--sacred-line); padding: 0; margin: 0; border: 0; background: var(--panel); box-shadow: inset 0 0 0 1px var(--control); cursor: pointer; }
+input[type="checkbox"]:checked::before { content: "╳"; }
+input[type="radio"]:checked::before { content: "●"; }
+input:is([type="checkbox"], [type="radio"]):hover:enabled { background: var(--tint); }
+input:disabled { color: var(--muted); }
+
+/* cards: a frame, the title set into its top edge in the middle */
+.card { border: var(--edge) solid var(--fg); padding: var(--sacred-line) calc(var(--card-inset) - var(--edge)); }
+.card > h2:first-child { width: fit-content; max-width: 100%; margin: calc(-1 * var(--sacred-line) - var(--edge) / 2 - var(--sacred-line) / 2) auto 0; padding-inline: 1ch; background: var(--bg); }
+/* a window: SRCL's dialog, on a hard shadow a character and a line off */
+.dialog, .chart-tip { background: var(--bg); border: var(--edge) solid var(--fg); box-shadow: 1ch var(--sacred-line) 0 0 var(--sacred-shadow); }
+.dialog::backdrop { background: rgb(0 0 0 / .4); }
+.confirm { background: var(--panel); }
+.notices, .changes { background: var(--panel); }
+.diag-output, pre { background: var(--panel); }
+
+/* lists, marks and tables */
+.card ul:not([class]) { list-style-type: "▪ "; }
+th { color: var(--muted); text-transform: uppercase; }
+tbody tr:hover, tbody tr:hover + tr[data-below] { background: var(--panel); }
+/* (a row and its confirmation highlight together: :has() where there is none leaves the confirmation alone) */
+tbody tr:has(+ tr[data-below]:hover) { background: var(--panel); }
+
+/* tabs: the chosen one inverse, as a terminal's menu */
+.tabs { gap: 0 1ch; }
+.tabs button { color: var(--fg); padding: 0 1ch; background: none; }
+.tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
+
+/* busy: a braille dot going round, in place of base's ring */
+.spinner { width: 1ch; height: auto; border: 0; border-radius: 0; vertical-align: baseline; animation: none; }
+.spinner::before { content: "⠁"; animation: sacred-spin .8s steps(1) infinite; }
+@keyframes sacred-spin {
+	12.5% { content: "⠂"; } 25% { content: "⠄"; } 37.5% { content: "⡀"; }
+	50% { content: "⢀"; } 62.5% { content: "⠠"; } 75% { content: "⠐"; } 87.5% { content: "⠈"; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.spinner::before { animation-duration: 2.4s; }
+}
+
+/* the layout (the reference theme's, which ui/README.md says to copy):
+   a sidebar beside the page as tall as the window, framed on its right;
+   a bar above the page, the menu opening over it */
+.menu { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.menu > ul { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.menu a { display: block; position: relative; z-index: 1; padding: 0 var(--inset); background: none; }
+.menu a:hover { background: var(--panel); }
+.menu .group-label { display: block; padding: var(--sacred-line) var(--inset) 0; color: var(--muted); text-transform: uppercase; }
+.search-open { align-self: flex-start; margin: 0 var(--inset) var(--sacred-line); }
+.session { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space) 1ch; padding: calc(var(--sacred-line) / 2) var(--inset); border-top: var(--edge) solid var(--fg); color: var(--muted); }
+.session select { grid-column: 1 / -1; width: 100%; }
+.site-header { --inset: 2ch; background: var(--bg); }
+.site-header .brand { display: block; padding: calc(var(--sacred-line) / 2) var(--inset); background: var(--fg); color: var(--bg); text-transform: uppercase; letter-spacing: 1px; }
+.menu-toggle { padding: calc(var(--sacred-line) / 2) var(--inset); text-transform: uppercase; }
+
+.layout[data-nav="rail"] { display: grid; grid-template-columns: max-content minmax(var(--page-min), 1fr); min-height: 100dvh; }
+[data-nav="rail"] .site-header { position: sticky; top: 0; height: 100dvh; max-width: var(--rail-max); display: flex; flex-direction: column; z-index: 5; border-right: var(--edge) solid var(--fg); }
+[data-nav="rail"] .main { display: flex; flex-direction: column; }
+[data-nav="rail"] .site-header .brand { padding-block: var(--sacred-line); margin-bottom: var(--sacred-line); }
+
+[data-nav="bar"] .site-header { --inset: var(--pad); position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: var(--edge) solid var(--fg); }
+[data-nav="bar"] .notices { top: var(--header-height, 0px); }
+[data-nav="bar"] .site-header .brand { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-nav="bar"] .menu-toggle { display: flex; align-items: center; white-space: nowrap; }
+[data-nav="bar"] .menu { position: absolute; top: 100%; right: 0; width: max-content; max-width: 100%; max-height: calc(100dvh - 3rem); padding-top: var(--sacred-line); background: var(--bg); border: var(--edge) solid var(--fg); border-top: 0; box-shadow: 1ch var(--sacred-line) 0 0 var(--sacred-shadow); }
+
+/* the sign-in page: the sidebar with the name and the form below it */
+.login-form { display: flex; flex-direction: column; width: 32ch; padding: 0 var(--inset, 2ch); }
+.login[data-nav="bar"] .site-header { display: block; }
+[data-nav="bar"] .login-form { width: auto; max-width: none; padding-block: var(--sacred-line); }
+
+/* the marker: the highlight behind the current page's link (shell.tsx
+   places it), sliding there from the last one; under the link's text */
+.menu > ul::before { content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: var(--marker-y, 0); height: var(--marker-h, 0); background: var(--tint); pointer-events: none; }
+.menu > ul[data-placed]::before { transition: top .2s steps(4), height .2s steps(4); }
+.menu a[aria-current="page"]:hover { background: none; }
+@media (prefers-reduced-motion: reduce) {
+	.menu > ul[data-placed]::before { transition: none; }
+}
+
+/* a select's open list in the theme's look, where the browser lets a
+   stylesheet draw it and the pointer isn't a finger (the reference
+   theme's block): a window on its shadow, the chosen one highlighted */
+@supports (appearance: base-select) {
+	@media not (pointer: coarse) {
+		select, ::picker(select) { appearance: base-select; }
+		select::picker-icon { content: "▾"; color: var(--fg); }
+		::picker(select) { padding: 0; border: var(--edge) solid var(--fg); background: var(--bg); color: var(--fg); box-shadow: 1ch var(--sacred-line) 0 0 var(--sacred-shadow); }
+		option { padding: 0 1ch; min-height: var(--sacred-line); }
+		option:checked { background: var(--fg); color: var(--bg); }
+		option:hover, option:focus-visible { background: var(--tint); color: var(--fg); }
+	}
+}

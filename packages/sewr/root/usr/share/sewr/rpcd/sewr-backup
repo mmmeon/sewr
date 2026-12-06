@@ -1,0 +1,831 @@
+// sewr-backup: the Backup page's configuration backup, restore and
+// factory reset, and the list of extra files a backup keeps
+// (/etc/sysupgrade.conf). Nothing the caller sends becomes a path, a
+// command or an argument to a command: the commands and every path are
+// the constants below.
+//
+// Transfers go through this object, as base64 in ubus replies and
+// arguments, because uhttpd only serves files under /www and cgi-io
+// (LuCI's cgi-download and cgi-upload) is part of LuCI, not of a router
+// without it. uhttpd takes requests of at most 64 KiB, so an upload comes
+// in chunks (sewr.upload's, at most 36 KiB); a download goes out in
+// chunks of CHUNK_OUT (well under ubus's 1 MiB per message).
+//
+// The files live in DIR, under rpcd's own /var/run/rpcd (root only):
+// DIR is made 0700 here, and refused if it or its parent is anything but
+// a directory only root may use, so no other local user can read, swap or
+// pre-create them. A backup or an upload nobody touched for IDLE_MAX s is
+// removed (checked on every call, and by a timer where ucode's uloop
+// module is there).
+//
+// backup: `sysupgrade -b` into DIR (`sysupgrade -k -b` with packages:
+// true), then the archive's list of files (as check_upload reads it).
+// backup_read hands it out in chunks to the session that made it, and
+// removes it once the last one is read (or backup_discard does, for a
+// download stopped part way). One command runs at a time in all (busy
+// otherwise), and one backup is there at a time: another session's, until
+// it goes, refuses a new one (busy, what: session); a session's own is
+// replaced.
+//
+// -k (base-files 25.12's sysupgrade) adds etc/backup/installed_packages.txt
+// to the archive, written by the script itself (tar_print_member, before
+// the files): a line per installed package, its name, a tab and rom (its
+// /lib/apk/packages/NAME.list is in /rom: it came with the image, even if
+// upgraded since), overlay (it's in /overlay/upper: installed later) or
+// unknown (neither: no overlay, as on ext4 images and in containers); with
+// opkg the same from /usr/lib/opkg/info/*.control. sysupgrade fails without
+// either directory, so backup refuses packages: true there (no_packages).
+// Nothing on the router reads the file again: restoring writes it to
+// /etc/backup like any other file, and no package reinstalls from it (not
+// sysupgrade, base-files, owut or LuCI 25.12; LuCI offers -k only when
+// flashing). package_list reads it back, as restored or as written by a
+// flash with -k, with each package's state now, so the clients can
+// offer to install what's missing (by name, through sewr-packages: the
+// list has no versions or repositories).
+//
+// upload, check_upload, restore: an upload is a new file (offset 0 with
+// its size, at most UPLOAD_MAX bytes in all; sewr.upload's, as the other
+// objects' uploads) that only the session that started it can
+// add to, check and restore, by the id upload returned (another upload
+// replaces it, and its id). check_upload lists the archive (nothing is
+// extracted) with sewr.archive's checks (/usr/share/ucode/sewr/archive.uc
+// says what they refuse, what counts as kept and outside, and how the
+// listing is read), which sewr-firmware's flash with a settings backup
+// runs as well; this plugin hands it its own paths (LISTER, PATH, KEEP,
+// KEEP_D, APK_PACKAGES) and run.
+//
+// sysupgrade -r is `tar -C / -xzf` of the whole archive (or a platform's
+// platform_restore_backup): it restores every path in it, outside /etc
+// too, and checks nothing; LuCI 25.12 lists the archive (`tar -tzf`)
+// before it, with no warning for any path, and says custom files may stay
+// behind. Here a file or symlink outside etc/ is restored as sysupgrade
+// does, but said first (kept, or outside: written only when the caller
+// sends outside, the paths the check gave, exactly), and restore checks
+// again what the check found (sewr.archive's recheck: not_kept,
+// unchecked, outside). Where the tar sysupgrade would run (the first in
+// rpcd's PATH) isn't busybox's, nothing is restored here (not_busybox_tar).
+//
+// flash_list, flash_read: LuCI 25.12's "Save mtdblock contents"
+// (flash.js's handleBlock, cgi-io's cgi-download): every partition
+// /proc/mtd lists is offered, none refused, and downloaded whole from
+// /dev/mtdblockN, read only (cgi-download takes a regular file or a block
+// device, sized by BLKGETSIZE64). Here the size is /proc/mtd's (the same
+// as the device's), a partition without a block device is listed
+// readable: false (LuCI offers it, and its download fails), and each one
+// says whether it's mounted, read-write or read-only (/proc/mounts:
+// /dev/mtdblockN, mtdN, mtd:NAME, or UBI on it, /sys/class/ubi/ubiX/
+// mtd_num): a copy of one mounted read-write (the overlay) may be caught
+// between writes. flash_read hands out CHUNK_OUT bytes from an offset as
+// backup_read does, straight from the device: nothing is copied to RAM,
+// whatever its size, and nothing is kept between calls. sewr never writes
+// a partition (that's `mtd write` over SSH). A router without /proc/mtd
+// (x86, eMMC, a container) lists none.
+//
+// restore takes the router's host name, as factory_reset does (the page
+// has the user type it), and only an upload check_upload found valid
+// since its last chunk; it runs `sysupgrade -r` (no second listing, so
+// the call stays well inside rpcd's 30 s), answers, and then runs
+// `reboot`, as LuCI does. Afterwards every call that would run something
+// answers { refused: 'restarting', rebooting } (rebooting: false if the reboot failed:
+// restart the router). It doesn't undo: the files it overwrote are gone.
+// Restoring is root-equivalent anyway (it writes /etc/shadow and init
+// scripts): the checks keep an archive that isn't a backup from writing
+// elsewhere, not a backup from doing what backups do.
+//
+// reset_info, factory_reset: `firstboot -r -y` (erase the overlay, then
+// reboot), only where / is the overlay on rootfs_data (squashfs images;
+// LuCI's check), and only when the caller sends the router's host name.
+// Elsewhere (ext4 images, a container) it says it's not supported and
+// runs nothing.
+//
+// keep, set_keep: /etc/sysupgrade.conf. sysupgrade hands its lines to
+// `find` unquoted (split at spaces, globs expanded), so a new line is a
+// comment (# first) or one absolute path or glob without spaces, control
+// characters or empty, . or .. names (// or /./; a / at the end is a
+// directory's), whose top directory isn't a glob (/*) or /proc, /sys,
+// /dev, /tmp or /var (RAM and kernel files a backup can't sensibly hold); lines the
+// file has already are taken as they are. The file is written to a
+// temporary file next to it and renamed over it, and only if it's still
+// the version the caller read (else conflict).
+//
+// Commands run through rpcd's own `file exec` (common.exec: fork and exec,
+// no shell, output collected, a time limit), without a session, so the
+// caller needs no `file exec` grant.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { access, chmod, lsdir, lstat, open, readfile, rmdir, stat, unlink } from 'fs';
+import { syslog, LOG_ERR, LOG_INFO, LOG_WARNING } from 'log';
+import { connect } from 'ubus';
+import * as common from 'sewr.common';
+import * as uploads from 'sewr.upload';
+import * as archive from 'sewr.archive';
+import { name_ok } from 'sewr.apk';
+
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_NOT_SUPPORTED, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+const TAG = 'sewr-backup';
+// file exec's answer when the command isn't runnable (sewr.common has no name for it)
+const STATUS_PERMISSION_DENIED = 6;
+
+const RUN_DIR = '/var/run/rpcd';
+const DIR = RUN_DIR + '/sewr-backup';
+const BACKUP = DIR + '/backup.tar.gz';
+const UPLOAD = DIR + '/upload.tar.gz';
+const SYSUPGRADE = '/sbin/sysupgrade';
+const BUSYBOX = '/bin/busybox';
+// what lists archives: busybox's tar, always (`busybox tar …`)
+const LISTER = BUSYBOX;
+// where sysupgrade's `tar` comes from: rpcd's own PATH, which the
+// commands it runs inherit
+const PATH = getenv('PATH') || '/usr/sbin:/usr/bin:/sbin:/bin';
+const REBOOT = '/sbin/reboot';
+const FIRSTBOOT = '/sbin/firstboot';
+const MOUNTS = '/proc/mounts';
+const KEEP = '/etc/sysupgrade.conf';
+const KEEP_D = '/lib/upgrade/keep.d';
+// the note of an apply left unconfirmed, and its notice (sewr.unconfirmed):
+// one a restored archive brings is another moment's, so it goes
+const UNCONFIRMED = '/etc/sewr/unconfirmed';
+// installed packages: apk's per-package files (lists, settings files),
+// opkg's control files
+const APK_PACKAGES = '/lib/apk/packages';
+const OPKG_INFO = '/usr/lib/opkg/info';
+// what sysupgrade -k writes (ETCBACKUP_DIR/installed_packages.txt)
+const PACKAGE_LIST = '/etc/backup/installed_packages.txt';
+const PACKAGE_LIST_MAX = 262144;
+// raw flash
+const PROC_MTD = '/proc/mtd';
+const PROC_CMDLINE = '/proc/cmdline';
+const MTD_BLOCK = '/dev/mtdblock';  // + the partition's number
+const MTD_TYPE = 'block';           // what MTD_BLOCK + n has to be (stat's type)
+const SYS_UBI = '/sys/class/ubi';
+const MTD_MAX = 64;                 // partitions listed
+const KEEP_D_MAX = 64;       // files of keep.d read
+
+const UPLOAD_MAX = 2097152;  // bytes of an uploaded backup
+const BACKUP_MAX = 16777216; // bytes of a backup handed out
+const CHUNK_OUT = 262144;    // bytes per download call
+const KEEP_MAX = archive.KEEP_MAX, ENTRIES_MAX = archive.ENTRIES_MAX;
+const IDLE_MAX = 300;        // s a backup or an upload stays untouched
+
+// rpcd answers a request itself after 30 s; the call to file exec gives
+// up after 28 s
+const ubus = connect(null, 28);
+const sid_of = common.sid_of;
+const short = common.short;
+// a throw in cb answers reply (the deferred method's) with UNKNOWN_ERROR
+const run = (reply, cmd, params, cb, conn) => common.exec(conn ?? ubus, cmd, params, cb, TAG, reply);
+const deferred = (req, start) => common.deferred(req, start, TAG);
+// sewr.archive's checks, with this plugin's paths and run
+const arc = archive.checker({ run, tag: TAG, lister: LISTER, path: PATH, keep: KEEP, keep_d: KEEP_D, packages: APK_PACKAGES });
+
+const new_id = common.random_id;
+const root_only = common.root_only;
+const private_dir = () => common.private_dir(RUN_DIR, DIR, TAG);
+
+// --- state
+
+// when the command of this object that runs now started (null: none).
+// Its callback frees it; one that never comes (a script error in it)
+// stops counting after BUSY_MAX s, so nothing stays refused for good.
+const busy = common.busy_flag(120);
+const is_busy = busy.on;
+
+let made = null;   // { sid, id, size, used }: the backup in BACKUP
+// the upload in UPLOAD (sewr.upload's: current() is { sid, id, received,
+// size, used, checked }; checked: check_upload found it valid)
+const upload = uploads.store({ path: UPLOAD, max: UPLOAD_MAX, idle: IDLE_MAX, dir: () => private_dir() });
+// after a restore or a reset: 'rebooting', or 'reboot-failed' (restart
+// the router); nothing more runs
+let after = null;
+
+// a backup or an upload untouched for IDLE_MAX s goes, file and all
+function expire() {
+	const now = time();
+	if (made && now - made.used >= IDLE_MAX) {
+		unlink(BACKUP);
+		made = null;
+	}
+	if (upload.stale(now) && !is_busy())
+		upload.drop();
+}
+
+// and by a timer, where there's ucode's uloop module (rpcd runs uloop)
+const watch = common.repeat(IDLE_MAX * 1000 + 1000, () => {
+	expire();
+	return made != null || upload.current() != null;
+}, TAG + ' (the backup\'s and upload\'s expiry)');
+
+// files of an rpcd that ran before (a reload): nobody can use them now
+if (root_only(lstat(RUN_DIR)) && root_only(lstat(DIR))) {
+	unlink(BACKUP);
+	unlink(UPLOAD);
+}
+
+// Refusals (api/README.md, Errors; api/ubus/sewr-backup.json lists them).
+// After a restore or a reset, anything that would act answers restarting,
+// before anything else but its arguments is checked; busy while another
+// command of this object runs.
+const restarting = () => after ? { refused: 'restarting', rebooting: after == 'rebooting' } : null;
+const BUSY = { refused: 'busy', what: 'command' };
+
+
+// --- backup
+
+function backup(req) {
+	const sid = sid_of(req), packages = req.args.packages ?? false;
+	if (type(packages) != 'bool')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	expire();
+	if (after)
+		return restarting();
+	if (is_busy())
+		return BUSY;
+	// another session's backup, not yet read to the end, discarded or
+	// expired, stays: no new one until it goes (the session's own is
+	// replaced)
+	if (made && made.sid != sid)
+		return { refused: 'busy', what: 'session' };
+	// sysupgrade -k fails where it finds neither package database
+	if (packages && stat(APK_PACKAGES)?.type != 'directory' && stat(OPKG_INFO)?.type != 'directory')
+		return { refused: 'no_packages' };
+	if (!private_dir())
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	unlink(BACKUP);
+	made = null;
+	busy.set();
+	return deferred(req, reply => run(reply, SYSUPGRADE, [ ...(packages ? [ '-k' ] : []), '-b', BACKUP ], (status, r) => {
+		const s = stat(BACKUP);
+		if (status || r?.code != 0 || !s || s.type != 'file') {
+			busy.clear();
+			unlink(BACKUP);
+			syslog(LOG_ERR, sprintf('%s: sysupgrade %s-b failed (%s): %s', TAG, packages ? '-k ' : '', status || r?.code, short(r?.stderr) || short(r?.stdout)));
+			return reply(null, STATUS_UNKNOWN_ERROR);
+		}
+		chmod(BACKUP, 0600);
+		if (s.size > BACKUP_MAX) {
+			busy.clear();
+			unlink(BACKUP);
+			return reply({ refused: 'too_big', size: s.size, max: BACKUP_MAX });
+		}
+		arc.inspect(BACKUP, false, (info, st) => {
+			busy.clear();
+			const id = new_id();
+			if (st || !id) {
+				unlink(BACKUP);
+				return reply(null, st || STATUS_UNKNOWN_ERROR);
+			}
+			made = { sid, id, size: s.size, used: time() };
+			watch();
+			syslog(LOG_INFO, sprintf('%s: made a configuration backup%s (%d bytes)', TAG, packages ? ' with the package list' : '', s.size));
+			reply({ id, ...info });
+		}, reply);
+	}));
+}
+
+function backup_read(req) {
+	const id = req.args.id, offset = req.args.offset;
+	expire();
+	if (type(id) != 'string' || type(offset) != 'int' || offset < 0)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (!made || made.id != id || made.sid != sid_of(req) || offset > made.size)
+		return fail(req, STATUS_NOT_FOUND);
+	const f = open(BACKUP, 'r');
+	if (!f)
+		return fail(req, STATUS_NOT_FOUND);
+	let data = '';
+	if (offset < made.size) {
+		f.seek(offset);
+		data = f.read(CHUNK_OUT) ?? '';
+	}
+	f.close();
+	made.used = time();
+	const size = made.size, next = offset + length(data), end = next >= size;
+	if (end) {
+		unlink(BACKUP);
+		made = null;
+	}
+	return { data: b64enc(data), offset, next, size, end };
+}
+
+// the caller's backup removed before it was read to the end (a download
+// the page stopped), rather than left until IDLE_MAX
+function backup_discard(req) {
+	const id = req.args.id;
+	expire();
+	if (type(id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (!made || made.id != id || made.sid != sid_of(req))
+		return fail(req, STATUS_NOT_FOUND);
+	unlink(BACKUP);
+	made = null;
+	return { discarded: true };
+}
+
+// --- upload and restore
+
+function upload_chunk(req) {
+	const c = upload.parse(req);
+	expire();
+	if (!c)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	if (is_busy())
+		return BUSY;
+	const r = upload.add(req, c);
+	if (r?.id)
+		watch();
+	return r;
+}
+
+// the caller's upload, by its id, or null
+function own_upload(req) {
+	expire();
+	return upload.own(req);
+}
+
+function discard(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	if (!own_upload(req))
+		return fail(req, STATUS_NOT_FOUND);
+	if (is_busy())
+		return BUSY;
+	upload.drop();
+	return { discarded: true };
+}
+
+function check_upload(req) {
+	if (type(req.args.id) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	const u = own_upload(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	if (is_busy())
+		return BUSY;
+	const part = upload.incomplete(u);
+	if (part)
+		return part;
+	busy.set();
+	u.used = time();
+	arc.forget(u);
+	return deferred(req, reply => arc.inspect(UPLOAD, true, (info, st) => {
+		busy.clear();
+		// still the same upload (nothing was added while it was read)
+		if (upload.current() == u && lstat(UPLOAD)?.size == u.received)
+			arc.remember(u, info);
+		reply(info, st);
+	}, reply));
+}
+
+const hostname = common.hostname;
+
+// path gone, and what's in it (no link followed; a few levels at most)
+function remove_tree(path, depth) {
+	const s = lstat(path);
+	if (!s)
+		return true;
+	if (s.type == 'directory' && depth < 4) {
+		for (let f in lsdir(path) ?? [])
+			remove_tree(path + '/' + f, depth + 1);
+		return rmdir(path);
+	}
+	return unlink(path);
+}
+
+// UNCONFIRMED gone after a restore (one that failed part-way too),
+// whatever the archive put there:
+// logged, never thrown, never failing the restore
+function clear_unconfirmed() {
+	try {
+		if (!remove_tree(UNCONFIRMED, 0) && lstat(UNCONFIRMED))
+			syslog(LOG_ERR, sprintf('%s: can\'t clear %s after the restore: a wrong notice may follow', TAG, UNCONFIRMED));
+	}
+	catch (e) {
+		syslog(LOG_ERR, sprintf('%s: %s', TAG, e));
+	}
+}
+
+function restore(req) {
+	const name = req.args.hostname, confirmed = req.args.outside ?? [];
+	if (type(req.args.id) != 'string' || type(name) != 'string' || name == '' || !archive.paths_ok(confirmed))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	const u = own_upload(req);
+	if (!u)
+		return fail(req, STATUS_NOT_FOUND);
+	if (name != hostname())
+		return { refused: 'hostname' };
+	if (is_busy())
+		return BUSY;
+	// what the check found still holds, and the caller confirmed the
+	// files outside etc/ nothing covers, exactly
+	const no = arc.recheck(u, confirmed);
+	if (no)
+		return no;
+	busy.set();
+	syslog(LOG_WARNING, sprintf('%s: restoring a configuration backup%s, then rebooting', TAG,
+		length(u.outside ?? []) ? sprintf(' (with %d files outside /etc not in the keep list)', length(u.outside)) : ''));
+	return deferred(req, reply => run(reply, SYSUPGRADE, [ '-r', UPLOAD ], (status, r) => {
+		// what sysupgrade -r extracted, part-way or whole, may have
+		// brought one; also when the call gave up (TIMEOUT) while rpcd
+		// still runs it. Not when it never ran (not there, not runnable)
+		if (status != STATUS_NOT_FOUND && status != STATUS_PERMISSION_DENIED)
+			clear_unconfirmed();
+		if (status || r?.code != 0) {
+			busy.clear();
+			u.checked = null;
+			const out = short(r?.stderr) || short(r?.stdout);
+			syslog(LOG_ERR, sprintf('%s: sysupgrade -r failed (%s): %s', TAG, status || r?.code, out));
+			return reply({ restored: false, failed: true, output: out });
+		}
+		after = 'rebooting';
+		busy.clear();
+		upload.drop();
+		// answered first: the reboot may take the connection with it
+		reply({ restored: true, rebooting: true });
+		// a reboot that fails leaves the restored files for the next one
+		run(reply, REBOOT, [], (status, r) => {
+			if (status || r?.code != 0) {
+				after = 'reboot-failed';
+				syslog(LOG_ERR, sprintf('%s: reboot after restoring failed (%s): restart the router', TAG, status || r?.code));
+			}
+		});
+	}));
+}
+
+// --- the installed packages' list (sysupgrade -k; see the top)
+
+// the package is installed now: apk's list of its files, or opkg's control
+// file, as sysupgrade -k reads them
+const installed = n => lstat(APK_PACKAGES + '/' + n + '.list')?.type == 'file' || lstat(OPKG_INFO + '/' + n + '.control')?.type == 'file';
+
+function package_list(req) {
+	const s = lstat(PACKAGE_LIST);
+	if (!s)
+		return { exists: false };
+	const text = s.type == 'file' && s.size <= PACKAGE_LIST_MAX ? readfile(PACKAGE_LIST, PACKAGE_LIST_MAX + 1) : null;
+	if (text == null || length(text) > PACKAGE_LIST_MAX)
+		return { refused: 'unreadable', max: PACKAGE_LIST_MAX };
+	const packages = [], seen = {};
+	let skipped = 0;
+	for (let l in split(text, '\n')) {
+		if (l == '')
+			continue;
+		const m = match(l, /^([^\t]+)\t(rom|overlay|unknown)$/);
+		if (!m || !name_ok(m[1]) || seen[m[1]] || length(packages) >= ENTRIES_MAX) {
+			skipped++;
+			continue;
+		}
+		seen[m[1]] = true;
+		push(packages, { name: m[1], from: m[2], installed: installed(m[1]) });
+	}
+	return { exists: true, time: s.mtime, packages: sort(packages, (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0), skipped };
+}
+
+// Removes the list (the offer it makes is dropped; nothing else is
+// touched): only a regular file root owns, and only the one listed (time:
+// its mtime as package_list said it, when given)
+function forget_package_list(req) {
+	const time = req.args.time;
+	if (time != null && type(time) != 'int')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	// a backup with -k writes it
+	if (is_busy())
+		return BUSY;
+	const s = lstat(PACKAGE_LIST);
+	if (!s)
+		return { removed: false };
+	if (s.type != 'file' || s.uid != 0)
+		return { refused: 'not_file' };
+	if (time != null && s.mtime != time)
+		return { refused: 'changed', time: s.mtime };
+	if (!unlink(PACKAGE_LIST))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	syslog(LOG_INFO, sprintf('%s: removed %s', TAG, PACKAGE_LIST));
+	return { removed: true };
+}
+
+// --- raw flash (mtdblock; see the top)
+
+// /proc/mtd's partitions as the kernel writes them (`mtd%d: %8.8llx %8.8x
+// "%s"`): [{ index, name, size, erasesize }], or null (no /proc/mtd)
+function mtd_parts() {
+	const text = readfile(PROC_MTD, 65536);
+	if (text == null)
+		return null;
+	const out = [];
+	for (let l in split(text, '\n')) {
+		const m = match(l, /^mtd([0-9]{1,4}): ([0-9a-f]{1,16}) ([0-9a-f]{1,8}) "(.*)"$/);
+		if (m && length(out) < MTD_MAX && common.control_free(m[4]))
+			push(out, { index: +m[1], name: m[4], size: hex(m[2]), erasesize: hex(m[3]) });
+	}
+	return out;
+}
+
+// what the kernel's root= says / is on, in a form mtd_mounts reads
+// (/dev/mtdblockN for 31:N, the device as given), or null
+function root_source() {
+	const m = match(readfile(PROC_CMDLINE, 4096) ?? '', /(^|[ \n])root=([^ \n]+)/);
+	if (!m)
+		return null;
+	const d = match(m[2], /^31:([0-9]+)$/);
+	return d ? '/dev/mtdblock' + d[1] : m[2];
+}
+
+// how partitions are mounted: { index: 'rw' | 'ro' } (rw wins), from
+// /proc/mounts' sources: /dev/mtdblockN, /dev/mtdN, mtdN, mtd:NAME, and
+// UBI (ubiX:volume, /dev/ubiX_Y, /dev/ubiblockX_Y) on mtd_num of ubiX
+function mtd_mounts(parts) {
+	const by_name = {}, out = {};
+	for (let p in parts)
+		if (by_name[p.name] == null)
+			by_name[p.name] = p.index;
+	for (let l in split(readfile(MOUNTS, 262144) ?? '', '\n')) {
+		const f = split(l, ' ');
+		if (length(f) < 4)
+			continue;
+		let n = null, m;
+		if (f[0] == '/dev/root')
+			f[0] = root_source() ?? f[0];
+		if (f[0] == '/dev/root' && f[1] == '/' && f[2] == 'squashfs')
+			n = by_name.rootfs;
+		else if ((m = match(f[0], /^(\/dev\/mtdblock|\/dev\/mtd|mtd)([0-9]+)$/)))
+			n = +m[2];
+		else if ((m = match(f[0], /^mtd:(.+)$/)))
+			n = by_name[m[1]];
+		else if ((m = match(f[0], /^(ubi([0-9]+):.+|\/dev\/ubi([0-9]+)_[0-9]+|\/dev\/ubiblock([0-9]+)_[0-9]+)$/))) {
+			const num = trim(readfile(SYS_UBI + '/ubi' + (m[2] ?? m[3] ?? m[4]) + '/mtd_num', 32) ?? '');
+			if (match(num, /^[0-9]+$/))
+				n = +num;
+		}
+		if (n == null)
+			continue;
+		const rw = f[3] == 'rw' || substr(f[3], 0, 3) == 'rw,';
+		if (rw || !out[n])
+			out[n] = rw ? 'rw' : 'ro';
+	}
+	return out;
+}
+
+function flash_list(req) {
+	const parts = mtd_parts() ?? [];
+	const mounts = mtd_mounts(parts);
+	return { partitions: map(parts, p => ({ ...p, readable: stat(MTD_BLOCK + p.index)?.type == MTD_TYPE, ...(mounts[p.index] ? { mounted: mounts[p.index] } : {}) })) };
+}
+
+function flash_read(req) {
+	const index = req.args.index, offset = req.args.offset;
+	if (type(index) != 'int' || index < 0 || type(offset) != 'int' || offset < 0)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	let part = null;
+	for (let p in mtd_parts() ?? [])
+		if (p.index == index)
+			part = p;
+	const dev = MTD_BLOCK + index;
+	if (!part || stat(dev)?.type != MTD_TYPE || offset > part.size)
+		return fail(req, STATUS_NOT_FOUND);
+	const want = min(CHUNK_OUT, part.size - offset);
+	let data = '';
+	if (want > 0) {
+		const f = open(dev, 'r');
+		if (f && f.seek(offset))
+			data = f.read(want) ?? '';
+		f?.close();
+		// a read error (NAND's uncorrectable ECC): said, not a short file
+		if (length(data) != want) {
+			syslog(LOG_ERR, sprintf('%s: reading %s at %d failed', TAG, dev, offset));
+			return fail(req, STATUS_UNKNOWN_ERROR);
+		}
+	}
+	if (offset == 0)
+		syslog(LOG_INFO, sprintf('%s: reading flash partition mtd%d (%s, %d bytes)', TAG, index, part.name, part.size));
+	const next = offset + length(data);
+	return { data: b64enc(data), offset, next, size: part.size, end: next >= part.size };
+}
+
+// --- factory reset
+
+// / is the overlay on rootfs_data, as firstboot needs (the line fstools'
+// mount_overlay makes)
+function reset_supported() {
+	if (!access(FIRSTBOOT, 'x'))
+		return false;
+	for (let l in split(readfile(MOUNTS, 262144) ?? '', '\n'))
+		if (substr(l, 0, 21) == 'overlayfs:/overlay / ')
+			return true;
+	return false;
+}
+
+function factory_reset(req) {
+	const name = req.args.hostname;
+	if (type(name) != 'string' || name == '')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	if (!reset_supported())
+		return fail(req, STATUS_NOT_SUPPORTED);
+	if (name != hostname())
+		return { refused: 'hostname' };
+	if (is_busy())
+		return BUSY;
+	busy.set();
+	syslog(LOG_WARNING, sprintf('%s: factory reset (firstboot -r -y), then rebooting', TAG));
+	return deferred(req, reply => run(reply, FIRSTBOOT, [ '-r', '-y' ], (status, r) => {
+		busy.clear();
+		if (status || r?.code != 0) {
+			const out = short(r?.stderr) || short(r?.stdout);
+			syslog(LOG_ERR, sprintf('%s: firstboot failed (%s): %s', TAG, status || r?.code, out));
+			return reply({ reset: false, output: out });
+		}
+		after = 'rebooting';
+		reply({ reset: true });
+	}));
+}
+
+// --- /etc/sysupgrade.conf
+
+function keep(req) {
+	// a byte over: written before the line break added counted
+	const f = common.read_text(KEEP, KEEP_MAX + 1);
+	if (!f)
+		return { refused: 'unreadable', max: KEEP_MAX };
+	return { text: f.text ?? '', version: common.version(f.text ?? ''), exists: f.text != null, max: KEEP_MAX };
+}
+
+function set_keep(req) {
+	const text = req.args.text, ver = req.args.version;
+	if (type(text) != 'string' || type(ver) != 'string' || length(common.as_written(text)) > KEEP_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (after)
+		return restarting();
+	const r = common.update_text(KEEP, KEEP_MAX, text, ver, arc.keep_line_ok, 0644);
+	if (!r)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	if (r.path) {
+		syslog(LOG_INFO, sprintf('%s: wrote %s', TAG, r.path));
+		delete r.path;
+	}
+	return r;
+}
+
+const methods = {
+	// Makes a backup (with packages: the installed packages' list, -k):
+	// { id, size, files, rejected, kept, outside, valid } (what it holds,
+	// as check_upload says it, or { id, size, invalid, detail? }), or
+	// { refused: 'too_big', size, max }, 'no_packages' (packages, and no
+	// package database), 'restarting' (with rebooting) after a restore or
+	// reset, 'busy' while a command of this object runs; UNKNOWN_ERROR:
+	// sysupgrade -b failed. api/ubus/sewr-backup.json has every reply.
+	backup: {
+		args: { packages: false, ubus_rpc_session: '' },
+		call: backup,
+	},
+
+	// The backup id from offset: { data (base64), offset, next (offset of
+	// what follows), size (the whole backup's bytes), end }; the file is
+	// gone once end is true. NOT_FOUND: not this session's, or gone
+	backup_read: {
+		args: { id: '', offset: 0, ubus_rpc_session: '' },
+		call: backup_read,
+	},
+
+	// Removes backup id before its end was read (a stopped download):
+	// { discarded: true }. NOT_FOUND: not this session's, or gone
+	backup_discard: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: backup_discard,
+	},
+
+	// { max, chunk, idle, upload?: { id, received, size, checked } (the
+	// caller's), other_upload?: { received } (another session's) }
+	upload_info: {
+		args: { ubus_rpc_session: '' },
+		call: req => {
+			expire();
+			return upload.info(req);
+		},
+	},
+
+	// A chunk of an upload: offset 0 (with size, the whole file's bytes)
+	// starts a new one (id: none), any other adds to upload id at its end.
+	// { id, received, max }, or { refused: 'too_big', max } (the upload is
+	// gone), 'busy', 'restarting' (with rebooting).
+	// INVALID_ARGUMENT: not base64 of 1 to 36 KiB (sewr.upload), not at the
+	// end or past size, no session; NOT_FOUND: not this session's upload
+	// (any more)
+	upload: {
+		args: { id: '', offset: 0, size: 0, data: '', ubus_rpc_session: '' },
+		call: upload_chunk,
+	},
+
+	// Removes upload id (a cancelled or failed upload): { discarded: true },
+	// or { refused: 'busy' | 'restarting' }. NOT_FOUND: not this session's
+	// upload
+	discard: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: discard,
+	},
+
+	// What upload id holds: { size, files: [{ path, type, size, target? }],
+	// rejected: [{ path, why (a code) }], kept: [path] (of files: outside
+	// etc/, covered by the live keep list or a settings file), outside:
+	// [{ path, exists, package? }] (of files: outside etc/, not covered),
+	// valid } or { size, invalid (a code), detail? }; { refused:
+	// 'incomplete', received, size }, 'busy', 'restarting'
+	check_upload: {
+		args: { id: '', ubus_rpc_session: '' },
+		call: check_upload,
+	},
+
+	// Restores upload id (checked valid since its last chunk), given the
+	// router's host name, and reboots: { restored: true, rebooting: true },
+	// { restored: false, failed: true, output } (sysupgrade -r failed), or
+	// { refused: 'hostname' } (another name), 'unchecked' (check it
+	// first), 'not_kept' with paths (outside etc/, no longer covered by the
+	// keep list: check it again), 'outside' with paths (outside etc/, not
+	// covered, and outside not exactly those paths), 'busy', 'restarting' (restored
+	// already, with rebooting). TIMEOUT: it may be restarting
+	restore: {
+		args: { id: '', hostname: '', outside: [], ubus_rpc_session: '' },
+		call: restore,
+	},
+
+	// /etc/backup/installed_packages.txt (sysupgrade -k's): { exists: false },
+	// { exists: true, time, packages: [{ name, from, installed }], skipped },
+	// or { refused: 'unreadable', max }
+	package_list: {
+		args: { ubus_rpc_session: '' },
+		call: package_list,
+	},
+
+	// Removes /etc/backup/installed_packages.txt (a regular file root owns;
+	// time: package_list's, when given): { removed: true }, { removed:
+	// false } (none), or { refused: 'not_file' }, 'changed' (with time: not
+	// the list package_list said), 'busy', 'restarting'. UNKNOWN_ERROR: it
+	// couldn't be removed
+	forget_package_list: {
+		args: { time: 0, ubus_rpc_session: '' },
+		call: forget_package_list,
+	},
+
+	// /proc/mtd's partitions: { partitions: [{ index, name, size,
+	// erasesize, readable, mounted? }] } (none without /proc/mtd)
+	flash_list: {
+		args: { ubus_rpc_session: '' },
+		call: flash_list,
+	},
+
+	// Partition index (/dev/mtdblockN) from offset: { data (base64), offset,
+	// next, size, end }, as backup_read. NOT_FOUND: no such partition, no
+	// block device, or past its end; UNKNOWN_ERROR: the read failed
+	flash_read: {
+		args: { index: 0, offset: 0, ubus_rpc_session: '' },
+		call: flash_read,
+	},
+
+	// { supported, hostname }: whether factory_reset can run here, and
+	// the name restore and factory_reset take
+	reset_info: {
+		args: { ubus_rpc_session: '' },
+		call: req => ({ supported: reset_supported(), hostname: hostname() }),
+	},
+
+	// Erases the settings and reboots, given the router's host name:
+	// { reset: true } (or no answer: it's rebooting), { reset: false,
+	// output }, or { refused: 'hostname' } (another name), 'busy',
+	// 'restarting'. NOT_SUPPORTED: no overlay to erase
+	factory_reset: {
+		args: { hostname: '', ubus_rpc_session: '' },
+		call: factory_reset,
+	},
+
+	// /etc/sysupgrade.conf: { text, version, exists, max }, or { refused:
+	// 'unreadable', max } (not a file, or longer than max)
+	keep: {
+		args: { ubus_rpc_session: '' },
+		call: keep,
+	},
+
+	// Writes it if it's still version: { changed, version }, { refused:
+	// 'conflict' }, or { refused: 'invalid_line', line } (a new line it
+	// doesn't take, from 1).
+	// INVALID_ARGUMENT: over KEEP_MAX (with the line break added)
+	set_keep: {
+		args: { text: '', version: '', ubus_rpc_session: '' },
+		call: set_keep,
+	},
+};
+
+return { 'sewr-backup': methods };

@@ -1,0 +1,413 @@
+{
+	"sewr": 2,
+	"id": "lists",
+	"guards": {
+		"plugin": {
+			"ubus": "lists-sewr"
+		}
+	},
+	"sources": {
+		"vendors": {
+			"object": "lists-sewr",
+			"method": "get_vendors",
+			"parse": {
+				"as": "json",
+				"path": [
+					"vendors"
+				]
+			},
+			"poll": 15
+		},
+		"ifstate": {
+			"object": "lists-sewr",
+			"method": "get_ifstate",
+			"parse": {
+				"as": "json",
+				"path": [
+					"interfaces"
+				]
+			}
+		},
+		"services": {
+			"object": "lists-sewr",
+			"method": "get_services",
+			"parse": {
+				"as": "json",
+				"path": [
+					"services"
+				]
+			}
+		},
+		"tables": {
+			"object": "lists-sewr",
+			"method": "get_tables",
+			"parse": {
+				"as": "json",
+				"path": [
+					"tables"
+				]
+			}
+		},
+		"hosts": {
+			"object": "lists-sewr",
+			"method": "get_hosts",
+			"parse": {
+				"as": "json",
+				"path": [
+					"hosts"
+				]
+			}
+		},
+		"broken": {
+			"object": "lists-sewr",
+			"method": "get_broken",
+			"parse": {
+				"as": "json",
+				"path": [
+					"rows"
+				]
+			}
+		},
+		"busy": {
+			"object": "lists-sewr",
+			"method": "get_busy",
+			"parse": {
+				"as": "json",
+				"path": [
+					"rows"
+				]
+			},
+			"poll": 3
+		},
+		"ready": {
+			"object": "lists-sewr",
+			"method": "get_ready",
+			"parse": {
+				"as": "json",
+				"path": [
+					"rows"
+				]
+			}
+		}
+	},
+	"actions": {
+		"wake": {
+			"label": "Wake",
+			"confirm": "Send a wake-up packet to this device?",
+			"done": "Sent.",
+			"refresh": [
+				"vendors"
+			],
+			"call": {
+				"object": "lists-sewr",
+				"method": "wake",
+				"params": {
+					"mac": {
+						"row": "mac"
+					},
+					"ip": {
+						"row": "ip"
+					}
+				}
+			}
+		},
+		"kick": {
+			"label": "Kick",
+			"reply": "show",
+			"call": {
+				"object": "lists-sewr",
+				"method": "kick",
+				"params": {
+					"mac": {
+						"row": "mac"
+					}
+				}
+			}
+		},
+		"svcpage": {
+			"label": "Its page",
+			"open": "details"
+		},
+		"probe": {
+			"label": "Probe…",
+			"fields": [
+				{
+					"name": "count",
+					"label": "Count",
+					"type": "text",
+					"default": "3",
+					"required": true
+				},
+				{
+					"name": "name",
+					"label": "Interface",
+					"type": "text",
+					"default": {
+						"row": "interface"
+					}
+				}
+			],
+			"done": "Probed.",
+			"needs": [
+				"ready"
+			],
+			"unavailable": "Not ready yet.",
+			"exit": {
+				"3": "It has no carrier."
+			},
+			"call": {
+				"object": "lists-sewr",
+				"method": "probe",
+				"params": {
+					"interface": {
+						"row": "interface"
+					},
+					"count": {
+						"field": "count"
+					}
+				}
+			}
+		},
+		"check": {
+			"label": "Check for news",
+			"done": "Nothing new.",
+			"busyWhile": "busy",
+			"refresh": [
+				"busy"
+			],
+			"call": {
+				"object": "lists-sewr",
+				"method": "check"
+			}
+		},
+		"pageshow": {
+			"label": "Report…",
+			"reply": "show",
+			"fields": [
+				{
+					"name": "topic",
+					"label": "Topic",
+					"type": "text",
+					"required": true
+				}
+			],
+			"call": {
+				"object": "lists-sewr",
+				"method": "report",
+				"params": {
+					"topic": {
+						"field": "topic"
+					}
+				}
+			}
+		},
+		"pagefill": {
+			"label": "Suggest",
+			"reply": "fill",
+			"call": {
+				"object": "lists-sewr",
+				"method": "suggest"
+			}
+		}
+	},
+	"contribute": [
+		{
+			"slot": "dhcp.leases.column",
+			"when": [
+				"plugin"
+			],
+			"id": "vendor",
+			"source": "vendors",
+			"match": "mac",
+			"label": "Vendor",
+			"field": "vendor",
+			"empty": "unknown"
+		},
+		{
+			"slot": "dhcp.leases.action",
+			"when": [
+				"plugin"
+			],
+			"action": "wake"
+		},
+		{
+			"slot": "wireless.clients.column",
+			"when": [
+				"plugin"
+			],
+			"id": "vendor",
+			"source": "vendors",
+			"match": "mac",
+			"label": "Vendor",
+			"field": "vendor",
+			"empty": "unknown"
+		},
+		{
+			"slot": "wireless.clients.action",
+			"when": [
+				"plugin"
+			],
+			"action": "kick"
+		},
+		{
+			"slot": "interfaces.column",
+			"when": [
+				"plugin"
+			],
+			"id": "load",
+			"source": "ifstate",
+			"match": "interface",
+			"by": "name",
+			"label": "Load",
+			"field": "load",
+			"format": "percent"
+		},
+		{
+			"slot": "interfaces.action",
+			"when": [
+				"plugin"
+			],
+			"action": "probe"
+		},
+		{
+			"slot": "services.column",
+			"when": [
+				"plugin"
+			],
+			"id": "owner",
+			"source": "services",
+			"match": "service",
+			"by": "name",
+			"label": "Owner",
+			"field": "owner",
+			"empty": "system"
+		},
+		{
+			"slot": "services.action",
+			"when": [
+				"plugin"
+			],
+			"action": "svcpage"
+		},
+		{
+			"slot": "routes.column",
+			"when": [
+				"plugin"
+			],
+			"id": "table",
+			"source": "tables",
+			"match": "table",
+			"by": "id",
+			"label": "Table name",
+			"field": "name",
+			"empty": "main"
+		},
+		{
+			"slot": "connections.column",
+			"when": [
+				"plugin"
+			],
+			"id": "broken",
+			"source": "broken",
+			"match": "source",
+			"label": "Broken",
+			"field": "x"
+		},
+		{
+			"slot": "page.action",
+			"when": [
+				"plugin"
+			],
+			"page": "/firmware",
+			"action": "check"
+		},
+		{
+			"slot": "menu",
+			"when": [
+				"plugin"
+			],
+			"title": "Lists fixture",
+			"intro": "A page's buttons.",
+			"blocks": [
+				{
+					"type": "actions",
+					"title": "Buttons",
+					"actions": [
+						"svcpage",
+						"pageshow",
+						"pagefill"
+					]
+				},
+				{
+					"type": "form"
+				}
+			],
+			"form": {
+				"config": "lists",
+				"sections": [
+					{
+						"title": "Main",
+						"section": "main",
+						"fields": [
+							{
+								"option": "name",
+								"label": "Name",
+								"type": "text"
+							},
+							{
+								"option": "note",
+								"label": "Note",
+								"type": "text"
+							}
+						]
+					},
+					{
+						"title": "Items",
+						"type": "item",
+						"rowTitle": {
+							"option": "code"
+						},
+						"add": {
+							"label": "Add an item"
+						},
+						"remove": true,
+						"sortable": true,
+						"fields": [
+							{
+								"option": "code",
+								"label": "Code",
+								"type": "text",
+								"unique": true
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"slot": "menu",
+			"when": [
+				"plugin"
+			],
+			"sub": "details",
+			"title": "Lists details",
+			"blocks": [
+				{
+					"type": "text",
+					"text": "The details page."
+				},
+				{
+					"type": "table",
+					"title": "Vendors",
+					"source": "vendors",
+					"columns": [
+						{
+							"label": "Vendor",
+							"field": "vendor"
+						}
+					]
+				}
+			]
+		}
+	]
+}

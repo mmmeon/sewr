@@ -1,0 +1,7 @@
+{
+	"widgets-sewr": {
+		"description": "The fixture of sewr/tests/widgets.sh",
+		"read": { "ubus": { "widgets-sewr": [ "status", "get_job", "read_notes", "get_report", "get_public" ] }, "uci": [ "widgets" ] },
+		"write": { "ubus": { "widgets-sewr": [ "run", "stop", "write_notes", "make_backup", "generate", "put_binary" ] }, "uci": [ "widgets" ] }
+	}
+}

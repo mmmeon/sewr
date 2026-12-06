@@ -1,0 +1,74 @@
+{
+	"sewr": 2,
+	"id": "rule4-connections",
+	"sources": {
+		"connections": { "object": "rule4-connections-sewr", "method": "get_connections", "parse": { "as": "json", "path": ["connections"] }, "poll": 20 },
+		"counts": { "object": "rule4-connections-sewr", "method": "get_counts", "parse": { "as": "json", "path": [] }, "poll": 20 },
+		"leases": { "object": "luci-rpc", "method": "getDHCPLeases", "params": { "family": 4 }, "parse": { "as": "json", "path": ["dhcp_leases"] }, "optional": true, "poll": 20 }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Conntrack",
+			"group": "Status",
+			"blocks": [
+				{
+					"type": "values", "source": "counts",
+					"items": [
+						{ "label": "Tracked", "field": "count", "format": "number" },
+						{ "label": "At most", "field": "limit", "format": "number" },
+						{ "label": "Listed", "field": "listed", "format": "number" },
+						{ "label": "Cut", "field": "truncated", "map": { "0": "no", "1": "its first 256 KiB only: totals count those" } }
+					]
+				},
+				{ "type": "text", "text": "Every 20 s. Bytes of hardware-offloaded flows aren't counted." },
+				{
+					"type": "flow", "title": "Where traffic goes", "source": "connections",
+					"value": "rate", "format": "bytes-rate", "rate": { "of": "bytes", "fromZero": true },
+					"rateBy": ["proto", "src", "sport", "dst", "dport"],
+					"views": [
+						{ "label": "By service", "columns": [
+							{ "field": "src", "label": "Host", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } },
+							{ "field": "service", "label": "Service" },
+							{ "field": "dst", "label": "Destination", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } }
+						] },
+						{ "label": "By uplink", "columns": [
+							{ "field": "src", "label": "Host", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } },
+							{ "field": "uplink", "label": "Uplink" },
+							{ "field": "service", "label": "Service" }
+						] }
+					],
+					"note": "Each column shows its top five by bytes a second, both ways."
+				},
+				{
+					"type": "table", "title": "Per host", "source": "connections", "limit": 25,
+					"columns": [
+						{ "label": "Host", "field": "src", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } },
+						{ "label": "Sent", "field": "sent", "format": "bytes" },
+						{ "label": "Received", "field": "received", "format": "bytes" },
+						{ "label": "Total", "field": "bytes", "format": "bytes" }
+					],
+					"sort": { "field": "bytes", "descending": true },
+					"groupBy": { "field": "src", "label": "Per host", "sum": ["sent", "received", "bytes"], "count": "Connections", "grouped": true },
+					"empty": "No hosts."
+				},
+				{
+					"type": "table", "title": "Connections", "source": "connections", "limit": 300,
+					"columns": [
+						{ "label": "Protocol", "field": "proto", "sub": { "field": "family", "map": { "4": "IPv4", "6": "IPv6" } } },
+						{ "label": "From", "field": "src", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } },
+						{ "label": "To", "field": "dst", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } },
+						{ "label": "Port", "field": "dport", "format": "number" },
+						{ "label": "Forwarded", "field": "nat_dst", "lookup": { "source": "leases", "key": "ipaddr", "value": "hostname" } },
+						{ "label": "State", "field": "state" },
+						{ "label": "Sent", "field": "sent", "format": "bytes" },
+						{ "label": "Received", "field": "received", "format": "bytes" }
+					],
+					"filter": { "placeholder": "address, port, protocol or state" },
+					"sort": true,
+					"empty": "No connections."
+				}
+			]
+		}
+	]
+}

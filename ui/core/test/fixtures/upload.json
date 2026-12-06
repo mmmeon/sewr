@@ -1,0 +1,29 @@
+{
+	"sewr": 2,
+	"id": "upload",
+	"sources": {
+		"status": { "object": "upload-sewr", "method": "status", "parse": { "as": "json", "path": [] } }
+	},
+	"actions": {
+		"restore": {
+			"label": "Restore", "call": { "object": "upload-sewr", "method": "restore", "params": { "id": { "upload": true } } },
+			"confirm": "Replace the database with the file?", "done": "Restored.", "refresh": ["status"]
+		},
+		"import": {
+			"label": "Import as a list", "call": { "object": "upload-sewr", "method": "import", "params": { "id": { "upload": true }, "name": { "field": "name" } } },
+			"fields": [{ "name": "name", "label": "List name", "type": "text", "validate": "uciname", "required": true }], "refresh": ["status"]
+		},
+		"clear": { "label": "Clear the database", "call": { "object": "upload-sewr", "method": "clear" }, "refresh": ["status"] }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Database",
+			"blocks": [
+				{ "type": "values", "title": "Now", "source": "status", "items": [{ "label": "Database", "field": "database", "format": "bytes" }] },
+				{ "type": "upload", "title": "A database to restore", "accept": [".db", ".db.gz"], "note": "Exported earlier from this page, or by the tool." },
+				{ "type": "actions", "actions": ["restore", "import", "clear"] }
+			]
+		}
+	]
+}

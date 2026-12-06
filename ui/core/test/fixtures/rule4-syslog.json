@@ -1,0 +1,31 @@
+{
+	"sewr": 2,
+	"id": "rule4-syslog",
+	"sources": {
+		"log": { "object": "log", "method": "read", "params": { "lines": 250, "stream": false }, "parse": { "as": "json", "path": ["log"] }, "poll": 5 }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Syslog",
+			"group": "Status",
+			"blocks": [
+				{
+					"type": "table", "source": "log", "newestFirst": true,
+					"columns": [
+						{ "label": "Time", "field": "time", "format": "time-ms" },
+						{ "label": "Level", "field": "priority", "format": "priority" },
+						{ "label": "Message", "field": "msg", "format": "message" }
+					],
+					"filter": { "placeholder": "Filter", "fields": ["msg", "priority"] },
+					"least": {
+						"field": "priority", "label": "Severity",
+						"values": [["debug", "All"], ["notice", "Notices and worse"], ["warn", "Warnings and worse"], ["err", "Errors and worse"]]
+					},
+					"state": { "field": "priority", "problem": ["err", "crit", "alert", "emerg"], "warning": ["warn"] },
+					"empty": "No lines."
+				}
+			]
+		}
+	]
+}

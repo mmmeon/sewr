@@ -1,0 +1,113 @@
+#!/usr/bin/ucode
+// sewr-app-owut's firmware upgrade (docs/notifications.md, step 6): runs
+// `owut upgrade -v -V VERSION` as sewr's package job, in its files (sewr.apk's
+// JOB, PID, OUTPUT, STATUS: one job at a time with apk's, the clients'
+// JobWatch following it, sewr-packages' job and stop reading and ending
+// it), and then writes STATUS: { id, code, ended } (code: owut's exit
+// status, or -1), through a temporary file renamed over it.
+//
+// The plugin (owut-sewr upgrade) starts it as
+//   start-stop-daemon -S -b -m -p PID -O OUTPUT -d EMPTY -x /usr/bin/ucode \
+//     -- /usr/libexec/sewr-owut/upgrade ID VERSION
+// (detached in a session of its own, stdout and stderr appended to
+// OUTPUT, its pid in PID, in the jobs' empty directory). It runs only the
+// job the plugin wrote to JOB (the same id, action owut_upgrade, name
+// VERSION, a release's version) and passes owut nothing else but that
+// job's owut options, read again as the plugin takes them: add (-a) and
+// remove (-r), package names joined by commas, and rootfs_size (-S, MB);
+// owut's other options stay out.
+//
+// owut builds the image on the sysupgrade server, downloads and checks it
+// ("Checks complete, image is valid.", with -v), calls sysupgrade and,
+// once that call returns (whatever it answered), says "Installing … and
+// rebooting". sysupgrade has procd run upgraded, which stops everything
+// and flashes: this runner, owut and rpcd go with it, most likely before
+// owut's last line, and STATUS is never written (the job, in /var/run, is
+// gone with the reboot). owut's checks failing, the build failing or
+// nothing to upgrade, it ends by itself and STATUS says how. owut ending
+// (or stopped) after its check line: STATUS says flashing only when
+// upgraded runs (sysupgrade took the image; its proof, as owut checks
+// nothing), handover_failed when owut said Installing but nothing runs it.
+//
+// sewr-packages stop sends SIGTERM to the job's process group: owut ends,
+// this runner lives on to say how (stopped, or flashing when owut had
+// handed over already: the stop came too late), so stop leaves STATUS to it.
+//
+// It runs as root because rpcd does; nothing but owut-sewr starts it.
+// SEWR_OWUT_OWUT in the environment points it at another owut, for the
+// tests (packages/sewr/tests/owut.sh).
+
+'use strict';
+
+import { lsdir, lstat, open, readfile, rename, stdout, unlink } from 'fs';
+import * as apk from 'sewr.apk';
+import * as common from 'sewr.common';
+
+const OWUT = getenv('SEWR_OWUT_OWUT') || '/usr/bin/owut';
+const id = ARGV[0], version = ARGV[1];
+
+// sysupgrade took an image: procd's upgraded runs (as pid 1 or its child)
+function upgraded_runs() {
+	for (let p in lsdir('/proc') ?? [])
+		if (match(p, /^[0-9]+$/) && trim(readfile('/proc/' + p + '/comm', 64) ?? '') == 'upgraded')
+			return true;
+	return false;
+}
+
+function finish(st) {
+	const tmp = apk.STATUS + '.tmp';
+	unlink(tmp);
+	const f = open(tmp, 'wx', 0600);
+	if (!f)
+		exit(1);
+	f.write(sprintf('%J\n', { id, ...st, ended: time() }));
+	f.close();
+	rename(tmp, apk.STATUS);
+	exit(0);
+}
+
+const job = common.read_json(apk.JOB);
+if (length(ARGV) != 2 || type(id) != 'string' || !match(id, /^[0-9a-f]{32}$/) || type(version) != 'string' || !match(version, apk.RELEASE) ||
+    !common.root_only(lstat(apk.RUN_DIR)) || !common.root_only(lstat(apk.DIR)) ||
+    job?.id != id || job?.action != 'owut_upgrade' || job?.name != version) {
+	warn('sewr-owut upgrade: not a job owut-sewr started\n');
+	exit(2);
+}
+
+// the job's options (owut-sewr's rules: names apk takes, unique, a size
+// from 1), or none of them at all
+const NAMES_MAX = 32;
+function names(v) {
+	if (v == null || (type(v) == 'array' && !length(v)))
+		return [];
+	return type(v) == 'array' && length(v) <= NAMES_MAX && apk.names_ok(v) ? v : null;
+}
+const o = job.owut ?? {};
+const add = names(o.add), remove = names(o.remove), size = o.rootfs_size;
+if (type(o) != 'object' || add == null || remove == null || (size != null && (type(size) != 'int' || size < 1))) {
+	warn('sewr-owut upgrade: the job\'s owut options aren\'t ones owut-sewr takes\n');
+	exit(2);
+}
+const args = [ 'upgrade', '-v', '-V', version,
+	...(length(add) ? [ '-a', join(',', add) ] : []), ...(length(remove) ? [ '-r', join(',', remove) ] : []),
+	...(size != null ? [ '-S', '' + size ] : []) ];
+// the command first, flushed before owut writes to the same file
+stdout.write(sprintf('$ owut %s\n', join(' ', args)));
+stdout.flush();
+// stopped (sewr-packages stop): owut ends, this runner says how
+let stopped = false;
+signal('SIGTERM', () => { stopped = true; });
+const code = system([ OWUT, ...args ]);
+const tail = apk.output_tail(65536);
+// handed over: procd may start upgraded a moment after sysupgrade's call
+// returned, so looked for every 0.5 s for 5 s before it's said not to run
+let taken = false;
+if (match(tail, apk.OWUT_HANDED_OVER))
+	for (let i = 0; i < 11 && !(taken = upgraded_runs()); i++)
+		if (i < 10)
+			sleep(500);
+if (taken)
+	finish({ code: type(code) == 'int' ? code : -1, flashing: true });
+if (stopped)
+	finish({ code: null, stopped: true });
+finish({ code: type(code) == 'int' ? code : -1, ...(match(tail, apk.OWUT_INSTALLING) ? { handover_failed: true } : {}) });

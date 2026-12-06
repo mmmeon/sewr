@@ -1,0 +1,217 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-ext",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-ext",
+	"description": "The definitions other packages install in /usr/share/sewr/ext.d, handed out as text (not parsed), and the answers to the guards they name. docs/extensions.md has the format.",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}\\.json$", "description": "A definition's file name." },
+		"key": {
+			"type": "string",
+			"pattern": "^[0-9]{1,20}(:[0-9]{1,20}){8}$",
+			"description": "What changes when the file, the installed packages or the firmware change: compare, don't parse."
+		},
+		"text": { "type": "string", "maxLength": 65536, "description": "The file as it is (JSON text, unchecked)." },
+		"file_error": {
+			"title": "error",
+			"description": "The file can't be handed out (a failed part, api/README.md, Errors): not_file (not a regular file), unsafe_link (a link into a directory others may change), not_root (not root's, or others may change it), not_readable (not readable by everyone), too_big (over 64 KiB), unreadable, changing (changed while it was read), too_many (past the 64th), not_there (get: gone), unsafe_dir (get: ext.d isn't a directory only root may change).",
+			"type": "object",
+			"required": [ "name", "error" ],
+			"additionalProperties": false,
+			"properties": {
+				"name": { "type": "string" },
+				"error": {
+					"enum": [
+						"not_file",
+						"unsafe_link",
+						"not_root",
+						"not_readable",
+						"too_big",
+						"unreadable",
+						"changing",
+						"too_many",
+						"not_there",
+						"unsafe_dir"
+					]
+				}
+			}
+		}
+	},
+	"methods": {
+		"list": {
+			"description": "Every definition with its key, its text unless the caller has it by that key, and sewr's version.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"properties": {
+					"have": {
+						"type": "array",
+						"maxItems": 64,
+						"description": "The files the caller has, to get only their keys back.",
+						"items": {
+							"type": "object",
+							"required": [ "name", "key" ],
+							"properties": {
+								"name": { "$ref": "#/$defs/name" },
+								"key": { "type": "string", "maxLength": 256, "pattern": "^[0-9]{1,20}(:[0-9]{1,20}){0,11}$" }
+							}
+						}
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"type": "object",
+						"required": [ "files", "skipped", "version" ],
+						"additionalProperties": false,
+						"properties": {
+							"files": {
+								"type": "array",
+								"maxItems": 65,
+								"description": "In name order, at most 64 files and then one error saying the rest are left out.",
+								"items": {
+									"anyOf": [
+										{
+											"title": "text",
+											"type": "object",
+											"required": [ "name", "key", "text" ],
+											"additionalProperties": false,
+											"properties": {
+												"name": { "$ref": "#/$defs/name" },
+												"key": { "$ref": "#/$defs/key" },
+												"text": { "$ref": "#/$defs/text" }
+											}
+										},
+										{
+											"title": "have",
+											"description": "The caller has it by this key.",
+											"type": "object",
+											"required": [ "name", "key" ],
+											"additionalProperties": false,
+											"properties": { "name": { "$ref": "#/$defs/name" }, "key": { "$ref": "#/$defs/key" } }
+										},
+										{
+											"title": "more",
+											"description": "Past 256 KiB of text in this reply: fetch it with get.",
+											"type": "object",
+											"required": [ "name", "key", "more" ],
+											"additionalProperties": false,
+											"properties": { "name": { "$ref": "#/$defs/name" }, "key": { "$ref": "#/$defs/key" }, "more": { "const": true } }
+										},
+										{ "$ref": "#/$defs/file_error" }
+									]
+								}
+							},
+							"skipped": {
+								"type": "array",
+								"maxItems": 16,
+								"items": { "type": "string", "maxLength": 64 },
+								"description": "Names in ext.d that aren't NAME.json (printable ASCII, cut; '?' otherwise)."
+							},
+							"version": {
+								"type": [ "string", "null" ],
+								"pattern": "^([0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}-r[0-9]{1,5}|dev)$",
+								"description": "sewr's package version (X.Y.Z-rN, or dev in the dev container); null if unreadable."
+							}
+						},
+						"title": "files"
+					},
+					{
+						"title": "unsafe_dir",
+						"description": "ext.d isn't a directory only root may change: nothing is handed out.",
+						"type": "object",
+						"required": [ "refused", "version" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "const": "unsafe_dir" },
+							"version": {
+								"type": [ "string", "null" ],
+								"pattern": "^([0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}-r[0-9]{1,5}|dev)$",
+								"description": "sewr's package version (X.Y.Z-rN, or dev in the dev container); null if unreadable."
+							}
+						}
+					}
+				]
+			},
+			"statuses": [ { "status": 2, "name": "INVALID_ARGUMENT", "when": "have isn't a list of at most 64 { name, key } of the right form" } ],
+			"refused": [ { "code": "unsafe_dir", "when": "ext.d isn't a directory only root may change" } ],
+			"errors": [],
+			"see": [ "procedures.md#definitions" ],
+			"notes": [ "A file's error is a code (see $defs/file_error), not text: say it in words on the client." ]
+		},
+		"get": {
+			"description": "One definition, as list reads it: for the files list answers with more.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "name" ],
+				"properties": { "name": { "$ref": "#/$defs/name" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "text",
+						"type": "object",
+						"required": [ "name", "key", "text" ],
+						"additionalProperties": false,
+						"properties": { "name": { "$ref": "#/$defs/name" }, "key": { "$ref": "#/$defs/key" }, "text": { "$ref": "#/$defs/text" } }
+					},
+					{ "$ref": "#/$defs/file_error" }
+				]
+			},
+			"statuses": [ { "status": 2, "name": "INVALID_ARGUMENT", "when": "name missing or not NAME.json" } ],
+			"refused": [],
+			"errors": [],
+			"notes": [ "A key other than the one list gave says the file changed: list again." ],
+			"see": [ "procedures.md#definitions" ]
+		},
+		"guards": {
+			"description": "Answers guards in order: true, false, or null for a kind, feature or value this sewr doesn't know or can't check.",
+			"acl": [ { "group": "sewr", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"properties": {
+					"guards": {
+						"type": "array",
+						"maxItems": 256,
+						"items": {
+							"type": "object",
+							"properties": {
+								"kind": {
+									"type": "string",
+									"description": "netifdProto, ubus, file, uci, feature or module here; any other kind is answered null, so a client may send kinds newer than this sewr."
+								},
+								"value": { "type": "string" }
+							}
+						}
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"type": "object",
+				"required": [ "answers" ],
+				"additionalProperties": false,
+				"properties": {
+					"answers": { "type": "array", "maxItems": 256, "items": { "type": [ "boolean", "null" ] }, "description": "One per guard, in order." }
+				}
+			},
+			"statuses": [ { "status": 2, "name": "INVALID_ARGUMENT", "when": "more than 256 guards" } ],
+			"refused": [],
+			"errors": [],
+			"notes": [
+				"Kinds: netifdProto (netifd has the protocol handler), ubus (the object is registered), file (an absolute path under /usr, /lib, /bin, /sbin or /etc/init.d exists), uci (/etc/config/NAME exists), feature (hostapd:eap|11r|sae|owe, wpa_supplicant:eap|sae|owe), module (the kernel module is loaded, built in or there to load).",
+				"A malformed guard (not an object, kind or value not strings) is answered null, not refused."
+			]
+		}
+	}
+}

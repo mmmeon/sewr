@@ -1,0 +1,155 @@
+// vnstat2-sewr: the traffic history, one interface's traffic today and
+// this month, and removing an interface's history, for sewr-app-vnstat2's
+// definition (/usr/share/sewr/ext.d/vnstat2.json), over vnStat 2's own
+// command:
+//
+//   get_traffic      { period, count } → vnstat's JSON ({ interfaces: [...] }):
+//                    `vnstat --json PERIOD COUNT`, PERIOD one of f h d m,
+//                    COUNT 1 to COUNT_MAX; nothing counted yet ("Database is
+//                    empty": no interface added, as on a fresh install) or
+//                    no database yet (vnstatd never started) is
+//                    { interfaces: [] }, the latter with missing: "database"
+//                    (read)
+//   get_interface    { interface } → { interface, today_rx, today_tx,
+//                    month_rx, month_tx }: bytes, from `vnstat --json d 1
+//                    -i IF` and `--json m 1 -i IF` (0 when the newest entry
+//                    isn't today's, this month's) (read)
+//   remove_interface { interface } → { code, stderr }: `vnstat --remove -i
+//                    IF --force`, its output (stdout, then stderr) cut to
+//                    200 bytes (write)
+//
+// vnstat runs through rpcd's own `file exec` (sewr.common's exec: fork and
+// execv, no shell, the name one argument of its own), deferred, so rpcd
+// answers other calls meanwhile. rpcd hands back at most 256 KiB of output
+// (else NOT_SUPPORTED) and kills a run at its exec timeout (-t, 30 s); the
+// call here gives up after TIMEOUT s, before rpcd answers the request
+// itself; get_interface runs vnstat twice, each for at most half of it, so
+// the request as a whole stays within TIMEOUT. No session is passed, so no file ACL is asked: the caller's ACL
+// grants these methods, not file exec.
+//
+// INVALID_ARGUMENT: not a device name, a period or count of other values;
+// NOT_FOUND: vnstat failed (otherwise), doesn't know the interface, didn't
+// answer in TIMEOUT s (get_interface: TIMEOUT / 2 for each of its two runs), said more than file exec hands back, or couldn't be
+// run (no vnstat, no rpcd-mod-file). A name is checked (letters, digits, _
+// . : @ -, not - first, at most 15) before it's passed.
+// uhttpd adds ubus_rpc_session to every call, so each method declares it.
+
+'use strict';
+
+import * as common from 'sewr.common';
+
+const TAG = 'vnstat2-sewr';
+const VNSTAT = '/usr/bin/vnstat';
+// the seconds a run may take before the call fails (rpcd answers a request
+// itself after 30)
+const TIMEOUT = 28;
+// The most entries a traffic reply may ask for, so it fits in file exec's
+// 256 KiB: an entry is at most about 150 bytes
+// ({"id":…,"date":{…},"time":{…},"timestamp":…,"rx":…,"tx":…}, 15-digit
+// byte counts), an interface's other fields about 400, so 50 entries are
+// 8 KiB an interface: 32 interfaces fit. The definition asks for 48 at most.
+const COUNT_MAX = 50;
+
+const STATUS_INVALID_ARGUMENT = common.STATUS_INVALID_ARGUMENT;
+const STATUS_NOT_FOUND = common.STATUS_NOT_FOUND;
+
+const NAME = /^[A-Za-z0-9_.:@][A-Za-z0-9_.:@-]{0,14}$/;
+
+const P = common.plugin(TAG, TIMEOUT);
+// a connection of its own with half the time, for get_interface's two runs
+// (a connection's timeout is fixed, and rpcd answers the request itself at
+// 30 s, so d then m, each with TIMEOUT, could take twice that)
+const HALF = common.plugin(TAG, TIMEOUT / 2).ubus;
+
+const fail = common.fail;
+
+const named = (v) => type(v) == 'string' && match(v, NAME) != null;
+
+// vnstat with params; cb({ code, stdout, stderr }), or cb(null) if it
+// couldn't be run, didn't end in time or said too much (rpcd's status)
+function run(reply, params, cb, conn) {
+	P.exec(reply, VNSTAT, params, (status, r) => cb(status || type(r) != 'object' ? null : {
+		code: r.code ?? -1, stdout: r.stdout ?? '', stderr: r.stderr ?? '',
+	}), conn);
+}
+
+// the newest entry of vnstat's JSON for a period: cb({ entry }), or cb(null)
+function newest(reply, name, mode, cb, conn) {
+	run(reply, [ '--json', mode, '1', '-i', name ], r => {
+		if (!r || r.code != 0)
+			return cb(null);
+		let j;
+		try { j = json(r.stdout); } catch (e) { return cb(null); }
+		const list = j?.interfaces?.[0]?.traffic?.[mode == 'd' ? 'day' : 'month'];
+		cb(type(list) == 'array' ? { entry: list[length(list) - 1] } : null);
+	}, conn);
+}
+
+const bytes = (x) => (type(x) == 'int' || type(x) == 'double') && x >= 0 ? x : 0;
+
+function get_interface(req) {
+	const name = req.args.interface;
+	if (!named(name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	return P.deferred(req, reply => newest(reply, name, 'd', d => {
+		if (!d)
+			return reply(null, STATUS_NOT_FOUND);
+		newest(reply, name, 'm', m => {
+			if (!m)
+				return reply(null, STATUS_NOT_FOUND);
+			const now = localtime();
+			const today = d.entry?.date?.year == now.year && d.entry?.date?.month == now.mon && d.entry?.date?.day == now.mday;
+			const month = m.entry?.date?.year == now.year && m.entry?.date?.month == now.mon;
+			reply({
+				interface: name,
+				today_rx: today ? bytes(d.entry.rx) : 0, today_tx: today ? bytes(d.entry.tx) : 0,
+				month_rx: month ? bytes(m.entry.rx) : 0, month_tx: month ? bytes(m.entry.tx) : 0,
+			});
+		}, HALF);
+	}, HALF));
+}
+
+const PERIODS = { f: true, h: true, d: true, m: true };
+
+function get_traffic(req) {
+	const period = req.args.period, count = req.args.count;
+	if (type(period) != 'string' || !PERIODS[period] || type(count) != 'int' || count < 1 || count > COUNT_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	return P.deferred(req, reply => run(reply, [ '--json', period, '' + count ], r => {
+		if (!r)
+			return reply(null, STATUS_NOT_FOUND);
+		// vnstat says these errors on stdout
+		if (r.code != 0) {
+			if (match(r.stdout, /^Error: Database is empty\./))
+				return reply({ interfaces: [] });
+			if (match(r.stdout, /^Error: Unable to open database directory/))
+				return reply({ interfaces: [], missing: 'database' });
+			return reply(null, STATUS_NOT_FOUND);
+		}
+		let j;
+		try { j = json(r.stdout); } catch (e) { return reply(null, STATUS_NOT_FOUND); }
+		if (type(j) == 'object' && type(j.interfaces) == 'array')
+			reply(j);
+		else
+			reply(null, STATUS_NOT_FOUND);
+	}));
+}
+
+function remove_interface(req) {
+	const name = req.args.interface;
+	if (!named(name))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	return P.deferred(req, reply => run(reply, [ '--remove', '-i', name, '--force' ], r => {
+		if (!r)
+			return reply(null, STATUS_NOT_FOUND);
+		reply({ code: r.code, stderr: substr(r.stdout + r.stderr, 0, 200) });
+	}));
+}
+
+return {
+	'vnstat2-sewr': {
+		get_traffic: { args: { period: '', count: 0, ubus_rpc_session: '' }, call: get_traffic },
+		get_interface: { args: { interface: '', ubus_rpc_session: '' }, call: get_interface },
+		remove_interface: { args: { interface: '', ubus_rpc_session: '' }, call: remove_interface },
+	},
+};

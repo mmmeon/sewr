@@ -1,0 +1,7 @@
+{
+	"upload-sewr": {
+		"description": "The fixture of sewr/tests/upload.sh",
+		"read": { "ubus": { "upload-sewr": [ "status", "upload_info" ] } },
+		"write": { "ubus": { "upload-sewr": [ "upload", "check_upload", "discard", "restore", "import", "clear" ] } }
+	}
+}

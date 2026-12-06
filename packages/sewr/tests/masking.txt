@@ -1,0 +1,33 @@
+# Command lines for monitor.sh's masking check (with HARNESS): a "> " line
+# is a process's arguments, tab-separated, and the "< " line after it what
+# the processes method must show for it. Lines starting with # are skipped.
+# pppd: the PPPoE password as `password SECRET`
+> /usr/sbin/pppd	nodetach	ipparam	wan	ifname	pppoe-wan	user	u	password	pw1	mtu	1492
+< /usr/sbin/pppd nodetach ipparam wan ifname pppoe-wan user u password *** mtu 1492
+# curl: users with passwords, auth headers, a URL's password up to the last @, query secrets
+> curl	-s	--user	u1:pw1	-uu2:pw2	-u	u3:pw3	--proxy-user=u4:pw4	-H	Authorization: Bearer x	--header	X-Auth-Key: k	--header=X-Token: t2	-H	Accept: text/plain	https://a:b@c@h/p?q=1&apisig=s1&pwd=s2&x_token=s3	-P	ftpport
+< curl -s --user u1:*** -uu2:*** -u u3:*** --proxy-user=u4:*** -H Authorization: *** --header X-Auth-Key: *** --header=X-Token: *** -H Accept: text/plain https://a:***@h/p?q=1&apisig=***&pwd=***&x_token=*** -P ***
+> sshpass	-p	hunter2	ssh	root@192.168.1.1
+< sshpass -p *** ssh root@192.168.1.1
+> /usr/bin/mosquitto_pub	-h	broker	-u	user	-P	mq6	-t	t	-m	hi
+< /usr/bin/mosquitto_pub -h broker -u user -P *** -t t -m hi
+> wget	--password=pw	--http-user=u	--http-password	hp	-q	http://h/f?sig=abc
+< wget --password=*** --http-user=u --http-password *** -q http://h/f?sig=***
+> /usr/bin/app	--client-secret	cs	--api_key=ak	-k	plain
+< /usr/bin/app --client-secret *** --api_key=*** -k plain
+# what OpenWrt's own daemons run with stays readable
+> /usr/sbin/uhttpd	-f	-h	/www	-r	OpenWrt	-x	/cgi-bin	-u	/ubus	-t	60	-T	30	-k	20	-A	1	-n	3	-N	100	-R	-p	0.0.0.0:80	-p	[::]:80	-C	/etc/uhttpd.crt	-K	/etc/uhttpd.key	-s	0.0.0.0:443	-s	[::]:443
+< /usr/sbin/uhttpd -f -h /www -r OpenWrt -x /cgi-bin -u /ubus -t 60 -T 30 -k 20 -A 1 -n 3 -N 100 -R -p 0.0.0.0:80 -p [::]:80 -C /etc/uhttpd.crt -K /etc/uhttpd.key -s 0.0.0.0:443 -s [::]:443
+> /usr/sbin/dropbear	-F	-P	/var/run/dropbear.1.pid	-p	22	-K	300	-T	3
+< /usr/sbin/dropbear -F -P /var/run/dropbear.1.pid -p 22 -K 300 -T 3
+> /usr/sbin/ntpd	-n	-N	-l	-S	/usr/sbin/ntpd-hotplug	-p	0.openwrt.pool.ntp.org	-p	1.openwrt.pool.ntp.org
+< /usr/sbin/ntpd -n -N -l -S /usr/sbin/ntpd-hotplug -p 0.openwrt.pool.ntp.org -p 1.openwrt.pool.ntp.org
+> udhcpc	-p	/var/run/udhcpc-eth0.2.pid	-s	/lib/netifd/dhcp.script	-f	-t	0	-i	eth0.2	-x	hostname:OpenWrt	-C	-R	-O	121
+< udhcpc -p /var/run/udhcpc-eth0.2.pid -s /lib/netifd/dhcp.script -f -t 0 -i eth0.2 -x hostname:OpenWrt -C -R -O 121
+> odhcp6c	-s	/lib/netifd/dhcpv6.script	-P0	-t120	eth0.2
+< odhcp6c -s /lib/netifd/dhcpv6.script -P0 -t120 eth0.2
+> /usr/sbin/dnsmasq	-C	/var/etc/dnsmasq.conf.cfg01411c	-k	-x	/var/run/dnsmasq/dnsmasq.cfg01411c.pid	-H	/tmp/hosts
+< /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf.cfg01411c -k -x /var/run/dnsmasq/dnsmasq.cfg01411c.pid -H /tmp/hosts
+# bare words only when they are exactly pppd's option names
+> /usr/bin/somed	monkey	banana	keyring	x	passport	y	key	z
+< /usr/bin/somed monkey banana keyring x passport y key ***

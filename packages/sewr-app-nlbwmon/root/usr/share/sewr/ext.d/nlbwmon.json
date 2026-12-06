@@ -1,0 +1,156 @@
+{
+	"sewr": 2,
+	"id": "nlbwmon",
+	"guards": {
+		"nlbw": { "file": "/usr/sbin/nlbw" }
+	},
+	"inputs": {
+		"period": {
+			"label": { "text": "Period", "key": "nlbwmon.period" },
+			"choices": [["", { "text": "Current period", "key": "nlbwmon.current_period" }]],
+			"choicesFrom": { "source": "periods", "value": "period" }
+		}
+	},
+	"sources": {
+		"periods": {
+			"object": "nlbwmon-sewr", "method": "get_periods",
+			"parse": { "as": "json", "path": ["periods"] },
+			"optional": true
+		},
+		"families": {
+			"object": "nlbwmon-sewr", "method": "get_period",
+			"params": { "period": { "input": "period" }, "group": "family", "order": "-rx_bytes" },
+			"parse": { "as": "json", "path": ["data"], "columnsAt": ["columns"] },
+			"poll": 60
+		},
+		"hosts": {
+			"object": "nlbwmon-sewr", "method": "get_period",
+			"params": { "period": { "input": "period" }, "group": "family,mac,ip", "order": "-rx_bytes" },
+			"parse": { "as": "json", "path": ["data"], "columnsAt": ["columns"] },
+			"poll": 60
+		},
+		"flows": {
+			"object": "nlbwmon-sewr", "method": "get_period",
+			"params": { "period": { "input": "period" }, "group": "ip,layer7", "order": "-rx_bytes" },
+			"parse": { "as": "json", "path": ["data"], "columnsAt": ["columns"] },
+			"poll": 60
+		},
+		"protocols": {
+			"object": "nlbwmon-sewr", "method": "get_period",
+			"params": { "period": { "input": "period" }, "group": "layer7", "order": "-rx_bytes" },
+			"parse": { "as": "json", "path": ["data"], "columnsAt": ["columns"] },
+			"poll": 60
+		}
+	},
+	"actions": {
+		"commit": {
+			"label": { "text": "Save database now", "key": "nlbwmon.save_database_now" },
+			"call": { "object": "file", "method": "exec", "params": { "command": "/usr/sbin/nlbw", "params": ["-c", "commit"] } },
+			"confirm": { "text": "Write the counts so far to the database directory now? On flash storage, each save wears it a little.", "key": "nlbwmon.write_the_counts_so_far_to" },
+			"exit": { "1": { "text": "nlbwmon could not save its database: is it running?", "key": "nlbwmon.nlbwmon_could_not_save_its_database" } },
+			"done": { "text": "Database saved.", "key": "nlbwmon.database_saved" },
+			"refresh": ["periods", "families", "hosts", "protocols"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["nlbw"],
+			"title": { "text": "Bandwidth per host", "key": "nlbwmon.bandwidth_per_host" },
+			"intro": { "text": "Traffic of an accounting period per host, protocol and address family, as nlbwmon counts it from the connections the router tracks: the current one, or a past one nlbwmon keeps in its database. Download is what a host received, upload what it sent.", "key": "nlbwmon.traffic_of_an_accounting_period_per" },
+			"group": "Status",
+			"order": 61,
+			"blocks": [
+				{ "type": "input", "input": "period" },
+				{
+					"type": "table",
+					"title": { "text": "By address family", "key": "nlbwmon.by_address_family" },
+					"source": "families",
+					"columns": [
+						{ "label": { "text": "Family", "key": "nlbwmon.family" }, "field": "family", "map": { "4": { "text": "IPv4", "key": "nlbwmon.ipv4" }, "6": { "text": "IPv6", "key": "nlbwmon.ipv6" } } },
+						{ "label": { "text": "Conns", "key": "nlbwmon.conns" }, "field": "conns", "format": "number" },
+						{ "label": { "text": "Download", "key": "nlbwmon.download" }, "field": "rx_bytes", "format": "bytes", "sub": { "field": "rx_pkts", "format": "number", "prefix": { "text": "pkts", "key": "nlbwmon.pkts" } } },
+						{ "label": { "text": "Upload", "key": "nlbwmon.upload" }, "field": "tx_bytes", "format": "bytes", "sub": { "field": "tx_pkts", "format": "number", "prefix": { "text": "pkts", "key": "nlbwmon.pkts" } } }
+					],
+					"empty": { "text": "No traffic counted in this period: nlbwmon counts it while its service runs (Startup page: start nlbwmon).", "key": "nlbwmon.no_traffic_counted_in_this_period" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Hosts", "key": "nlbwmon.hosts" },
+					"source": "hosts",
+					"limit": 25,
+					"columns": [
+						{ "label": { "text": "Host", "key": "nlbwmon.host" }, "field": "ip", "sub": { "field": "mac" } },
+						{ "label": { "text": "Family", "key": "nlbwmon.family" }, "field": "family", "map": { "4": { "text": "IPv4", "key": "nlbwmon.ipv4" }, "6": { "text": "IPv6", "key": "nlbwmon.ipv6" } } },
+						{ "label": { "text": "Conns", "key": "nlbwmon.conns" }, "field": "conns", "format": "number" },
+						{ "label": { "text": "Download", "key": "nlbwmon.download" }, "field": "rx_bytes", "format": "bytes" },
+						{ "label": { "text": "Upload", "key": "nlbwmon.upload" }, "field": "tx_bytes", "format": "bytes" }
+					],
+					"empty": { "text": "No hosts counted in this period.", "key": "nlbwmon.no_hosts_counted_in_this_period" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Protocols", "key": "nlbwmon.protocols" },
+					"source": "protocols",
+					"limit": 25,
+					"columns": [
+						{ "label": { "text": "Protocol", "key": "nlbwmon.protocol" }, "field": "layer7" },
+						{ "label": { "text": "Conns", "key": "nlbwmon.conns" }, "field": "conns", "format": "number" },
+						{ "label": { "text": "Download", "key": "nlbwmon.download" }, "field": "rx_bytes", "format": "bytes" },
+						{ "label": { "text": "Upload", "key": "nlbwmon.upload" }, "field": "tx_bytes", "format": "bytes" }
+					],
+					"empty": { "text": "No protocols counted in this period.", "key": "nlbwmon.no_protocols_counted_in_this_period" }
+				},
+				{
+					"type": "flow",
+					"title": { "text": "Downloads by host and protocol", "key": "nlbwmon.downloads_by_host_and_protocol" },
+					"source": "flows",
+					"value": "rx_bytes",
+					"format": "bytes",
+					"views": [
+						{ "label": { "text": "By host", "key": "nlbwmon.by_host" }, "columns": [{ "field": "ip", "label": { "text": "Host", "key": "nlbwmon.host" } }, { "field": "layer7", "label": { "text": "Protocol", "key": "nlbwmon.protocol" } }] },
+						{ "label": { "text": "By protocol", "key": "nlbwmon.by_protocol" }, "columns": [{ "field": "layer7", "label": { "text": "Protocol", "key": "nlbwmon.protocol" } }, { "field": "ip", "label": { "text": "Host", "key": "nlbwmon.host" } }] }
+					],
+					"note": { "text": "The five hosts and protocols that downloaded most in the period; the rest as Other.", "key": "nlbwmon.the_five_hosts_and_protocols_that" }
+				},
+				{
+					"type": "actions",
+					"title": { "text": "Database", "key": "nlbwmon.database" },
+					"actions": ["commit"],
+					"note": { "text": "nlbwmon keeps the counts in memory and saves them at the commit interval set below, and when it stops.", "key": "nlbwmon.nlbwmon_keeps_the_counts_in_memory" }
+				},
+				{ "type": "form" }
+			],
+			"form": {
+				"config": "nlbwmon",
+				"sections": [
+					{
+						"title": { "text": "Accounting", "key": "nlbwmon.accounting" },
+						"section": "@nlbwmon[0]",
+						"fields": [
+							{ "option": "database_interval", "label": { "text": "Accounting period", "key": "nlbwmon.accounting_period" }, "type": "text", "required": true, "default": "1", "placeholder": "1",
+								"help": { "text": "A day of the month to start each period on (1; negative counts from the month's end: -1 is its last day), or a start date and a length in days (2026-01-15/30). Switching between the two makes the existing databases unusable: save a backup first.", "key": "nlbwmon.a_day_of_the_month_to" } },
+							{ "option": "local_network", "label": { "text": "Local networks", "key": "nlbwmon.local_networks" }, "type": "list", "placeholder": "lan, 192.168.1.0/24",
+								"help": { "text": "Interfaces (lan) or subnets (192.168.1.0/24): only connections from or to these are counted.", "key": "nlbwmon.interfaces_lan_or_subnets_192_168" } },
+							{ "option": "database_limit", "label": { "text": "Maximum entries", "key": "nlbwmon.maximum_entries" }, "type": "number", "min": 0, "max": 1000000, "default": "10000",
+								"help": { "text": "Entries in a period's database; 0 lets it grow without a limit.", "key": "nlbwmon.database_limit_help" } },
+							{ "option": "database_prealloc", "label": { "text": "Preallocate database", "key": "nlbwmon.preallocate_database" }, "type": "flag",
+								"depends": [{ "database_limit": { "not": ["0"] } }],
+								"help": { "text": "Reserve the maximum size in memory at the start, for routers short of memory after a long uptime.", "key": "nlbwmon.reserve_the_maximum_size_in_memory" } },
+							{ "option": "database_compress", "label": { "text": "Compress database", "key": "nlbwmon.compress_database" }, "type": "flag", "default": "1",
+								"help": { "text": "Gzip the archived periods: smaller, slightly slower to read.", "key": "nlbwmon.gzip_the_archived_periods_smaller_slightly" } },
+							{ "option": "database_generations", "label": { "text": "Stored periods", "key": "nlbwmon.stored_periods" }, "type": "number", "min": 0, "max": 1000, "default": "10",
+								"help": { "text": "Periods to keep; 0 keeps them all.", "key": "nlbwmon.periods_to_keep_0_keeps_them" } },
+							{ "option": "commit_interval", "label": { "text": "Commit interval", "key": "nlbwmon.commit_interval" }, "type": "text", "default": "24h", "placeholder": "24h",
+								"help": { "text": "How often the counts in memory are saved: 24h wears flash least but loses most on a power cut; 10m or 60s suit other storage.", "key": "nlbwmon.how_often_the_counts_in_memory" } },
+							{ "option": "refresh_interval", "label": { "text": "Refresh interval", "key": "nlbwmon.refresh_interval" }, "type": "text", "default": "30s", "placeholder": "30s",
+								"help": { "text": "How often counters of still open connections are read.", "key": "nlbwmon.how_often_counters_of_still_open" } },
+							{ "option": "database_directory", "label": { "text": "Database directory", "key": "nlbwmon.database_directory" }, "type": "text", "validate": "abspath", "default": "/var/lib/nlbwmon",
+								"help": { "text": "One file per period. The default under /var is in RAM: emptied on reboot. A path on flash or USB storage keeps the history.", "key": "nlbwmon.one_file_per_period_the_default" } }
+						]
+					}
+				]
+			}
+		}
+	]
+}

@@ -1,0 +1,15 @@
+{
+	"owut-sewr": {
+		"description": "Firmware check: what owut's daily check found (read); turning the check on or off and upgrading the firmware (write). Upgrading also needs sewr-firmware's write grant: owut builds an image with the installed packages on the sysupgrade server and flashes it. The check contacts the sysupgrade and download servers.",
+		"read": {
+			"ubus": {
+				"owut-sewr": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"owut-sewr": [ "set_check", "upgrade" ]
+			}
+		}
+	}
+}

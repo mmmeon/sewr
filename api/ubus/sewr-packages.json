@@ -1,0 +1,1053 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-packages",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-packages",
+	"description": "apk (apk-tools 3): installed packages, upgrades, search and details from the lists (never online), LuCI's translations, the feeds, uploaded or downloaded .apk files, and actions run as a job of their own that the client polls.",
+	"see": [ "procedures.md#package-jobs", "procedures.md#uploads" ],
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+		"name": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128,
+			"pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+			"description": "apk's package name characters, a letter or digit first, not ending in .apk or .adb."
+		},
+		"names": { "type": "array", "items": { "$ref": "#/$defs/name" }, "description": "Package names." },
+		"strings": { "type": "array", "items": { "type": "string" }, "description": "What apk printed: names with constraints, so:…, !conflicts." },
+		"version": { "type": "string", "pattern": "^[0-9]+-[0-9a-f]{8}$" },
+		"lists": {
+			"type": "object",
+			"required": [ "now", "updated" ],
+			"additionalProperties": false,
+			"description": "When the package lists were last fetched, and the router's time.",
+			"properties": {
+				"updated": { "type": [ "integer", "null" ], "description": "Epoch s of the newest APKINDEX; null: no lists (after a restart, until update)." },
+				"now": { "type": "integer" }
+			}
+		},
+		"busy": {
+			"title": "busy",
+			"description": "Three other apk queries already wait: nothing done; try again.",
+			"type": "object",
+			"required": [ "refused", "what" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "busy" }, "what": { "const": "limit" } }
+		},
+		"job": {
+			"type": "object",
+			"required": [ "id", "action", "running" ],
+			"additionalProperties": false,
+			"properties": {
+				"id": { "$ref": "#/$defs/id" },
+				"action": { "enum": [ "update", "install", "install_file", "remove", "upgrade", "upgrade_all", "fetch", "owut_upgrade" ], "description": "fetch: a download (fetch), not apk. owut_upgrade: sewr-app-owut's firmware upgrade (owut-sewr upgrade), a job in the same files; never started here." },
+				"name": { "type": "string", "description": "The package (install_file: the upload's package name, if known; owut_upgrade: the firmware version upgraded to)." },
+				"names": { "$ref": "#/$defs/names" },
+				"file": { "const": true, "description": "An uploaded package (install_file, a download's too)." },
+				"url": { "type": "string", "description": "fetch: the URL, masked as the output is. Since sewr 0.1.7." },
+				"http": { "const": true, "description": "fetch: an http URL (no TLS)." },
+				"limit": { "type": "integer", "minimum": 1, "maximum": 33554432, "description": "fetch: the most bytes it keeps (32 MiB, or what RAM had to spare beyond 8 MiB when it started)." },
+				"size": { "type": "integer", "minimum": 1, "description": "fetch, ended whole: the bytes it got." },
+				"too_big": { "const": true, "description": "fetch: past limit; nothing kept." },
+				"empty": { "const": true, "description": "fetch: exit status 0 but no bytes; nothing kept." },
+				"opts": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"simulate": { "const": true },
+						"overwrite": { "const": true },
+						"dependents": { "const": true },
+						"untrusted": { "const": true }
+					}
+				},
+				"started": { "type": "integer", "description": "Epoch s." },
+				"running": { "type": "boolean" },
+				"code": {
+					"type": [ "integer", "null" ],
+					"description": "apk's exit status (fetch: uclient-fetch's, or the shell's when the file went past its limit: 4 no connection, 5 a certificate not trusted, 8 an HTTP error), or -SIGNAL when a signal ended it (the header of libexec/sewr/apk-job); -1 when start-stop-daemon failed (sewr-packages' launch), the runner refused the job (apk-job's checks of the job file) or system() gave no status (apk-job's run of apk or uclient-fetch); null when stop ended it."
+				},
+				"ended": { "type": "integer", "description": "Epoch s." },
+				"lost": { "const": true, "description": "The runner ended without saying how." },
+				"locked": { "const": true, "description": "apk's database was locked by another apk (exit 99)." },
+				"earlier": { "type": "array", "items": { "$ref": "#/$defs/name" }, "maxItems": 20, "description": "When every error apk counted (its exit status) is a package an earlier run left broken (its installed database's f: flags f or s) that's still broken: those packages. apk counts them at the end of every run until they're fixed. Since sewr 0.1.4." },
+				"stopped": { "const": true },
+				"flashing": { "const": true, "description": "owut_upgrade: sysupgrade took the image (procd's upgraded ran when owut ended, after its check line); the router restarts." },
+				"handover_failed": { "const": true, "description": "owut_upgrade: owut said it handed the image to sysupgrade, but nothing took it; the router keeps its firmware." }
+			}
+		},
+		"job_reply": {
+			"title": "busy_job",
+			"description": "A job runs (job: it): nothing done; wait for it to end.",
+			"type": "object",
+			"required": [ "refused", "what", "job", "now" ],
+			"additionalProperties": false,
+			"properties": {
+				"refused": { "const": "busy" },
+				"what": { "const": "job" },
+				"job": { "anyOf": [ { "$ref": "#/$defs/job" }, { "type": "null" } ] },
+				"now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." }
+			}
+		},
+		"incomplete": {
+			"title": "incomplete",
+			"description": "Not all of the upload's bytes are there yet: nothing done.",
+			"type": "object",
+			"required": [ "refused", "received", "size" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "incomplete" }, "received": { "type": "integer", "minimum": 0 }, "size": { "type": "integer", "minimum": 1 } }
+		},
+		"start_result": {
+			"anyOf": [
+				{
+					"title": "started",
+					"type": "object",
+					"required": [ "started", "job", "now" ],
+					"additionalProperties": false,
+					"properties": { "started": { "const": true }, "job": { "anyOf": [ { "$ref": "#/$defs/job" }, { "type": "null" } ] }, "now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." } }
+				},
+				{ "$ref": "#/$defs/job_reply" },
+				{
+					"title": "kept",
+					"description": "remove of a package the page never removes (sewr, sewr-web, apk and its variants); with dependents, kept: those of them that would go along.",
+					"type": "object",
+					"required": [ "refused" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "kept" }, "kept": { "$ref": "#/$defs/names" } }
+				},
+				{
+					"title": "not_installed",
+					"description": "remove of a package that isn't installed.",
+					"type": "object",
+					"required": [ "refused" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "not_installed" } }
+				},
+				{
+					"title": "required",
+					"description": "remove without dependents of a package installed ones depend on (required_by: those).",
+					"type": "object",
+					"required": [ "refused", "required_by" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "required" }, "required_by": { "$ref": "#/$defs/names" } }
+				},
+				{ "$ref": "#/$defs/busy" },
+				{ "$ref": "#/$defs/incomplete" },
+				{
+					"title": "unchecked",
+					"description": "install_file of an upload not checked since its last chunk.",
+					"type": "object",
+					"required": [ "refused" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "unchecked" } }
+				},
+				{
+					"title": "invalid",
+					"description": "install_file of an upload apk doesn't read as a package.",
+					"type": "object",
+					"required": [ "refused" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "invalid" } }
+				},
+				{
+					"title": "untrusted",
+					"description": "install_file (start) of an upload no key the router has signed: start_untrusted's.",
+					"type": "object",
+					"required": [ "refused" ],
+					"additionalProperties": false,
+					"properties": { "refused": { "const": "untrusted" } }
+				}
+			]
+		}
+	},
+	"methods": {
+		"list": {
+			"description": "Installed packages (apk query --from installed), and which ones /etc/apk/world asks for.",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "packages",
+						"type": "object",
+						"required": [ "packages", "lists" ],
+						"additionalProperties": false,
+						"properties": {
+							"packages": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "name", "version", "required_by" ],
+									"additionalProperties": false,
+									"properties": {
+										"name": { "$ref": "#/$defs/name" },
+										"version": { "type": "string" },
+										"description": {
+											"type": "string",
+											"description": "Cut after 300 bytes (with …); left out when the output would be past file exec's 256 KiB."
+										},
+										"size": { "type": "integer", "description": "Bytes installed." },
+										"world": { "const": true, "description": "/etc/apk/world asks for it." },
+										"required_by": { "$ref": "#/$defs/names" }
+									}
+								}
+							},
+							"lists": { "$ref": "#/$defs/lists" }
+						}
+					},
+					{
+						"title": "too_many",
+						"description": "Too many to hand back even without descriptions.",
+						"type": "object",
+						"required": [ "packages", "too_many", "lists" ],
+						"additionalProperties": false,
+						"properties": { "packages": { "type": "array", "maxItems": 0 }, "too_many": { "const": true }, "lists": { "$ref": "#/$defs/lists" } }
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "apk query failed or printed no JSON list" } ],
+			"refused": [ { "code": "busy", "when": "three other apk queries already wait (what: limit)" } ],
+			"errors": []
+		},
+		"upgradable": {
+			"description": "Installed packages with a newer version in the lists (kept until the installed database, lists or feeds change).",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "packages",
+						"description": "None without lists.",
+						"type": "object",
+						"required": [ "packages", "lists" ],
+						"additionalProperties": false,
+						"properties": {
+							"packages": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "name", "version" ],
+									"additionalProperties": false,
+									"properties": {
+										"name": { "$ref": "#/$defs/name" }, "version": { "type": "string", "description": "The newer one." },
+										"feed": { "type": "string", "description": "Where the newer one comes from: one of OpenWrt's own feeds (a repository distfeeds.list has, or one on downloads.openwrt.org) by the name in its URL (base, luci, packages, routing, telephony, video; target for the target's own packages, kmods for its kernel modules; other for a URL of another shape), '' for any other feed. OpenWrt's own wins where both have it. Since sewr 0.1.3." }
+									}
+								}
+							},
+							"lists": { "$ref": "#/$defs/lists" }
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [ { "status": 9, "name": "UNKNOWN_ERROR", "when": "apk query failed" } ],
+			"refused": [ { "code": "busy", "when": "three other apk queries already wait (what: limit)" } ],
+			"errors": []
+		},
+		"search": {
+			"description": "Packages in the lists whose name or description has term (glob *term*).",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "term" ],
+				"properties": {
+					"term": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[A-Za-z0-9._+][A-Za-z0-9._+-]*$" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "packages",
+						"type": "object",
+						"required": [ "packages", "descriptions", "lists" ],
+						"additionalProperties": false,
+						"properties": {
+							"packages": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "name", "version" ],
+									"additionalProperties": false,
+									"properties": { "name": { "$ref": "#/$defs/name" }, "version": { "type": "string" }, "description": { "type": "string" } }
+								}
+							},
+							"descriptions": { "type": "boolean", "description": "false: too many for descriptions, names only." },
+							"lists": { "$ref": "#/$defs/lists" }
+						}
+					},
+					{
+						"title": "no_lists",
+						"description": "No package lists: nothing searched (no descriptions member).",
+						"type": "object",
+						"required": [ "packages", "lists" ],
+						"additionalProperties": false,
+						"properties": { "packages": { "type": "array", "maxItems": 0 }, "lists": { "$ref": "#/$defs/lists" } }
+					},
+					{
+						"title": "too_many",
+						"type": "object",
+						"required": [ "packages", "too_many", "lists" ],
+						"additionalProperties": false,
+						"properties": { "packages": { "type": "array", "maxItems": 0 }, "too_many": { "const": true }, "lists": { "$ref": "#/$defs/lists" } }
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "term missing or not one it takes" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "apk query failed" }
+			],
+			"refused": [ { "code": "busy", "when": "three other apk queries already wait (what: limit)" } ],
+			"errors": []
+		},
+		"info": {
+			"description": "One package: from the installed database, else the newest the lists have.",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "name" ],
+				"properties": { "name": { "$ref": "#/$defs/name" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "package",
+						"type": "object",
+						"required": [ "package", "lists" ],
+						"additionalProperties": false,
+						"properties": {
+							"package": {
+								"type": "object",
+								"required": [ "name", "version", "installed", "description", "depends", "provides", "install_if", "required_by" ],
+								"additionalProperties": false,
+								"properties": {
+									"name": { "$ref": "#/$defs/name" },
+									"version": { "type": "string" },
+									"installed": { "type": "boolean" },
+									"description": { "type": "string" },
+									"license": { "type": "string" },
+									"origin": { "type": "string" },
+									"maintainer": { "type": "string" },
+									"url": { "type": "string" },
+									"size": { "type": "integer", "description": "Bytes installed." },
+									"file_size": { "type": "integer", "description": "Bytes of the .apk." },
+									"depends": { "$ref": "#/$defs/strings" },
+									"provides": { "$ref": "#/$defs/strings" },
+									"install_if": { "$ref": "#/$defs/strings" },
+									"required_by": { "$ref": "#/$defs/names" },
+									"files": { "type": "array", "maxItems": 2000, "items": { "type": "string" }, "description": "Installed: absolute paths." },
+									"files_cut": { "const": true },
+									"files_count": { "type": "integer", "description": "With files_cut: how many there are." },
+									"files_too_many": { "const": true, "description": "Installed, but the files are past file exec's limit." }
+								}
+							},
+							"lists": { "$ref": "#/$defs/lists" }
+						}
+					},
+					{
+						"title": "not_found",
+						"type": "object",
+						"required": [ "not_found", "lists" ],
+						"additionalProperties": false,
+						"properties": { "not_found": { "const": true }, "lists": { "$ref": "#/$defs/lists" } }
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "name missing or not one start takes" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "apk query failed" }
+			],
+			"refused": [ { "code": "busy", "when": "three other apk queries already wait (what: limit)" } ],
+			"errors": []
+		},
+		"translations": {
+			"description": "LuCI's translations for a LuCI package: those the lists have for it (luci-TYPE-BASE: luci-i18n-BASE-*; luci-i18n-base-LANG: luci-i18n-*-LANG), the installed LuCI packages and the configured language (luci.main.lang). Which of them go with an install is the client's: LuCI 25.12 itself uses only the languages of installed luci-i18n-base-* (and English); luci.main.lang is sewr's own addition.",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "New in sewr 0.1.7; the Packages page offers it with the clients' pass over its screens.",
+			"args": {
+				"type": "object",
+				"required": [ "name" ],
+				"properties": { "name": { "$ref": "#/$defs/name" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "translations",
+						"type": "object",
+						"required": [ "luci", "lang", "installed", "available", "lists" ],
+						"additionalProperties": false,
+						"properties": {
+							"luci": { "type": "boolean", "description": "false: not a LuCI package that has translations (nothing asked of apk, installed and available empty)." },
+							"lang": { "type": [ "string", "null" ], "description": "uci luci.main.lang (auto, or a code such as de or zh_cn); null: none." },
+							"installed": { "$ref": "#/$defs/names", "description": "The installed luci-* packages." },
+							"available": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "name", "version" ],
+									"additionalProperties": false,
+									"properties": { "name": { "$ref": "#/$defs/name" }, "version": { "type": "string" } }
+								},
+								"description": "The lists' translations for it, each name once (none without lists)."
+							},
+							"lists": { "$ref": "#/$defs/lists" }
+						}
+					},
+					{ "$ref": "#/$defs/busy" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "name missing or not one start takes" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "apk query failed" }
+			],
+			"refused": [ { "code": "busy", "when": "three other apk queries already wait (what: limit)" } ],
+			"errors": []
+		},
+		"feeds": {
+			"description": "The feed files LuCI's package manager edits, each with its version.",
+			"acl": [ { "group": "private-sewr-secret-feeds", "access": "read" } ],
+			"stability": "stable",
+			"effects": [ "reads-secrets" ],
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "files", "max" ],
+				"additionalProperties": false,
+				"properties": {
+					"files": {
+						"type": "array",
+						"items": {
+							"anyOf": [
+								{
+									"title": "text",
+									"type": "object",
+									"required": [ "id", "path", "text", "version", "exists" ],
+									"additionalProperties": false,
+									"properties": {
+										"id": { "enum": [ "customfeeds", "distfeeds", "repositories" ] },
+										"path": { "type": "string" },
+										"text": { "type": "string" },
+										"version": { "$ref": "#/$defs/version" },
+										"exists": { "type": "boolean" }
+									}
+								},
+								{
+									"title": "unreadable",
+									"description": "A failed part (api/README.md, Errors): not a file, or over 16385 bytes.",
+									"type": "object",
+									"required": [ "id", "path", "error" ],
+									"additionalProperties": false,
+									"properties": {
+										"id": { "enum": [ "customfeeds", "distfeeds", "repositories" ] },
+										"path": { "type": "string" },
+										"error": { "const": "unreadable" }
+									}
+								}
+							]
+						}
+					},
+					"max": { "const": 16384, "description": "Bytes set_feed takes." }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [
+				"repositories is listed only where /etc/apk/repositories exists and can be read (an unreadable one is left out, sewr-packages:501-503). In a private group (private-sewr-secret-feeds), which a login granted sewr* doesn't get: feed URLs can hold credentials."
+			]
+		},
+		"job": {
+			"description": "The last action: what, whether it runs, apk's exit status and its output from an offset, with the URLs in it masked (a read of sewr-packages, while the feeds are private-sewr-secret-feeds': a URL's user:pass@ becomes ***@, its query ?***, and a path segment like a token (20 or more letters, digits, _ and -, with a letter and a digit) ***; scheme, host and the rest stay).",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"properties": {
+					"id": { "type": "string", "default": "", "description": "The job the offset is of; another (or '') gets output from the start." },
+					"offset": { "type": "integer", "minimum": 0, "default": 0 },
+					"generation": { "type": "integer", "default": 0, "description": "From the last reply: how often the output had been cut." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "none",
+						"type": "object",
+						"required": [ "now" ],
+						"additionalProperties": false,
+						"properties": { "job": { "type": "null" }, "now": { "type": "integer" } }
+					},
+					{
+						"title": "job",
+						"type": "object",
+						"required": [ "job", "output", "offset", "next", "size", "generation", "now" ],
+						"additionalProperties": false,
+						"properties": {
+							"job": { "$ref": "#/$defs/job" },
+							"output": { "type": "string", "description": "At most 64 KiB from offset, in whole UTF-8 characters (whole lines while the job runs), URLs masked: its length can differ from next - offset." },
+							"offset": { "type": "integer", "description": "Where output starts (0 when the offset sent didn't count)." },
+							"next": { "type": "integer", "description": "The offset to send next." },
+							"size": { "type": "integer", "description": "Bytes of output there are." },
+							"generation": { "type": "integer" },
+							"now": { "type": "integer" }
+						}
+					}
+				]
+			},
+			"statuses": [ { "status": 2, "name": "INVALID_ARGUMENT", "when": "a negative offset" } ],
+			"refused": [],
+			"errors": [ { "at": "/output", "when": "apk's own output (and a line sewr adds when it cuts the output)" } ],
+			"notes": [ "Read-only but may shorten the output file (past 1 MiB it's cut to its last 256 KiB)." ],
+			"see": [ "procedures.md#package-jobs" ]
+		},
+		"start": {
+			"description": "Starts an action as a job: update, install, remove, upgrade, upgrade_all, or install_file of a trusted upload.",
+			"acl": [ { "group": "sewr-packages", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent", "long-running" ],
+			"args": {
+				"type": "object",
+				"required": [ "action" ],
+				"properties": {
+					"action": { "type": "string", "enum": [ "update", "install", "install_file", "remove", "upgrade", "upgrade_all" ] },
+					"name": { "type": "string", "description": "install, remove, upgrade: one package. Not with names or upload." },
+					"names": {
+						"type": "array",
+						"minItems": 1,
+						"maxItems": 256,
+						"items": { "type": "string" },
+						"description": "install, upgrade: 1-256 packages, none twice (install: a package and its translations)."
+					},
+					"upload": { "type": "string", "description": "install_file: the caller's upload, by its id." },
+					"simulate": { "type": "boolean", "default": false, "description": "Every action but update." },
+					"overwrite": { "type": "boolean", "default": false, "description": "install, install_file." },
+					"dependents": { "type": "boolean", "default": false, "description": "remove: what depends on it goes too." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": { "$ref": "#/$defs/start_result" },
+			"statuses": [
+				{
+					"status": 2,
+					"name": "INVALID_ARGUMENT",
+					"when": "action missing or unknown; a name, names, upload or option the action doesn't take; name and names together"
+				},
+				{ "status": 4, "name": "NOT_FOUND", "when": "install_file: not this session's upload" },
+				{
+					"status": 7,
+					"name": "TIMEOUT",
+					"uncertain": true,
+					"when": "rpcd's 30 s ran out (remove's query waited behind others, or start-stop-daemon answered late): the job may still start; ask job"
+				},
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "no apk, ucode, start-stop-daemon or job runner here" },
+				{
+					"status": 9,
+					"name": "UNKNOWN_ERROR",
+					"when": "the job's directory isn't root-only and empty, start-stop-daemon failed, or apk query failed (remove)"
+				}
+			],
+			"refused": [
+				{ "code": "busy", "when": "a job runs (what: job, with it), or remove's query: three others wait (what: limit)" },
+				{ "code": "kept", "when": "remove of sewr, sewr-web or apk; with dependents, when any of them would go along (with kept)" },
+				{ "code": "not_installed", "when": "remove of a package that isn't installed" },
+				{ "code": "required", "when": "remove without dependents of a package others need (with required_by)" },
+				{ "code": "incomplete", "when": "install_file of an upload not whole" },
+				{ "code": "unchecked", "when": "install_file of an upload not checked since its last chunk" },
+				{ "code": "invalid", "when": "install_file of an upload that isn't a package" },
+				{ "code": "untrusted", "when": "install_file through start of an upload signed by no key here" }
+			],
+			"errors": [],
+			"notes": [ "Answers once the job started; poll job for its output and end." ],
+			"see": [ "procedures.md#package-jobs" ]
+		},
+		"start_untrusted": {
+			"description": "install_file with --allow-untrusted: an uploaded package no key the router has signed.",
+			"acl": [ { "group": "sewr-packages-untrusted", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent", "long-running" ],
+			"args": {
+				"type": "object",
+				"required": [ "upload" ],
+				"properties": {
+					"upload": { "type": "string", "minLength": 1, "description": "The caller's upload, by its id." },
+					"simulate": { "type": "boolean", "default": false },
+					"overwrite": { "type": "boolean", "default": false },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "started",
+						"type": "object",
+						"required": [ "started", "job", "now" ],
+						"additionalProperties": false,
+						"properties": { "started": { "const": true }, "job": { "anyOf": [ { "$ref": "#/$defs/job" }, { "type": "null" } ] }, "now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." } }
+					},
+					{ "$ref": "#/$defs/job_reply" },
+					{ "$ref": "#/$defs/incomplete" },
+					{
+						"title": "unchecked",
+						"description": "install_file of an upload not checked since its last chunk.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unchecked" } }
+					},
+					{
+						"title": "invalid",
+						"description": "install_file of an upload apk doesn't read as a package.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "upload missing or ''" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out: the job may still start; ask job" },
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "no apk, ucode, start-stop-daemon or job runner here" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the job's directory isn't usable, or start-stop-daemon failed" }
+			],
+			"refused": [
+				{ "code": "busy", "when": "a job runs (what: job, with it)" },
+				{ "code": "incomplete", "when": "the upload isn't whole" },
+				{ "code": "unchecked", "when": "not checked since its last chunk" },
+				{ "code": "invalid", "when": "not a package" }
+			],
+			"errors": [],
+			"see": [ "procedures.md#package-jobs", "procedures.md#uploads" ]
+		},
+		"set_feed": {
+			"description": "Writes one of feeds' files whole, if it's still the version read.",
+			"acl": [ { "group": "private-sewr-secret-feeds", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent" ],
+			"args": {
+				"type": "object",
+				"required": [ "id", "text", "version" ],
+				"properties": {
+					"id": { "type": "string", "enum": [ "customfeeds", "distfeeds", "repositories" ], "description": "The file, as feeds names it." },
+					"text": {
+						"type": "string",
+						"description": "At most 16384 bytes with a line break added. New lines: [@tag] [v2|v3] URL [component…] (http(s), ftp, file or an absolute path), a comment, or blank."
+					},
+					"version": { "type": "string" },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "written",
+						"type": "object",
+						"required": [ "changed", "version" ],
+						"additionalProperties": false,
+						"properties": { "changed": { "type": "boolean" }, "version": { "$ref": "#/$defs/version" } }
+					},
+					{
+						"title": "conflict",
+						"description": "The file isn't the version sent any more: nothing written.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "conflict" } }
+					},
+					{
+						"title": "invalid_line",
+						"description": "A line the file didn't have that the method doesn't take: nothing written. line: from 1.",
+						"type": "object",
+						"required": [ "refused", "line" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid_line" }, "line": { "type": "integer", "minimum": 1 } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id, text or version missing; not a feeds id, or text over 16384 bytes as written" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "repositories, where /etc/apk/repositories isn't there" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the file can't be read or written" }
+			],
+			"refused": [
+				{ "code": "conflict", "when": "the file isn't the version sent any more" },
+				{ "code": "invalid_line", "when": "a new line it doesn't take (line: from 1)" }
+			],
+			"errors": [],
+			"notes": [ "Update the lists afterwards (start update)." ]
+		},
+		"upload_info": {
+			"description": "Upload limits, and the upload there is (the caller's, or that another session has one).",
+			"acl": [ { "group": "sewr-packages", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "max", "chunk", "idle", "reserve", "mem_available" ],
+				"additionalProperties": false,
+				"properties": {
+					"max": { "const": 33554432, "description": "Bytes of a package at most." },
+					"chunk": { "const": 36864, "description": "Bytes of a chunk at most." },
+					"idle": { "const": 600, "description": "Seconds an upload stays untouched before it's removed." },
+					"reserve": { "const": 8388608, "description": "Bytes of RAM an upload must leave available." },
+					"mem_available": { "type": [ "integer", "null" ], "description": "MemAvailable in bytes; null if the kernel doesn't say." },
+					"upload": {
+						"type": "object",
+						"description": "The caller's upload.",
+						"required": [ "id", "received", "size", "checked" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"size": { "type": "integer", "description": "The whole file's bytes, as the first chunk said." },
+							"checked": { "type": "boolean", "description": "Checked since its last chunk." },
+							"url": { "type": "string", "description": "A download's: its URL, masked. Since sewr 0.1.7." }
+						}
+					},
+					"other_upload": {
+						"type": "object",
+						"description": "Another session's upload is there: its bytes, in RAM until a new upload replaces it.",
+						"required": [ "received" ],
+						"additionalProperties": false,
+						"properties": { "received": { "type": "integer" } }
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"upload": {
+			"description": "A chunk of a .apk: offset 0 (with size) starts a new upload, any other adds to upload id at its end.",
+			"acl": [ { "group": "sewr-packages", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "offset", "data" ],
+				"properties": {
+					"id": { "type": "string", "description": "Every chunk but the first." },
+					"offset": { "type": "integer", "minimum": 0 },
+					"size": { "type": "integer", "minimum": 1, "description": "The whole file's bytes: required with the first chunk (offset 0), at least its bytes; no chunk may go past it." },
+					"data": { "type": "string", "maxLength": 49156, "pattern": "^[A-Za-z0-9+/]+={0,2}$", "description": "Base64 of 1 to 36864 bytes." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "added",
+						"type": "object",
+						"required": [ "id", "received", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"max": { "const": 33554432 }
+						}
+					},
+					{
+						"title": "too_big",
+						"description": "Over the limit: the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_big" }, "max": { "const": 33554432 } }
+					},
+					{
+						"title": "no_room",
+						"description": "The rest would leave less than reserve bytes of RAM: the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "needed", "available", "reserve" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "const": "no_room" },
+							"needed": { "type": "integer" },
+							"available": { "type": "integer" },
+							"reserve": { "type": "integer" }
+						}
+					},
+					{ "$ref": "#/$defs/job_reply" }
+				]
+			},
+			"statuses": [
+				{
+					"status": 2,
+					"name": "INVALID_ARGUMENT",
+					"when": "offset or data missing, data isn't base64 of 1-36864 bytes, a first chunk without size (or smaller than its data), not at the upload's end, past size, or no session (not called through uhttpd)"
+				},
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or its file is gone" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "it can't be stored" }
+			],
+			"refused": [
+				{ "code": "too_big", "when": "over the limit (the upload is gone)" },
+				{ "code": "no_room", "when": "the rest wouldn't leave reserve bytes of RAM: the upload is gone" },
+				{ "code": "busy", "when": "a job installs the upload there is, or (a first chunk) a download runs (what: job, with it)" }
+			],
+			"errors": [],
+			"notes": [ "A new upload removes the one before (anyone's). busy: a job installs the upload there is, or a download runs, which becomes the upload there is: wait for it to end or stop it." ],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"check_upload": {
+			"description": "Checks the caller's upload: apk verify, apk adbdump's info block, sha256.",
+			"acl": [ { "group": "sewr-packages", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "checked",
+						"type": "object",
+						"required": [ "size", "signature", "valid", "trusted", "messages", "sha256" ],
+						"additionalProperties": false,
+						"properties": {
+							"size": { "type": "integer" },
+							"sha256": {
+								"type": [ "string", "null" ],
+								"pattern": "^[0-9a-f]{64}$",
+								"description": "null if sha256sum failed (then valid is false)."
+							},
+							"signature": { "enum": [ "trusted", "untrusted", "bad" ] },
+							"valid": { "type": "boolean" },
+							"trusted": { "type": "boolean" },
+							"messages": { "type": "string", "maxLength": 512, "description": "What apk verify said." },
+							"url": { "type": "string", "description": "A download's: its URL, masked. Since sewr 0.1.7." },
+							"listed": {
+								"type": "array",
+								"maxItems": 8,
+								"items": { "type": "string" },
+								"description": "The versions of the package's name the lists have (none: not in them; missing: no lists, no name, or the queries were busy). OpenWrt 25.12 signs its lists, not each package: a package of its own reads as untrusted here, and installs by name checked against the list. Since sewr 0.1.7."
+							},
+							"package": {
+								"type": "object",
+								"required": [ "depends", "provides" ],
+								"additionalProperties": false,
+								"properties": {
+									"name": { "$ref": "#/$defs/name" },
+									"version": { "type": "string" },
+									"arch": { "type": "string" },
+									"license": { "type": "string" },
+									"origin": { "type": "string" },
+									"description": { "type": "string" },
+									"size": { "type": "integer" },
+									"depends": { "$ref": "#/$defs/strings" },
+									"provides": { "$ref": "#/$defs/strings" }
+								}
+							}
+						}
+					},
+					{ "$ref": "#/$defs/incomplete" },
+					{ "$ref": "#/$defs/job_reply" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or it changed during the check" }
+			],
+			"refused": [ { "code": "incomplete", "when": "not all of the upload's size has arrived" }, { "code": "busy", "when": "a job runs (what: job, with it)" } ],
+			"errors": [ { "at": "/messages", "when": "always: apk verify's output" } ],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"fetch": {
+			"description": "Downloads a package from a URL as a job (uclient-fetch), into a new upload of the caller's: once the job ended whole, check_upload and install_file take the upload id this answers, as for an uploaded file (the same signature rule).",
+			"acl": [ { "group": "sewr-packages", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "New in sewr 0.1.7; the Packages page offers it with the clients' pass over its screens.",
+			"effects": [ "changes", "long-running" ],
+			"args": {
+				"type": "object",
+				"required": [ "url" ],
+				"properties": {
+					"url": {
+						"type": "string",
+						"maxLength": 2048,
+						"description": "http(s)://HOST[:PORT][/PATH][?QUERY]: printable ASCII, no spaces, quotes or fragment, no user name or password (the URL is uclient-fetch's argument, which the process list shows)."
+					},
+					"http": { "type": "boolean", "default": false, "description": "Take an http URL: no TLS, so nothing says the file is the one the host serves (the signature check still says whether a key the router has signed it)." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "started",
+						"type": "object",
+						"required": [ "started", "job", "now", "upload", "limit" ],
+						"additionalProperties": false,
+						"properties": {
+							"started": { "const": true },
+							"job": { "anyOf": [ { "$ref": "#/$defs/job" }, { "type": "null" } ] },
+							"now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." },
+							"upload": {
+								"type": "object",
+								"required": [ "id" ],
+								"additionalProperties": false,
+								"properties": { "id": { "$ref": "#/$defs/id" } },
+								"description": "The upload the file becomes once the job ended whole (upload_info has it then)."
+							},
+							"limit": { "type": "integer", "minimum": 65536, "maximum": 33554432, "description": "The most bytes the download keeps." }
+						}
+					},
+					{ "$ref": "#/$defs/job_reply" },
+					{
+						"title": "http",
+						"description": "An http URL without http: true: nothing done.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "http" } }
+					},
+					{
+						"title": "credentials",
+						"description": "A user name or password in the URL: nothing done (the process list would show it).",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "credentials" } }
+					},
+					{
+						"title": "no_room",
+						"description": "RAM has less than 64 KiB to spare beyond reserve: nothing done (the upload there was is gone).",
+						"type": "object",
+						"required": [ "refused", "available", "reserve" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "const": "no_room" },
+							"available": { "type": "integer" },
+							"reserve": { "type": "integer" }
+						}
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "url missing or not a URL it takes, http not a boolean, or no session (not called through uhttpd)" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out (start-stop-daemon answered late): the job may still start; ask job" },
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "no uclient-fetch, ucode, start-stop-daemon or job runner here" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the job's or the uploads' directory isn't root-only, or start-stop-daemon failed" }
+			],
+			"refused": [
+				{ "code": "busy", "when": "a job runs (what: job, with it)" },
+				{ "code": "http", "when": "an http URL without http: true" },
+				{ "code": "credentials", "when": "a user name or password in the URL" },
+				{ "code": "no_room", "when": "less than 64 KiB of RAM to spare beyond reserve" }
+			],
+			"errors": [],
+			"notes": [
+				"A new download replaces the upload there is (anyone's), as a new upload does; one that fails, is stopped or goes past limit leaves nothing. While it runs, no upload can begin (upload: busy). Once it ended whole the router makes the file the caller's upload by itself, with no further call.",
+				"uclient-fetch checks an https server's certificate against the router's CAs and follows redirects, to http too."
+			],
+			"see": [ "procedures.md#package-jobs", "procedures.md#uploads" ]
+		},
+		"discard": {
+			"description": "Removes the caller's upload.",
+			"acl": [ { "group": "sewr-packages", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "discarded",
+						"type": "object",
+						"required": [ "discarded" ],
+						"additionalProperties": false,
+						"properties": { "discarded": { "const": true } }
+					},
+					{ "$ref": "#/$defs/job_reply" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload" }
+			],
+			"refused": [ { "code": "busy", "when": "a job runs (what: job, with it)" } ],
+			"errors": [],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"stop": {
+			"description": "Stops the running job: SIGTERM to its process group (runner, apk and what apk started).",
+			"acl": [ { "group": "sewr-packages", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes" ],
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "stopped",
+						"type": "object",
+						"required": [ "stopped", "job", "now" ],
+						"additionalProperties": false,
+						"properties": { "stopped": { "const": true }, "job": { "anyOf": [ { "$ref": "#/$defs/job" }, { "type": "null" } ] }, "now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." } }
+					},
+					{
+						"title": "ended",
+						"description": "It ended by itself between the check and the signal: nothing stopped.",
+						"type": "object",
+						"required": [ "stopped", "ended", "job", "now" ],
+						"additionalProperties": false,
+						"properties": {
+							"stopped": { "const": false },
+							"ended": { "const": true },
+							"job": { "anyOf": [ { "$ref": "#/$defs/job" }, { "type": "null" } ] },
+							"now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." }
+						}
+					},
+					{
+						"title": "starting",
+						"description": "The job has no pid yet (its first 10 s): nothing done; try again.",
+						"type": "object",
+						"required": [ "refused", "job", "now" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "starting" }, "job": { "$ref": "#/$defs/job" }, "now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." } }
+					},
+					{
+						"title": "flashing",
+						"description": "owut's upgrade checked the image and calls sysupgrade (its check line, seen before the signal or right after it): stopping it wouldn't stop the flash; the runner says whether sysupgrade took it.",
+						"type": "object",
+						"required": [ "refused", "job", "now" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "flashing" }, "job": { "$ref": "#/$defs/job" }, "now": { "type": "integer", "description": "The router's clock (epoch s), for the job's times." } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 5, "name": "NO_DATA", "when": "no job runs: nothing to stop" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out: the signal may still be sent; ask job" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "the runner isn't in a session of its own, or kill failed" }
+			],
+			"refused": [ { "code": "starting", "when": "the job that runs has no pid yet (START_GRACE, 10 s): try again" }, { "code": "flashing", "when": "owut's upgrade printed its check line (before or right after the signal): sysupgrade flashes outside the job" } ],
+			"errors": [],
+			"notes": [ "A package may be left half installed. A stopped install_file removes the upload." ],
+			"see": [ "procedures.md#package-jobs" ]
+		}
+	}
+}

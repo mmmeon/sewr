@@ -1,0 +1,53 @@
+// pbr-sewr: the resolver sets this router can give pbr, for sewr-app-pbr's
+// definition (/usr/share/sewr/ext.d/pbr.json), worked out from what's
+// installed, as luci-app-pbr does:
+//
+//   get_resolvers {} → { resolvers: [{ value, label }] }: none always;
+//                 dnsmasq.nftset when dnsmasq was built with nftset and nft
+//                 is there; dnsmasq.ipset when built with ipset and ipset is
+//                 there; adguardhome.ipset with AdGuard Home and ipset (read)
+//
+// Takes nothing from the caller; dnsmasq --version's "Compile time
+// options:" line is all it reads of a program.
+// uhttpd adds ubus_rpc_session to every call, so the method declares it.
+
+'use strict';
+
+import { access, popen } from 'fs';
+
+const DNSMASQ = '/usr/sbin/dnsmasq';
+const NFT = '/usr/sbin/nft';
+const IPSET = '/usr/sbin/ipset';
+const ADGUARD = '/usr/bin/AdGuardHome';
+
+// dnsmasq's compile time options, by word ('no-ipset' isn't 'ipset')
+function options() {
+	if (!access(DNSMASQ, 'x'))
+		return [];
+	const p = popen(`${DNSMASQ} --version 2>/dev/null </dev/null`, 'r');
+	if (!p)
+		return [];
+	const t = p.read(8192) ?? '';
+	p.close();
+	const m = match(t, /Compile time options:([^\n]*)/);
+	return m ? split(trim(m[1]), /[ \t]+/) : [];
+}
+
+function get_resolvers(req) {
+	const o = options();
+	const has = (w) => index(o, w) >= 0;
+	const out = [{ value: 'none', label: 'Disabled' }];
+	if (has('nftset') && access(NFT))
+		push(out, { value: 'dnsmasq.nftset', label: 'dnsmasq nft set' });
+	if (has('ipset') && access(IPSET))
+		push(out, { value: 'dnsmasq.ipset', label: 'dnsmasq ipset' });
+	if (access(ADGUARD) && access(IPSET))
+		push(out, { value: 'adguardhome.ipset', label: 'AdGuard Home ipset' });
+	return { resolvers: out };
+}
+
+return {
+	'pbr-sewr': {
+		get_resolvers: { args: { ubus_rpc_session: '' }, call: get_resolvers },
+	},
+};

@@ -1,0 +1,1103 @@
+--- sign-in
+ http://###.#.#.#:8188
+
+ User      root
+ Password
+
+--- Status / Overview
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+ Model ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~   Firmware OpenWrt 25.##.# [revision]   Kernel ~~~~~~~~~~~~~
+ Uptime [uptime]   Load #.## #.## #.##   Memory [memory] (##%)   Storage ### GiB of ### GiB (##%)
+ Local time ##/#/####, ##:##:## #M   Packages ## upgrades available (p)
+ Load         #.##  [trend]
+ Memory used  [memory] (##%)  [trend]
+ CPU          ##%  [trend]
+
+ Interfaces
+ Not shown: not available on this router.
+
+ Wireless
+ No wireless networks.
+
+ DHCP leases
+ Not shown: no DHCP server.
+
+ Firmware check
+ Online check       Not asked yet
+ Installed          not checked yet
+ Newest release     not checked yet
+ Newer series       none for this board
+ Missing packages   none
+ Checked            never
+ Last good check    never
+ Last check failed  no
+
+ Speed test
+ No results yet.
+
+ # request, # ms · updated ##:##:## #M
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Status / Graphs
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+(live page, 40 rows: not compared)
+
+--- Status / Wireless clients
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+
+ Wireless clients
+ No clients connected.
+
+ # request, # ms · updated ##:##:## #M
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Status / Channel scan
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+(live page, 40 rows: not compared)
+
+--- Status / System log
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+(live page, 40 rows: not compared)
+
+--- Status / Kernel log
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+(live page, 40 rows: not compared)
+
+--- Status / Processes
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+(live page, 40 rows: not compared)
+
+--- Status / Routing
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Overview  2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing ›
+
+
+ Routes
+ IPv4
+ Target               Via        Device  Metric
+ #.#.#.#/0 (default)  ##.##.#.#  wlan0   [metric]
+ ##.##.#.#/24         directly   wlan0   [metric]
+ IPv6
+ Target          Via       Device  Metric
+ ####::/64       directly  wlan0   [metric]
+ ::/0 (default)  ####::#   wlan0   [metric]
+
+ Policy routing
+ IPv4 rules
+ Priority  Rule
+ 0         from all lookup local
+ 32766     from all lookup main
+ 32767     from all lookup default
+ Other tables
+ None.
+
+ Neighbours
+ Address  Host  MAC  Device  State
+   [the neighbours]
+
+ # request, # ms · updated ##:##:## #M
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Status / Connections
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+ ‹ 2 Graphs  3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing  9 Connections ›
+
+(live page, 40 rows: not compared)
+
+--- Status / Health
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+ ‹ 3 Wireless clients  4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing  9 Connections  Health ›
+
+ › ▸ ✗ dnsmasq is set to start at boot but isn't running: the DHCP and DNS it serves are down.
+   ▸ ✗ odhcpd is set to start at boot but isn't running: the IPv6 router advertisements and DHCPv6 it serves are down.
+   ▸ ✗ dropbear is set to start at boot but isn't running: SSH through it is down.
+   ▸ ✗ sysntpd is set to start at boot but isn't running: it doesn't keep the router's clock, and certificates and sch…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Status / Traffic history
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+ ‹ 4 Channel scan  5 System log  6 Kernel log  7 Processes  8 Routing  9 Connections  Health  Traffic history ›
+
+ Traffic per network interface as vnStat counts it: since monitoring began, by hour, day and month. vnStat saves its
+ counts every few minutes, so the latest hour lags a little.
+
+ Since monitoring began
+ No traffic recorded yet: choose the interfaces to monitor below. vnStat's service adds them when it starts (Startup
+ page: vnstat), then saves its counts every 5 minutes.
+
+ Last 48 hours
+ Nothing to chart in this period.
+ Bytes per hour. With more than four interfaces, only the first four are drawn.
+
+ Last 31 days
+ Nothing to chart in this period.
+ Bytes per day.
+
+ Days
+ No days counted yet.
+
+ Months
+ No months counted yet.
+
+ Monitored interfaces
+ › Interfaces   none
+                Network devices (br-lan, eth1, the WAN's device), added to vnStat's database when vnStat starts. Remov…
+  ·
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Status / Bandwidth per host
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+ ‹ 5 System log  6 Kernel log  7 Processes  8 Routing  9 Connections  Health  Traffic history  Bandwidth per host
+
+ Traffic of an accounting period per host, protocol and address family, as nlbwmon counts it from the connections the
+ router tracks: the current one, or a past one nlbwmon keeps in its database. Download is what a host received, upload
+ what it sent.
+ › Period                 Current period
+
+ By address family
+ No traffic counted in this period: nlbwmon counts it while its service runs (Startup page: start nlbwmon).
+
+ Hosts
+ No hosts counted in this period.
+
+ Protocols
+ No protocols counted in this period.
+
+ Downloads by host and protocol
+   View                   By host
+
+ Nothing to show.
+ The five hosts and protocols that downloaded most in the period; the rest as Other.
+
+ Database
+ nlbwmon keeps the counts in memory and saves them at the commit interval set below, and when it stops.
+   [ Save database now ]
+
+ Accounting
+   Accounting period *    1
+   Local networks         ###.###.#.#/16, ###.##.#.#/12, ##.#.#.#/8, lan
+   Maximum entries        10000
+   Preallocate database   [ ]
+   Compress database      [x]
+   Stored periods         10
+   Commit interval        #h
+   Refresh interval       #s
+   Database directory     /var/lib/nlbwmon
+  ·
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / Interfaces
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+
+ Live state not shown: not available on this router.
+ An addition from /usr/share/sewr/ext.d/bonding.json isn't shown: the router can't tell whether the kernel has module
+ bonding (or its sewr is too old to know this guard).
+ An addition from /usr/share/sewr/ext.d/macvlan.json isn't shown: the router can't tell whether the kernel has module
+ macvlan (or its sewr is too old to know this guard).
+ An addition from /usr/share/sewr/ext.d/veth.json isn't shown: the router can't tell whether the kernel has module veth
+ (or its sewr is too old to know this guard).
+ Interfaces
+ › ▸ lan · Static address · ###.###.#.#/24 · br-lan · zone lan · IPv6 /60
+   + Add an interface
+
+ Bridges
+   ▸ br-lan · eth0
+   + Add a bridge
+
+ Devices
+ No devices.
+   + Add a device
+
+ IPv6 ULA prefix
+   ULA prefix                       [ULA prefix]/48
+
+ Port settings
+ No port settings: each port as the kernel has it.
+   + Add settings for a port
+
+ Left to LuCI: other protocols (VPNs, mobile) unless a package adds them here, and VRF devices. Router advertisements
+ and DHCPv6 for an interface are set on the DHCP page. A zone's own settings are on the Firewall page.
+  ·  ·  ·
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / Wireless
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+
+ This router has no /etc/config/wireless: the system found no Wi-Fi hardware, so there's nothing to set up here.
+ Radios
+ Changing a radio restarts all of its networks.
+
+ No radios: this router has no Wi-Fi hardware the system found. There's no /etc/config/wireless on this router.
+
+ Networks
+ No networks. There's no /etc/config/wireless on this router.
+ Connected devices: Wireless clients.
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / Routes
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+
+ IPv4 routes
+ No static IPv4 routes.
+ › + Add an IPv4 route
+
+ IPv6 routes
+ No static IPv6 routes.
+   + Add an IPv6 route
+
+ IPv4 rules
+ No IPv4 rules.
+   + Add an IPv4 rule
+
+ IPv6 rules
+ No IPv6 rules.
+   + Add an IPv6 rule
+
+ Routes now
+ Not shown: not available on this router.
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / Firewall
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+  Zones  Port forwards  Traffic rules  NAT  IP sets  Custom rules
+
+ General settings
+ › Incoming (to the router) *       Reject
+   Outgoing (from the router) *     Accept
+   Forwarded (between networks) *   Reject
+   SYN-flood protection             [x]
+   SYN-flood rate                   25/second
+   SYN-flood burst                  50
+   Drop invalid packets             [ ]
+   Conntrack helpers by port        [x]
+   Reject TCP with                  TCP reset
+   Reject other traffic with        Port unreachable (ICMP)
+   Software flow offloading         [ ]
+   Packages' nftables rules         [x]
+
+ Zones
+   ▸ lan · lan · in accept, out accept, within accept · forwards to wan
+   ▸ wan · wan, wan6 · in reject, out accept, within drop · masquerading
+   + Add a zone
+
+ Left to LuCI: renaming an IP set.
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / DHCP
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+  Servers  Leases  dnsmasq  Tags and boot  odhcpd
+
+ DHCP servers
+     Interface  Addresses                      Lease time  IPv6
+ › ▸ lan        ###.###.#.### – ###.###.#.###  #h         RA, DHCPv6
+   ▸ wan        DHCP off
+   + Set up a DHCP server
+
+ Left to LuCI: the DNS settings of dnsmasq instances after the first (the DNS page sets the first one's).
+  ·  ·  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / DNS
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+
+ DNS
+ › Local domain                     lan
+   Answer locally for               /lan/
+   DNS forwarders                   none
+   Ignore the DNS servers of the …  [ ]
+   Rebind protection                [x]
+   Allow loopback answers (127.0.…  [x]
+   Domains allowed private answers  none
+   Never forward plain names (wit…  [x]
+   Never forward reverse lookups …  [x]
+   Answer only local networks       [x]
+   Cache size                       1000
+
+ Local host names
+ No local host names.
+   + Add a host name
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Network / Diagnostics
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Interfaces  2 Wireless  3 Routes  4 Firewall  5 DHCP  6 DNS  7 Diagnostics
+
+ › Tool                   Ping (IPv4)
+                          5 echo requests, # s apart
+   Host name or address   e.g. openwrt.org or ###.###.#.##
+   [ Run ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / System
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+
+ General
+ › Host name *                      OpenWrt
+   Time zone                        UTC
+   Every LED off                    [ ]
+
+ Time synchronisation
+   Set the clock from NTP servers   [x]
+   Serve time to the local network  [ ]
+   NTP servers                      0.openwrt.pool.ntp.org, 1.openwrt.pool.ntp.org, 2.openwrt.pool.ntp.org, 3.openwrt.…
+
+ Logging
+   Log buffer size                  128
+   Also write to a file             /tmp/system.log
+   Kernel messages on the console   As the kernel starts
+   Remote log server                ###.###.#.##
+
+ LEDs
+ No LED settings: the LEDs do what the firmware sets up.
+   + Add LED
+
+ Left to LuCI: the router's description and notes, cron's log level and compressed memory (zram).
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / Administration
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+  Passwords  Logins  SSH  Web  Web content  Web limits
+
+ Router password
+ It changes at once (it isn't staged, and nothing undoes it); signed-in sessions stay.
+ › New password
+   New password again
+   [ Set password ]
+
+ Other users
+ It changes at once (it isn't staged).
+ No users besides root and the system accounts. Add one by hand first (useradd, from shadow-useradd), with a uid from
+ 1000, to give it a password here.
+   ▸ 8 system accounts and other names for root (no password set here)
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / Startup
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+
+ Actions take effect at once; nothing is staged or undone.
+ › ▸ boot                          starts at boot (10)  start 10 · stop 90
+   ▸ cron               ● running  starts at boot (50)  start 50
+   ▸ ddns               ● stopped  starts at boot (95)  start 95 · stop 10
+   ▸ dnsmasq            ● stopped  starts at boot (19)  start 19
+   ▸ done                          starts at boot (95)  start 95
+   ▸ dropbear           ● stopped  starts at boot (19)  start 19 · stop 50
+   ▸ firewall           ● stopped  starts at boot (19)  start 19
+   ▸ gpio_switch        ● stopped  starts at boot (94)  start 94 · stop 10
+   ▸ led                           starts at boot (96)  start 96
+   ▸ log                ● running  starts at boot (12)  start 12 · stop 89
+   ▸ network            ● stopped  starts at boot (20)  start 20 · stop 90
+   ▸ nlbwmon            ● stopped  starts at boot (60)  start 60
+   ▸ odhcpd             ● stopped  starts at boot (35)  start 35 · stop 85
+   ▸ packet_steering    ● stopped  starts at boot (25)  start 25
+   ▸ pbr                ● stopped  starts at boot (20)  start 20
+   ▸ rpcd               ● running  starts at boot (12)  start 12
+   ▸ speedtest-monitor  ● stopped  starts at boot (99)  start 99
+   ▸ sysctl                        starts at boot (11)  start 11
+   ▸ sysfixtime                    starts at boot (0)   start 00 · stop 90
+   ▸ sysntpd            ● stopped  starts at boot (98)  start 98
+   ▸ system             ● stopped  starts at boot (10)  start 10
+   ▸ uhttpd             ● running  starts at boot (50)  start 50
+   ▸ umount                        disabled             stop 90
+   ▸ urandom_seed       ● stopped  starts at boot (99)  start 99
+   ▸ urngd              ● stopped  starts at boot (0)   start 00
+   ▸ vnstat             ● stopped  starts at boot (60)  start 60 · stop 50
+
+ By name (t).
+
+ Local startup (/etc/rc.local)
+ Put them before 'exit 0'. Saved at once; they run at the next boot.
+   /etc/rc.local   # Put your custom commands here that should be executed once, # the system init finished. By defaul…
+   [ Save /etc/rc.local ]
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / Scheduled tasks
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+
+ A task can do anything root can: only add commands you trust. Changes take effect at once (cron restarts).
+ › Crontab of   root
+   ▸ daily at ##:## · /usr/libexec/sewr-owut/check
+   [ Add task ]
+
+ Busybox crond: no @reboot or other @ times, no variables (PATH, MAILTO) and no # in a command; a % is passed as it is.
+ Times are the router's (System page: time zone).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / Backup
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+
+ Download a backup
+ It holds the password hashes, SSH and HTTPS keys and Wi-Fi passwords: keep it private.
+ › Save to                    ./backup-~~~~~~~~~~~~-####-##-##.tar.gz
+   Include the package list   [ ]
+   [ Download backup ]
+
+ Restore a backup
+ The current settings are overwritten: download a backup of them first if you may want them back.
+   Backup file                ~/backup-router.tar.gz
+   [ Upload and check ]
+
+ Files kept
+   /etc/sysupgrade.conf       ## This file contains files and directories that should, ## be preserved during an upgra…
+   [ Save list ]
+
+ Factory reset
+ This router can't be reset from here: its settings aren't on an overlay file system that can be erased (an ext4 image,
+ or not a router). Reinstalling the firmware without keeping settings resets it.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / Firmware
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+
+ Running   OpenWrt 25.##.# [revision]
+ Device    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ (sewr-dev-container)
+ Target    x86/64
+ RAM free  ####.# MiB (an image is kept in RAM until the upgrade)
+
+ Upgrade by owut
+ The daily firmware check is off: the notices' opt-in, or LuCI's Attended Sysupgrade setting, turns it on.
+
+ Upgrade
+ › Firmware image   ~/openwrt-…-sysupgrade.bin
+                    A sysupgrade image, at most ### MiB. It's uploaded to the router's RAM and checked; nothing is fla…
+   [ Upload and check ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / Packages
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+  Upgrades (31)  Install  Installed  Feeds
+
+ 145 installed · ## upgrades. Package lists updated [age] ago.
+ › [ Update lists ]
+
+ Options
+   Simulate only (apk --simulate)   [ ]
+   Allow overwriting files other …  [ ]
+   Remove with what needs it (apk…  [ ]
+
+ Upgrades
+   [ Upgrade all 2… ]
+   Upgrade some                     none
+   ▸ ca-bundle 20260601-r1 → 20260816-r2 · ### KiB
+   ▸ cgi-io ####.##.##~7314451c-r1 → ####.##.##~31cb3c89-r1 · ##.# KiB
+   ▸ dnsmasq #.##-r1 → #.##-r2 · ### KiB
+   ▸ jshn ####.##.##~7dd12784-r1 → ####.##.##~ff13b89e-r1 · ##.# KiB
+   ▸ libblobmsg-json20260213 ####.##.##~7dd12784-r1 → ####.##.##~ff13b89e-r1 · ##.# KiB
+   ▸ libiwinfo-data ####.##.##~f5dd57a8-r1 → ####.##.##~66bdd1a0-r1 · ##.# KiB
+   ▸ libiwinfo20230701 ####.##.##~f5dd57a8-r1 → ####.##.##~66bdd1a0-r1 · ##.# KiB
+   ▸ libjson-script20260213 ####.##.##~7dd12784-r1 → ####.##.##~ff13b89e-r1 · ##.# KiB
+   [ Show all 31 ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / History
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 System  2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History ›
+
+ No applies recorded yet.
+ The router keeps the last 20 (at most ## KiB of them), not over a firmware upgrade.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- System / sewr settings
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+ ‹ 2 Administration  3 Startup  4 Scheduled tasks  5 Backup  6 Firmware  7 Packages  8 History  9 sewr settings
+  Notices  Router  Extra text
+
+ Notices
+ One turned off is never shown, however urgent. Kept on the router for root: the web and the terminal follow them.
+ › [x] Root has no password
+   [x] The router runs from initramfs
+   [x] A reboot is needed after an upgrade
+   [x] The router's clock isn't set
+   [x] Health's problems and warnings
+   [x] Configs changed outside sewr
+   [x] Package upgrades
+   [x] New firmware
+   [x] A newer release series
+   [x] A firmware upgrade owut would block
+   [x] The firmware check failing or not run
+
+ No notices dismissed.
+ This terminal's own settings are in ~/.config/sewr/tui.toml.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Services / Dynamic DNS
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Dynamic DNS  2 Policy routing
+
+ Keeps host names at DNS providers pointing at this router's changing addresses, with ddns-scripts. Each service checks
+ the registered address every check interval, updates it when it differs, and anyway every force interval.
+
+ State
+ Starts at boot  Yes
+
+ All services
+ Restart the services after applying changed settings, for running services to use them.
+ › [ Start ]
+   [ Restart ]
+   [ Stop ]
+
+ Status files
+ No status files: no service has run since the last boot.
+ Each service shows its registered address, whether it runs and its last update. Reload restarts it with its applied
+ settings.
+
+ Services
+   ▸ myddns_ipv4 · for yourhost.example.com · at dyndns.org · A network's address · registered nothing yet · running n…
+   ▸ myddns_ipv6 · for yourhost.example.com · at Custom update URL · A network's address · registered nothing yet · ru…
+   + Add a service
+
+ Global settings
+   Allow private addresses   [ ]
+   Date format               %F %R
+   Status directory          /var/run/ddns
+   Log directory             /var/log/ddns
+   Log length (lines)        250
+   Use cURL                  [ ]
+   CA certificates           /etc/ssl/certs
+  ·
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Services / Policy routing
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Dynamic DNS  2 Policy routing
+
+
+ Sends chosen traffic through a chosen uplink (a VPN tunnel, a second WAN) by its source and destination, with pbr.
+ Policies are matched in their order: the first that matches decides.
+
+ State
+ Starts at boot  Yes
+
+ Control
+ Applying changed settings reloads pbr.
+ › [ Start ]
+   [ Reload ]
+   [ Restart ]
+   [ Stop ]
+
+ Uplinks
+ No uplinks: pbr isn't running, or found none.
+
+ Errors
+ None.
+
+ Warnings
+ None.
+
+ Policies
+ A policy needs a name, an interface and at least one address or port. Several addresses or ports are separated by spa…
+   ▸ Ignore Local Requests · to ##.#.#.#/24 ##.#.#.#/24 ###.###.###.#/24 ###.###.#.#/24 · via ignore (leave to the mai…
+   ▸ Plex/Emby Local Server · via wan
+   ▸ Plex/Emby Remote Servers · to plex.tv my.plexapp.com emby.media app.emby.media tv.emby.media · via wan
+   + Add a policy
+
+ Settings
+   Enabled                  [ ]
+   Output verbosity         Verbose
+   ↓ 7 more
+  ·
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- Plugins / Speed test
+ Status  Network  System  Services  Plugins             ~~~~~~~~~~~~ · ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ · root
+  1 Speed test
+  Now  History  Settings
+
+ Scheduled and manual LibreSpeed and iperf3 tests of the internet connection, from speedtest-monitor. Each run
+ downloads and uploads at full speed for its duration: about line speed × duration of data in each direction.
+
+ Run a test
+ › [ Run LibreSpeed test ]
+   [ Run iperf3 test ]
+
+ Install the librespeed-curl package to run LibreSpeed tests.
+ Install the iperf3 package to run iperf3 tests.
+
+ Running now
+ No test running.
+
+ Latest results
+ No results in this period.
+  ·
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Root has no password: anyone who reaches the router can sign in. · 1 more
+  · ! 2
+
+--- resized to 60x20
+ Status  Network  System  Services  Plugins
+  1 Overview  2 Graphs  3 Wireless clients ›
+
+ Model ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ Firmware OpenWrt 25.##.# [revision]
+ Kernel ~~~~~~~~~~~~~
+ Uptime [uptime]   Load #.## #.## #.##
+ Memory [memory] (##%)
+ Storage ### GiB of ### GiB (##%)
+ Local time ##/#/####, ##:##:## #M
+ Packages ## upgrades available (p)
+ Load         #.##  [trend]
+ Memory used  [memory] (##%)  [trend]
+ CPU          ##%  [trend]
+
+ Interfaces
+ Not shown: not available on this router.
+
+ Root has no password: anyone who reaches the rou… · 1 more
+  · ! 2

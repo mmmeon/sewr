@@ -1,0 +1,28 @@
+{
+	"vnstat2-sewr": {
+		"description": "vnStat page: traffic history and settings (read); removing an interface's history and changing settings (write). Changes are applied with rollback. Read also allows vnstat --json with fixed arguments, for definitions before 0.1.7.",
+		"read": {
+			"ubus": {
+				"file": [ "exec" ],
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending" ],
+				"vnstat2-sewr": [ "get_traffic", "get_interface" ]
+			},
+			"file": {
+				"/usr/bin/vnstat --json f 1": [ "exec" ],
+				"/usr/bin/vnstat --json h 48": [ "exec" ],
+				"/usr/bin/vnstat --json d 31": [ "exec" ],
+				"/usr/bin/vnstat --json m 12": [ "exec" ]
+			},
+			"uci": [ "vnstat" ]
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback" ],
+				"vnstat2-sewr": [ "remove_interface" ]
+			},
+			"uci": [ "vnstat" ]
+		}
+	}
+}

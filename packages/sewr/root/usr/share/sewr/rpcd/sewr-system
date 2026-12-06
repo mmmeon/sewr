@@ -1,0 +1,1818 @@
+// sewr-system: what the System and Administration pages need beyond UCI:
+// the router's LEDs, the web server's certificate and HTTP authentication
+// file, the root password and other users', and the SSH servers'
+// authorized keys. Every method is synchronous and touches only the fixed
+// paths below (or, read, a path the committed uhttpd config names);
+// nothing the caller sends becomes a path or a command, and the one
+// argument from the caller a command gets is a user's name found in
+// /etc/passwd (users, below).
+//
+// leds: the LEDs in /sys/class/leds with the triggers each one has (its
+// `trigger` file), its brightness and max_brightness, and for a
+// multicolour LED (multi_index and multi_intensity there) its colours, in
+// multi_index's order (what /etc/init.d/led's color_<colour> options
+// set); and the USB ports (/sys/bus/usb/devices/*/*-port<n>, as LuCI's
+// getUSBDevices lists them) for the usbport trigger. For the LED
+// settings' choices.
+//
+// rc_local, set_rc_local: /etc/rc.local, which /etc/init.d/done runs as
+// root at the end of every boot: its text and version, and the whole new
+// text written only if the file is still the version read (else
+// conflict). A new line may have tabs but no other control characters;
+// anything else is the shell's to read, as LuCI's editor writes it. 0644,
+// through a temporary file renamed over it (a symlink's target replaced).
+//
+// startup, set_order, use_new_script: an init script's start and stop
+// order. The order is the script's own START= and STOP=: rc.common's
+// enable links /etc/rc.d/S${START}name and K${STOP}name to it, enabled
+// is true only while those exact links are there, rpcd's rc list reads
+// START= and STOP= from the script's first lines (S%02d for enabled),
+// LuCI shows that as the start priority, and sysupgrade's backup
+// disables (10_disable_services) every script whose enabled is false.
+// So set_order changes the number in the script's own START= (STOP=)
+// line and, where the script is enabled, moves its links as disable
+// and enable would; renaming only the link would leave the script
+// "disabled" to all of them, disabled for good by the next sysupgrade
+// or restored backup, and started twice after an enable. Only a script
+// with one plain START=NN line (STOP=NN) among the first 11, where rpcd
+// reads it, and no other assignment of it, is changed ('unsupported');
+// the number is written as two digits, 0-99 but not 08 or 09, which
+// rpcd reads as octal 0. What becomes of it (OpenWrt 25.12, apk 3.0.5):
+// apk protects /etc, init.d included, so a package's upgrade or
+// reinstall keeps the edited script and writes the package's new one
+// beside it as name.apk-new (its postinst doesn't run enable on an
+// upgrade, so the links stay); removing the package keeps it too, and
+// installing it again enables it at the edited number. A sysupgrade
+// without -c and a factory reset bring the image's script and links
+// back: the order is lost, whether it's enabled is kept. sysupgrade -c
+// keeps /etc's changed files: the edited scripts, any name.apk-new, the
+// rc.d links and the record, so the order stays. Listing /etc/sewr in
+// sysupgrade.conf carries the record while the scripts revert; that is
+// safe because each record entry holds an MD5 of the script as sewr
+// wrote it, and an entry whose script no longer matches (reverted, or
+// edited by hand) is ignored; only that script's entry is dropped, when it
+// is next changed here (other stale entries stay, ignored). A name starting
+// with a digit can be ambiguous for a one-digit link (S51foo is foo at 51 or
+// 1foo at 5): rc.common can't tell either.
+// startup says, for each script, whether its lines can be changed, the
+// numbers it had before the first change here (a record in ORDER_RECORD;
+// set back, the script is byte for byte as it was, and apk updates it
+// again), and whether a name.apk-new waits. use_new_script puts that
+// name.apk-new in place (rename), with keep_order the order written
+// again into it; the links follow as above. The script it replaces is
+// kept as a 0600 copy in REPLACED_DIR/name (one per script, the next
+// replaces it; the directory root-only) and its path is in the reply:
+// edits by hand other than the order are in that copy. Only regular
+// files root alone may change, executable, as rpcd's rc runs them, and
+// of at most SCRIPT_MAX bytes: a bigger one is listed with no lines to
+// change, and refused 'too_big'.
+//
+// cert: the certificate in uhttpd's `cert` file (the path from the
+// committed uhttpd config, never from the caller), PEM or DER, as base64
+// DER; only what has the shape of an X.509 certificate is returned, so a
+// cert option pointing at the private key returns nothing.
+//
+// set_password: the root password, through busybox passwd, as LuCI does.
+// passwd reads the new password twice from its standard input; rpcd's
+// file exec can't give a command any (it gets /dev/null). So the password
+// is checked here (1-127 bytes, no control characters: passwd reads a line
+// of at most 127 bytes per prompt, so a longer one would be cut and fail
+// the retype) and written twice to the stdin of fs.popen() of a constant
+// command, `/bin/busybox passwd root`. popen runs it through `sh -c`, but
+// the command string is fixed in this file and has nothing of the caller
+// in it: the password only ever travels through the pipe, so there is
+// nothing for a shell to interpret. It is never on a command line (ps
+// would show it), in the environment, in a file or in the log. The pipe is
+// closed whatever happens (close() gives passwd's exit status); unlike
+// system() with a pipe swapped onto rpcd's own fd 0, nothing in rpcd's
+// process state changes, and rpcd doesn't wait with SIGCHLD masked (which
+// could take another child's, e.g. a sewr-diag file exec). passwd itself
+// hashes the password with its default algorithm, writes /etc/shadow (a
+// temporary file renamed over it) and logs that root's password changed.
+//
+// users, set_user_password, lock_user: the users /etc/passwd has (name,
+// uid, gid, home, shell, whether the shell is a login shell in
+// /etc/shells, and the state of the password: set, locked, none or
+// empty; never a hash), and a password set or locked for one of them.
+// Only users of busybox adduser's range for normal users, below the
+// uids OpenWrt's user_add gives daemons' accounts (uid 1000-32767), are
+// changed: root's password is set_password's, another name for uid 0
+// would be another password for root, and the system accounts daemons
+// run as (uid 1-999, 32768 and up, nobody's 65534) have none on purpose: with one,
+// whoever learns it signs in as them through rpcd ($p$USER), uhttpd's
+// HTTP authentication or SSH. A name /etc/passwd has twice is refused.
+// The password goes to busybox passwd as root's does (a constant command
+// with the user's name in single quotes: a name as /etc/passwd has them,
+// checked to be one there and starting with no -, so it holds nothing a
+// shell would read and passwd doesn't take it as an option). Locking is
+// `passwd -l` (a ! before the hash; setting a password again unlocks):
+// only a user with a password (set or empty) is locked, as passwd refuses
+// one locked already.
+//
+// keys, add_key, remove_key: dropbear's /etc/dropbear/authorized_keys, or
+// with server 'openssh' root's /root/.ssh/authorized_keys, which sshd
+// (openssh-server) reads: refused ('not_installed') without
+// /usr/sbin/sshd, or ('other_file') where sshd_config's AuthorizedKeysFile
+// doesn't list it (its default does). keys says which servers are
+// installed, and for OpenSSH whether sshd takes environment= options
+// (PermitUserEnvironment). The directory is made 0700 if it isn't there,
+// as sshd's StrictModes wants it. A key line is `type base64 [comment]`, optionally after OpenSSH options
+// (`command="…",no-pty …`): listing shows those too, adding refuses them
+// (the page doesn't model what they do). A new key must be one of the
+// types below, its base64 must decode to a blob that names the same type,
+// and the comment must have no control characters; one key per call.
+// Removing takes the key (its base64) and removes the lines with it.
+// Every other line (comments, blank lines, lines this can't read) is kept
+// as it is. Changes are written to a temporary file in the same directory
+// (0600) and renamed over the old one, so dropbear never reads half a
+// file; a symlinked authorized_keys is followed and its target replaced
+// (one linked to dropbear's file takes dropbear's options, whichever server
+// it's asked through).
+//
+// set_key_options: the options before a key (every line with it), from
+// the ones its server knows. dropbear's (2025.89, svr-authpubkeyoptions.c):
+// restrict, no-port-forwarding, no-agent-forwarding, no-X11-forwarding,
+// no-pty, no-touch-required, verify-required, command="…" (once) and
+// permitopen="host:port" (more than one allowed). OpenSSH's (10.2,
+// auth-options.c): restrict, cert-authority, port-forwarding,
+// agent-forwarding, X11-forwarding, touch-required, verify-required, pty
+// and user-rc (each also with no- before it), command, principals and from
+// (once each), expiry-time, environment, permitopen, permitlisten and
+// tunnel; from= (patterns, CIDR blocks), environment= (NAME=value),
+// expiry-time= (YYYYMMDD[HHMM[SS]][Z]), permitlisten= ([host:]port) and
+// tunnel= checked as sshd reads them. Anything else is refused: both
+// servers reject a key line with an option they don't know. Names are
+// matched in any case, as both servers do. A quoted value has no control
+// characters; a " in it is \", as OpenSSH and dropbear read it. ''
+// removes the options.
+//
+// cert_paths, upload_cert: a new certificate for uhttpd, never over the
+// one it uses. Both answer two fresh paths in /etc/uhttpd-sewr (a
+// directory only root may use; sysupgrade keeps it, keep.d/sewr) that the
+// page then stages as uhttpd's cert and key and applies with rollback: if
+// uhttpd doesn't come back with them, the old paths, whose files are
+// untouched, are put back. cert_paths writes nothing there: uhttpd's init
+// script makes a key and certificate with px5g, from the `cert defaults`
+// section, where its paths have no files (as LuCI's "remove old
+// certificate and key" does by removing them). upload_cert writes the
+// PEM certificate (chain) and private key the caller sends: every
+// certificate block must parse as X.509, the key must be one unencrypted
+// PEM private key; the key file is 0600. Both remove files there over a
+// day old that nothing may still need: kept are those the committed
+// uhttpd config names, those a session has staged (rpcd's
+// /var/run/rpcd/uci-*/uhttpd), those an apply waiting for its confirm
+// rolls back to (/var/run/rpcd/snapshot-files/uhttpd) and those sewr's
+// history records name (History's undo stages them again), as
+// sewr-firewall keeps its files.
+//
+// web_auth, write_web_auth: uhttpd's HTTP authentication (basic auth)
+// file, busybox httpd's format: a line `/path:user:password` asks for
+// that user and password for every file and CGI script whose path under
+// the document root starts with /path (in any case); the password is
+// `$p$USER` (USER's in /etc/shadow, read when uhttpd starts and not
+// again), a crypt(3)
+// hash, or the password itself. uhttpd checks it only for files and CGI:
+// never for /ubus (the API sewr and LuCI use) or a Lua or ucode handler's
+// prefix (LuCI's /cgi-bin/luci), which it dispatches first. web_auth
+// reads one (the file uhttpd reads now: the committed config's `config`,
+// else /etc/httpd.conf, which uhttpd reads without one; or sewr's own),
+// as safe to read as sewr-firewall's includes: the entries' paths and
+// users, and what each password is (`$p$` with its user's state), never
+// a password or a hash; the other lines (I:, E404:, interpreters) are
+// counted. Each `$p$` entry's state is /etc/shadow's now: uhttpd looks
+// $p$USER up only when it starts, so a password changed or a user locked
+// later reaches HTTP authentication when the web server next restarts.
+// The version is keyed (a secret in /var/run, version_key), so it tells
+// nothing about the passwords in the file. write_web_auth writes a new
+// file in /etc/uhttpd-sewr (0600, never over one in use): the other lines of the file it starts from
+// (checked to be the version read), then the entries, each a password
+// kept from that file, a new one hashed here (MD5-crypt, as rpcd's
+// logins: the password is never on a command line or in a log; at most 4
+// per call, as each takes rpcd that long: 'too_many_passwords'), or $p$
+// of a user with a password set (not uid 0's, whose password would then
+// be sent with every request: 'root_user'). The page stages the path as uhttpd's
+// `config` and applies with rollback, so the old file, untouched, comes
+// back if uhttpd doesn't. Lines are what uhttpd reads whole: at most 509
+// bytes with the line break after them.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { chmod, glob, lsdir, lstat, open, popen, readfile, readlink, realpath, rename, stat, mkdir, symlink, unlink } from 'fs';
+import { syslog, LOG_ERR, LOG_INFO } from 'log';
+import { cursor } from 'uci';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+import * as common from 'sewr.common';
+import { md5, md5crypt, new_salt } from 'sewr.md5crypt';
+
+const LEDS = '/sys/class/leds';
+const LEDS_MAX = 64;
+const USB_DEVICES = '/sys/bus/usb/devices';
+const USB_PORTS_MAX = 64;
+const RC_LOCAL = '/etc/rc.local';
+const RC_LOCAL_MAX = 32768;
+const RC_LINE_MAX = 4096;
+const INIT_D = '/etc/init.d';
+const RC_D = '/etc/rc.d';
+const ORDER_DIR = '/etc/sewr';
+const ORDER_RECORD = ORDER_DIR + '/startup-order.json';
+const REPLACED_DIR = ORDER_DIR + '/init.d-replaced';  // the scripts use_new_script replaced
+const TAG = 'sewr-system';
+const SCRIPT_MAX = 1048576;     // bytes of an init script read (pbr's is 136 KB)
+const SCRIPTS_MAX = 512;
+const ORDER_LINES = 11;         // the lines rpcd's rc list reads START= and STOP= from
+const NEW_SUFFIX = '.apk-new';  // apk's file beside a protected one
+const KEYS_DIR = '/etc/dropbear';
+const KEYS = KEYS_DIR + '/authorized_keys';
+const DROPBEAR_BIN = '/usr/sbin/dropbear';
+// OpenSSH's (openssh-server): root's own file, as sshd_config's
+// AuthorizedKeysFile has it by default
+const SSHD_BIN = '/usr/sbin/sshd';
+const SSHD_CONFIG = '/etc/ssh/sshd_config';
+const SSH_DIR = '/root/.ssh';
+const SSH_KEYS = SSH_DIR + '/authorized_keys';
+const KEYS_FILE_MAX = 262144;  // bytes of authorized_keys the plugin reads
+const KEY_LINE_MAX = 8192;     // a new key line (an RSA 16384 key is ~2.8 KiB)
+const PASSWORD_MAX = 127;      // passwd's line length per prompt
+// a constant command: nothing of the caller is ever in it
+const PASSWD = '/bin/busybox passwd root';
+// another user's: the name (checked, from /etc/passwd) follows in quotes
+const PASSWD_USER = '/bin/busybox passwd';
+const PASSWD_FILE = '/etc/passwd';
+const SHADOW = '/etc/shadow';
+const SHELLS = '/etc/shells';
+const PASSWD_FILE_MAX = 262144;
+const USERS_MAX = 256;
+const USER_UID_MIN = 1000;     // busybox adduser's normal users
+const USER_UID_MAX = 32767;    // /lib/functions.sh user_add's daemon accounts start at 32768
+const CERT_MAX = 65536;
+const CERT_PARENT = '/etc';
+const CERT_DIR = CERT_PARENT + '/uhttpd-sewr';
+const CERT_UPLOAD_MAX = 49152;  // PEM text of a chain, or a key (uhttpd takes 64 KiB requests)
+const CERT_KEEP = 86400;        // s an unused file there stays
+const OPTIONS_MAX = 4096;
+const CONFDIR = null;           // the UCI configs (the tests point this elsewhere)
+// where else a file in CERT_DIR may be needed: sessions' staged uhttpd
+// changes, rpcd's copy of the uhttpd config an apply waiting for its
+// confirm rolls back to, sewr's history records (History's undo stages
+// them again)
+const UHTTPD_STAGED = '/var/run/rpcd/uci-*/uhttpd';
+const UHTTPD_SNAPSHOT = '/var/run/rpcd/snapshot-files/uhttpd';
+const HISTORY = '/etc/sewr/history/*.json';
+const USE_MAX = 262144;         // bytes of each such file read
+// uhttpd's HTTP authentication: the file it reads without a config
+// option, sewr's own in CERT_DIR
+const HTTPD_CONF = '/etc/httpd.conf';
+const AUTH_MAX = 65536;
+const AUTH_ENTRIES_MAX = 64;
+// new passwords hashed in one call: MD5-crypt runs in rpcd itself (~175 ms
+// on a fast x86, far more on MIPS), so more would stall it
+const AUTH_NEW_MAX = 4;
+// the secret the version of a file with passwords in it is keyed with
+const VERSION_KEY = '/var/run/sewr-version.key';
+// uhttpd reads a line with fgets() into 511 bytes, and takes it only with
+// its line break
+const AUTH_LINE_MAX = 509;
+
+// the key types dropbear (and OpenSSH) take
+const KEY_TYPES = [
+	'ssh-ed25519', 'ssh-rsa', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521',
+	'sk-ssh-ed25519@openssh.com', 'sk-ecdsa-sha2-nistp256@openssh.com',
+];
+
+// --- LEDs
+
+// a sysfs name the page may show and the LED init script may use: no
+// slashes, spaces or control characters
+const led_name_ok = s => type(s) == 'string' && length(s) > 0 && length(s) <= 64 && match(s, /^[A-Za-z0-9_.:+@-]+$/) != null;
+
+function leds() {
+	const out = [];
+	for (let name in sort(lsdir(LEDS) ?? [])) {
+		if (length(out) >= LEDS_MAX)
+			break;
+		if (!led_name_ok(name))
+			continue;
+		const t = readfile(LEDS + '/' + name + '/trigger', 8192);
+		const triggers = [];
+		let active = null;
+		for (let w in split(trim(t ?? ''), /\s+/)) {
+			const m = match(w, /^\[(.+)\]$/);
+			if (m)
+				w = active = m[1];
+			if (led_name_ok(w))
+				push(triggers, w);
+		}
+		const led = { name, triggers, active };
+		const num = f => {
+			const v = trim(readfile(LEDS + '/' + name + '/' + f, 64) ?? '');
+			return match(v, /^[0-9]{1,9}$/) ? +v : null;
+		};
+		led.brightness = num('brightness');
+		led.max_brightness = num('max_brightness');
+		if (stat(LEDS + '/' + name + '/multi_intensity')) {
+			const idx = readfile(LEDS + '/' + name + '/multi_index', 1024);
+			if (idx != null)
+				led.colors = filter(split(trim(idx), /\s+/), c => match(c, /^[a-z0-9_]{1,16}$/) != null);
+		}
+		push(out, led);
+	}
+	const ports = [];
+	for (let p in sort(glob(USB_DEVICES + '/*/*-port[0-9]*') ?? [])) {
+		const n = replace(p, /^.*\//, '');
+		if (length(ports) < USB_PORTS_MAX && led_name_ok(n) && index(ports, n) < 0)
+			push(ports, n);
+	}
+	return { leds: out, usb_ports: ports };
+}
+
+// --- rc.local
+
+const rc_line_ok = l => length(l) <= RC_LINE_MAX && common.control_free(replace(l, /\t/g, ' '));
+
+function rc_local() {
+	const f = common.read_text(RC_LOCAL, RC_LOCAL_MAX + 1);
+	if (!f)
+		return { refused: 'unreadable', max: RC_LOCAL_MAX };
+	return { text: f.text ?? '', version: common.version(f.text ?? ''), exists: f.text != null, max: RC_LOCAL_MAX };
+}
+
+function set_rc_local(req) {
+	const text = req.args.text, ver = req.args.version;
+	if (type(text) != 'string' || type(ver) != 'string' || length(common.as_written(text)) > RC_LOCAL_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const r = common.update_text(RC_LOCAL, RC_LOCAL_MAX, text, ver, rc_line_ok, 0644);
+	if (!r)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	if (r.path) {
+		syslog(LOG_INFO, sprintf('sewr-system: wrote %s', r.path));
+		delete r.path;
+	}
+	return r;
+}
+
+// --- the start order
+
+// (not one starting with a dot: startup never lists those, and write_text's
+// temporary files are named that way)
+const script_name_ok = s => type(s) == 'string' && length(s) <= 64 && substr(s, 0, 1) != '.' && match(s, /^[A-Za-z0-9_.+-]+$/) != null;
+const is_held = s => length(s) > length(NEW_SUFFIX) && substr(s, -length(NEW_SUFFIX)) == NEW_SUFFIX;
+// a number set_order writes: 0-99, not 8 or 9 (rpcd's strtoul reads 08
+// and 09 as octal: 0)
+const order_ok = n => type(n) == 'int' && n >= 0 && n <= 99 && n != 8 && n != 9;
+const OPTIONS = { start: 'START', stop: 'STOP' };
+
+// a script rpcd's rc would run (rc_check_script: root's, executable, not
+// writable by others), not a link: its text, { big: true } for one over
+// SCRIPT_MAX (listed, never read or changed), or null
+function script_text(path) {
+	const s = lstat(path);
+	if (s?.type != 'file' || s.uid != 0 || s.gid != 0 || !(s.mode & 0100) || (s.mode & 0002))
+		return null;
+	if (s.size > SCRIPT_MAX)
+		return { big: true };
+	const text = readfile(path, SCRIPT_MAX);
+	return type(text) == 'string' && length(text) == s.size ? { text, mode: s.mode & 07777 } : null;
+}
+
+// Where text sets START= or STOP= (opt): { line (from 0), value (as
+// written), rest } for one plain OPT=NN line among the first
+// ORDER_LINES, with nothing else anywhere that may assign it (OPT= after
+// anything but a letter, digit or _, in a function or a condition too);
+// else null.
+function order_line(text, opt) {
+	const lines = split(text, '\n');
+	let found = null;
+	for (let i, l in lines) {
+		if (!match(l, regexp('(^|[^A-Za-z0-9_])' + opt + '=')))
+			continue;
+		const m = match(l, regexp('^' + opt + '=([0-9]{1,2})([ \t]*(#.*)?)$'));
+		if (found || !m || i >= ORDER_LINES)
+			return null;
+		found = { line: i, value: m[1], rest: m[2] };
+	}
+	return found;
+}
+
+// the number in a value as written (a leading 0 is octal to rpcd: 00-07 read the same)
+const number = v => +v;
+
+const link_name = (kind, value, name) => sprintf('%s/%s%s%s', RC_D, kind, value, name);
+
+// whether the link rc.common's enabled looks for is there
+const linked = (kind, value, name) => lstat(link_name(kind, value, name))?.type == 'link';
+
+// whether f is a link name of name's of kind: K or S, one or two digits
+// (rc.common writes START=5 as S5name), then exactly the name
+const is_link_of = (f, kind, name) => substr(f, 0, 1) == kind
+	&& ((match(f, /^.[0-9]/) != null && substr(f, 2) == name) || (match(f, /^.[0-9][0-9]/) != null && substr(f, 3) == name));
+
+// Moves name's K or S link from old (as written) to value, as disable and
+// enable would: the new one made first, then every other S (K) link of
+// name's removed, the old one's exact name too. false if the new one
+// couldn't be made (the others are left).
+function relink(kind, old, value, name) {
+	const mine = link_name(kind, value, name);
+	if (lstat(mine)?.type != 'link' && !symlink('../init.d/' + name, mine))
+		return false;
+	for (let f in lsdir(RC_D) ?? [])
+		if ((is_link_of(f, kind, name) || RC_D + '/' + f == link_name(kind, old, name)) && RC_D + '/' + f != mine && lstat(RC_D + '/' + f)?.type == 'link')
+			unlink(RC_D + '/' + f);
+	return true;
+}
+
+// whether any S link of name's is there, whatever its number
+const any_start_link = name => length(filter(lsdir(RC_D) ?? [], f => is_link_of(f, 'S', name) && lstat(RC_D + '/' + f)?.type == 'link')) > 0;
+
+// the record of the numbers scripts had before their first change here:
+// { name: { start?, stop?, hash } } (values as written; hash: of the
+// script as sewr wrote it, see live)
+function order_record() {
+	const r = common.read_json(ORDER_RECORD, 65536) ?? {};
+	for (let k, v in r) {
+		if (!script_name_ok(k) || type(v) != 'object') {
+			delete r[k];
+			continue;
+		}
+		for (let f, x in v)
+			if (!(f in ['start', 'stop'] ? type(x) == 'string' && match(x, /^[0-9]{1,2}$/) : f == 'hash' && type(x) == 'string' && match(x, /^[0-9a-f]{32}$/)))
+				delete v[f];
+	}
+	return r;
+}
+
+// ORDER_DIR (made 0700 if it isn't there), if only root may use it
+function order_dir() {
+	if (!lstat(ORDER_DIR))
+		mkdir(ORDER_DIR, 0700);
+	if (common.root_only(lstat(ORDER_DIR)))
+		return true;
+	syslog(LOG_ERR, sprintf('%s: %s is not a directory only root may use; not using it', TAG, ORDER_DIR));
+	return false;
+}
+
+function write_record(r) {
+	for (let k, v in r)
+		if (v.start == null && v.stop == null)
+			delete r[k];
+	if (!length(keys(r)))
+		return unlink(ORDER_RECORD) || lstat(ORDER_RECORD) == null;
+	return order_dir() && common.write_text(ORDER_RECORD, sprintf('%J\n', r), 0600);
+}
+
+// the MD5 of a script's file, by busybox's md5sum (a constant command, the
+// path in single quotes: a script's name holds no quote, and md5crypt's
+// pure ucode would stall rpcd on a big file); null if that failed
+function file_hash(path) {
+	const p = popen(`/bin/busybox md5sum '${path}' 2>/dev/null`, 'r');
+	if (!p)
+		return null;
+	const out = p.read('all');
+	return p.close() == 0 ? match(out, /^([0-9a-f]{32}) /)?.[1] : null;
+}
+
+// name's record entry if its script (text) is still as sewr wrote it:
+// edited by hand, put back by a sysupgrade, a package or a restored
+// backup that kept the record but not the script, its numbers are no
+// longer what the script had before (null; set_order drops it)
+function live(rec, name) {
+	const e = rec?.[name];
+	if (type(e?.hash) != 'string')
+		return null;
+	const h = file_hash(INIT_D + '/' + name);
+	return h != null && e.hash == h ? e : null;
+}
+
+// what the record says of name's script now: the numbers it had, where
+// they differ from the script's (a script put back by other means drops out)
+function package_order(rec, name, text) {
+	const out = {}, e = live(rec, name);
+	for (let k, opt in OPTIONS) {
+		const was = e?.[k], line = order_line(text, opt);
+		if (type(was) == 'string' && line && line.value != was)
+			out[k] = number(was);
+	}
+	return length(keys(out)) ? out : null;
+}
+
+function startup() {
+	const rec = order_record(), out = {};
+	const names = sort(filter(lsdir(INIT_D) ?? [], n => script_name_ok(n) && !is_held(n)));
+	for (let n in slice(names, 0, SCRIPTS_MAX)) {
+		const f = script_text(INIT_D + '/' + n);
+		if (!f)
+			continue;
+		const e = f.big ? { start_line: false, stop_line: false } : { start_line: order_line(f.text, 'START') != null, stop_line: order_line(f.text, 'STOP') != null };
+		const p = f.big ? null : package_order(rec, n, f.text);
+		if (p)
+			e.package = p;
+		if (lstat(INIT_D + '/' + n + NEW_SUFFIX)?.type == 'file')
+			e.pending = true;
+		out[n] = e;
+	}
+	return { scripts: out };
+}
+
+// text with START= and STOP= set to want ({ start?, stop? }: values as
+// written), or null if a line isn't there
+function with_order(text, want) {
+	const lines = split(text, '\n');
+	for (let k, opt in OPTIONS) {
+		if (want[k] == null)
+			continue;
+		const l = order_line(text, opt);
+		if (!l)
+			return null;
+		lines[l.line] = opt + '=' + want[k] + l.rest;
+	}
+	return join('\n', lines);
+}
+
+// the value to write for n: the record's as it was written, if it's n
+// (the script byte for byte as it was), else two digits
+const as_value = (n, was) => type(was) == 'string' && number(was) == n ? was : sprintf('%02d', n);
+
+// name's links after its START/STOP went from old to now ({ start?,
+// stop? }, values as written): moved where the script was enabled for
+// old. false if a link couldn't be made.
+function follow(name, old, now) {
+	let ok = true;
+	for (let kind, k in { S: 'start', K: 'stop' })
+		if (old[k] != null && now[k] != null && old[k] != now[k] && linked(kind, old[k], name))
+			ok = relink(kind, old[k], now[k], name) && ok;
+	return ok;
+}
+
+// follow() for a request: false (logged, and the request answered
+// UNKNOWN_ERROR) if a link couldn't be made
+function follow_or_fail(req, name, old, now) {
+	if (follow(name, old, now))
+		return true;
+	syslog(LOG_ERR, sprintf('sewr-system: %s: a link in %s could not be made', name, RC_D));
+	fail(req, STATUS_UNKNOWN_ERROR);
+	return false;
+}
+
+function enabled_now(name, text) {
+	const s = order_line(text, 'START');
+	return s != null && linked('S', s.value, name);
+}
+
+function set_order(req) {
+	const name = req.args.name, start = req.args.start, stop = req.args.stop;
+	if (!script_name_ok(name) || (start == null && stop == null) || (start != null && !order_ok(start)) || (stop != null && !order_ok(stop)))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (is_held(name))
+		return { refused: 'held' };
+	const path = INIT_D + '/' + name;
+	if (!lstat(path))
+		return fail(req, STATUS_NOT_FOUND);
+	const f = script_text(path);
+	if (!f)
+		return { refused: 'not_script' };
+	if (f.big)
+		return { refused: 'too_big' };
+	const rec = order_record(), had = live(rec, name), was = {};
+	for (let k in keys(OPTIONS))
+		if (had?.[k] != null)
+			was[k] = had[k];
+	const old = {}, want = {};
+	for (let k, opt in OPTIONS) {
+		const n = k == 'start' ? start : stop;
+		if (n == null)
+			continue;
+		const l = order_line(f.text, opt);
+		if (!l)
+			return { refused: 'unsupported', option: opt };
+		old[k] = l.value;
+		want[k] = number(l.value) == n ? l.value : as_value(n, was[k]);
+	}
+	const text = with_order(f.text, want);
+	if (text == f.text)
+		return { changed: false, enabled: enabled_now(name, f.text) };
+	// the numbers the script had before the first change: those to add are
+	// recorded (valid for the script as it is) before the script is
+	// written, those to drop are dropped after, so a script that couldn't
+	// be written never loses its original number
+	const first = {}, after = {};
+	let added = false;
+	for (let k in keys(was))
+		first[k] = after[k] = was[k];
+	for (let k in keys(want)) {
+		if (want[k] == old[k])
+			continue;
+		if (was[k] == null) {
+			first[k] = after[k] = old[k];
+			added = true;
+		}
+		else if (was[k] == want[k])
+			delete after[k];
+	}
+	if (added) {
+		first.hash = file_hash(path);
+		if (first.hash == null)
+			return fail(req, STATUS_UNKNOWN_ERROR);
+		rec[name] = first;
+		if (!write_record(rec))
+			return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	if (!common.write_text(path, text, f.mode))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	after.hash = file_hash(path);
+	rec[name] = after;
+	const recorded = after.hash != null && write_record(rec);
+	syslog(LOG_INFO, sprintf('sewr-system: set the order of %s (%s)', path, join(' ', map(keys(want), k => OPTIONS[k] + '=' + want[k]))));
+	if (!follow_or_fail(req, name, old, want))
+		return null;
+	if (!recorded) {
+		syslog(LOG_ERR, sprintf('sewr-system: %s: the record of the numbers it had could not be written', name));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	const out = { changed: true, enabled: enabled_now(name, text) };
+	const p = package_order(rec, name, text);
+	if (p)
+		out.package = p;
+	return out;
+}
+
+function use_new_script(req) {
+	const name = req.args.name, keep = req.args.keep_order;
+	if (!script_name_ok(name) || is_held(name) || (keep != null && type(keep) != 'bool'))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const path = INIT_D + '/' + name, held = path + NEW_SUFFIX;
+	if (!lstat(path) || !lstat(held))
+		return fail(req, STATUS_NOT_FOUND);
+	const f = script_text(path), g = script_text(held);
+	if (!f || !g)
+		return { refused: 'not_script' };
+	if (f.big || g.big)
+		return { refused: 'too_big' };
+	const old = {}, theirs = {}, want = {};
+	for (let k, opt in OPTIONS) {
+		old[k] = order_line(f.text, opt)?.value;
+		theirs[k] = order_line(g.text, opt)?.value;
+		if (keep && old[k] != null && old[k] != theirs[k]) {
+			if (theirs[k] == null)
+				return { refused: 'unsupported', option: opt };
+			want[k] = old[k];
+		}
+	}
+	// a script enabled: its link can only follow from one plain START to another
+	if ((old.start == null || theirs.start == null) && any_start_link(name))
+		return { refused: 'unsupported', option: 'START' };
+	// the old script kept, root-only, one per name (the next replaces it)
+	const copy = REPLACED_DIR + '/' + name;
+	if (!order_dir() || !common.private_dir(ORDER_DIR, REPLACED_DIR, TAG) || !common.write_text(copy, f.text, 0600))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	// the new script put in place by one rename; with keep_order its edited
+	// text is made in a file of its own, so NAME.apk-new stays as apk wrote
+	// it until then, and the record is replaced only after
+	const rec = order_record(), edited = INIT_D + '/.' + name + '.sewr-new';
+	let text = g.text, hash = null;
+	if (length(keys(want))) {
+		text = with_order(g.text, want);
+		hash = common.write_text(edited, text, g.mode) ? file_hash(edited) : null;
+		if (hash == null) {
+			unlink(edited);
+			return fail(req, STATUS_UNKNOWN_ERROR);
+		}
+	}
+	if (!rename(hash != null ? edited : held, path)) {
+		unlink(edited);
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	if (hash != null)
+		unlink(held);
+	syslog(LOG_INFO, sprintf('sewr-system: put %s in place of %s%s; the old one is in %s', held, path, length(keys(want)) ? ', its order kept' : '', copy));
+	const now = {};
+	for (let k in keys(OPTIONS))
+		now[k] = want[k] ?? theirs[k];
+	if (!follow_or_fail(req, name, old, now))
+		return null;
+	if (hash != null) {
+		rec[name] = { hash };
+		for (let k in keys(want))
+			rec[name][k] = theirs[k];
+	}
+	else
+		delete rec[name];
+	if (!write_record(rec)) {
+		syslog(LOG_ERR, sprintf('sewr-system: %s: the record of the numbers it had could not be written', name));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	const out = { enabled: enabled_now(name, text), kept: length(keys(want)) > 0, replaced: copy };
+	for (let k in keys(OPTIONS))
+		if (now[k] != null)
+			out[k] = number(now[k]);
+	return out;
+}
+
+// --- the certificate
+
+// a DER element's header at off: { tag, len, hdr } (definite lengths of
+// up to 3 bytes, as a certificate has)
+function der_header(s, off) {
+	if (off + 2 > length(s))
+		return null;
+	let len = ord(s, off + 1), hdr = 2;
+	if (len & 128) {
+		const n = len & 127;
+		if (n < 1 || n > 3 || off + 2 + n > length(s))
+			return null;
+		len = 0;
+		for (let i = 0; i < n; i++)
+			len = (len << 8) | ord(s, off + 2 + i);
+		hdr += n;
+	}
+	return { tag: ord(s, off), len, hdr };
+}
+
+// an X.509 v3 certificate, the whole of s: SEQUENCE { SEQUENCE { [0]
+// version … } … }. A private key never looks like that (its first element
+// is an INTEGER, or an algorithm SEQUENCE starting with an OID), so a cert
+// option pointing at the key returns nothing.
+function is_certificate(s) {
+	const outer = der_header(s, 0);
+	if (!outer || outer.tag != 0x30 || outer.hdr + outer.len != length(s))
+		return false;
+	const tbs = der_header(s, outer.hdr);
+	return !!tbs && tbs.tag == 0x30 && ord(s, outer.hdr + tbs.hdr) == 0xa0;
+}
+
+// uhttpd's certificate (PEM, or DER as px5g writes it) as base64 DER
+function cert() {
+	const c = cursor(CONFDIR);
+	const path = c.get('uhttpd', 'main', 'cert');
+	const https = !!length(c.get('uhttpd', 'main', 'listen_https') ?? []);
+	if (type(path) != 'string' || substr(path, 0, 1) != '/')
+		return { https };
+	const s = stat(path);
+	if (!s || s.type != 'file' || s.size > CERT_MAX)
+		return { https, path, missing: true };
+	let der = readfile(path, CERT_MAX) ?? '';
+	const begin = index(der, '-----BEGIN CERTIFICATE-----');
+	if (begin >= 0) {
+		const end = index(der, '-----END CERTIFICATE-----');
+		const body = end > begin ? replace(substr(der, begin + 27, end - begin - 27), /\s+/g, '') : '';
+		der = match(body, /^[A-Za-z0-9+\/]+=*$/) ? b64dec(body) : null;
+	}
+	if (type(der) != 'string' || !is_certificate(der))
+		return { https, path, missing: true };
+	return { https, path, der: b64enc(der) };
+}
+
+// the certificates in a PEM text, each as DER; null unless it's one or
+// more certificate blocks and nothing else but white space
+function pem_certificates(text) {
+	const out = [];
+	let rest = text;
+	while (true) {
+		const m = match(rest, /^\s*-----BEGIN CERTIFICATE-----([A-Za-z0-9+\/=\n\r\t ]+)-----END CERTIFICATE-----(.*)$/);
+		if (!m)
+			break;
+		const body = replace(m[1], /\s+/g, '');
+		const der = match(body, /^[A-Za-z0-9+\/]+=*$/) ? b64dec(body) : null;
+		if (type(der) != 'string' || !is_certificate(der))
+			return null;
+		push(out, der);
+		rest = m[2];
+	}
+	return length(out) && trim(rest) == '' ? out : null;
+}
+
+// one unencrypted PEM private key (PKCS#8, RSA or EC) and nothing else
+function pem_key_ok(text) {
+	const m = match(text, /^\s*-----BEGIN (PRIVATE|RSA PRIVATE|EC PRIVATE) KEY-----([A-Za-z0-9+\/=\n\r\t ]+)-----END (PRIVATE|RSA PRIVATE|EC PRIVATE) KEY-----\s*$/);
+	if (!m || m[1] != m[3])
+		return false;
+	const body = replace(m[2], /\s+/g, '');
+	const der = match(body, /^[A-Za-z0-9+\/]+=*$/) ? b64dec(body) : null;
+	return type(der) == 'string' && der_header(der, 0)?.tag == 0x30;
+}
+
+const OWN_NAMES = /[0-9a-f]{32}\.(crt|key|conf)/g;
+
+// the names of files in CERT_DIR that may still be needed: those the
+// committed uhttpd config names, those a session has staged, those an
+// apply waiting for its confirm rolls back to, those sewr's history
+// names; null if one of those can't be read (then none is removed)
+function in_use() {
+	const out = [];
+	for (let m in match(sprintf('%J', cursor(CONFDIR).get_all('uhttpd') ?? {}), OWN_NAMES) ?? [])
+		push(out, m[0]);
+	for (let pattern in [ UHTTPD_STAGED, UHTTPD_SNAPSHOT, HISTORY ]) {
+		const names = common.names_in(pattern, OWN_NAMES, USE_MAX);
+		if (!names)
+			return null;
+		push(out, ...names);
+	}
+	return out;
+}
+
+// the directory for new certificates, made if it isn't there; old files
+// the committed config doesn't name removed; false if it isn't one only
+// root may use, or /etc isn't root's alone to change (/etc is 0755 on
+// every router: others may look, not create or swap what's in it, which
+// is what private_dir's stricter check of a parent would refuse)
+function cert_dir() {
+	const p = lstat(CERT_PARENT);
+	if (p?.type != 'directory' || p.uid != 0 || (p.mode & 0022)) {
+		syslog(LOG_ERR, sprintf('sewr-system: %s is not a directory only root may change; not using it', CERT_PARENT));
+		return false;
+	}
+	if (!lstat(CERT_DIR))
+		mkdir(CERT_DIR, 0700);
+	if (!common.root_only(lstat(CERT_DIR))) {
+		syslog(LOG_ERR, sprintf('sewr-system: %s is not a directory only root may use; not using it', CERT_DIR));
+		return false;
+	}
+	const used = in_use();
+	if (!used) {
+		syslog(LOG_ERR, 'sewr-system: a file that names files in ' + CERT_DIR + ' is unreadable, none removed');
+		return true;
+	}
+	for (let f in lsdir(CERT_DIR) ?? []) {
+		const m = match(f, /^([0-9a-f]{32}\.(crt|key|conf))(\.new)?$/);
+		const p = CERT_DIR + '/' + f;
+		const s = lstat(p);
+		if (m && s?.type == 'file' && index(used, m[1]) < 0 && time() - s.mtime > CERT_KEEP)
+			unlink(p);
+	}
+	return true;
+}
+
+// two paths there no file has yet: { cert, key }, or null
+function fresh_paths() {
+	const id = common.random_id();
+	if (!id)
+		return null;
+	const p = { cert: CERT_DIR + '/' + id + '.crt', key: CERT_DIR + '/' + id + '.key' };
+	return stat(p.cert) || stat(p.key) ? null : p;
+}
+
+function cert_paths(req) {
+	const p = cert_dir() ? fresh_paths() : null;
+	return p ?? fail(req, STATUS_UNKNOWN_ERROR);
+}
+
+function upload_cert(req) {
+	const crt = req.args.cert, key = req.args.key;
+	if (type(crt) != 'string' || type(key) != 'string' || length(crt) > CERT_UPLOAD_MAX || length(key) > CERT_UPLOAD_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const certs = pem_certificates(crt);
+	if (!certs)
+		return { refused: 'cert' };
+	if (!pem_key_ok(key))
+		return { refused: 'key' };
+	const p = cert_dir() ? fresh_paths() : null;
+	if (!p)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	// the key first, never readable but by root; the certificate as PEM
+	let pem = '';
+	for (let der in certs) {
+		const b = b64enc(der);
+		pem += '-----BEGIN CERTIFICATE-----\n';
+		for (let i = 0; i < length(b); i += 64)
+			pem += substr(b, i, 64) + '\n';
+		pem += '-----END CERTIFICATE-----\n';
+	}
+	if (!common.write_text(p.key, trim(key) + '\n', 0600) || !common.write_text(p.cert, pem, 0644)) {
+		unlink(p.key);
+		unlink(p.cert);
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	syslog(LOG_INFO, sprintf('sewr-system: a certificate (%d in the chain) and key were uploaded to %s', length(certs), CERT_DIR));
+	return p;
+}
+
+// --- the root password
+
+// printable, no control characters (a newline would end passwd's line)
+function password_ok(p) {
+	return type(p) == 'string' && length(p) >= 1 && length(p) <= PASSWORD_MAX && common.control_free(p);
+}
+
+// the command (PASSWD or PASSWD_USER and its arguments) with input (the
+// password twice) on its standard input, or none: its exit code (-1 if it
+// couldn't be run)
+function run_passwd(cmd, input) {
+	const h = popen(cmd + ' >/dev/null 2>&1', 'w');
+	if (!h)
+		return -1;
+	let ok = true;
+	if (input != null)
+		try {
+			ok = h.write(input) == length(input);
+		}
+		catch (e) {
+			ok = false;
+			syslog(LOG_ERR, 'sewr-system: writing to passwd failed');
+		}
+	// always closed: passwd sees the end of its input and exits
+	const code = h.close();
+	return ok ? code : -1;
+}
+
+function set_password(req) {
+	const p = req.args.password;
+	if (!password_ok(p))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const code = run_passwd(PASSWD, p + '\n' + p + '\n');
+	if (code != 0) {
+		syslog(LOG_ERR, sprintf('sewr-system: passwd failed (%s)', code));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { set: true };
+}
+
+// --- other users
+
+// a user's name as /etc/passwd has them: no / : or space, not starting
+// with - (1-32)
+const user_name_ok = u => type(u) == 'string' && match(u, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/) != null;
+
+// a path or shell as shown: printable, at most 256 bytes; else ''
+const shown = s => type(s) == 'string' && length(s) <= 256 && common.control_free(s) ? s : '';
+
+// /etc/passwd's users: [{ name, uid, gid, home, shell, field, twice? }]
+// (field: its password field, never returned); null if unreadable
+function passwd_entries() {
+	const text = readfile(PASSWD_FILE, PASSWD_FILE_MAX);
+	if (text == null)
+		return null;
+	const out = [], seen = {};
+	for (let l in split(text, '\n')) {
+		const f = split(l, ':');
+		if (length(f) < 7 || !user_name_ok(f[0]) || !match(f[2], /^[0-9]{1,10}$/) || !match(f[3], /^[0-9]{1,10}$/))
+			continue;
+		// musl truncates a uid or gid past 32 bits (4294967296 would act as 0)
+		if (+f[2] >= 4294967296 || +f[3] >= 4294967296)
+			continue;
+		if (seen[f[0]]) {
+			seen[f[0]].twice = true;
+			continue;
+		}
+		// past the cap the names are still read, for the duplicates among them
+		seen[f[0]] = { name: f[0], uid: +f[2], gid: +f[3], home: shown(f[5]), shell: shown(f[6]), field: f[1] };
+		if (length(out) < USERS_MAX)
+			push(out, seen[f[0]]);
+	}
+	return out;
+}
+
+// the users by name (the first of a name)
+function users_by_name() {
+	const out = {};
+	for (let u in passwd_entries() ?? [])
+		out[u.name] = u;
+	return out;
+}
+
+// /etc/shadow's password fields by name (the first of a name)
+function shadow_fields() {
+	const out = {};
+	for (let l in split(readfile(SHADOW, PASSWD_FILE_MAX) ?? '', '\n')) {
+		const f = split(l, ':');
+		if (length(f) >= 2 && user_name_ok(f[0]) && out[f[0]] == null)
+			out[f[0]] = f[1];
+	}
+	return out;
+}
+
+// a password field as the page sees it: 'empty' (no password asked),
+// 'locked' (passwd -l's !), 'none' (* or x: never had one) or 'set'
+function password_state(u, shadow) {
+	const h = u.field == 'x' && shadow[u.name] != null ? shadow[u.name] : u.field;
+	if (h == '')
+		return 'empty';
+	if (substr(h, 0, 1) == '!')
+		return 'locked';
+	if (h == 'x' || substr(h, 0, 1) == '*')
+		return 'none';
+	return 'set';
+}
+
+// 'user' (one whose password this sets), 'root' (uid 0) or 'system'
+const user_kind = u => u.uid == 0 ? 'root' : u.uid >= USER_UID_MIN && u.uid <= USER_UID_MAX ? 'user' : 'system';
+
+function users(req) {
+	const list = passwd_entries();
+	if (!list)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	const shadow = shadow_fields();
+	const shells = filter(map(split(readfile(SHELLS, 65536) ?? '', '\n'), l => trim(l)), l => l != '' && substr(l, 0, 1) != '#');
+	return {
+		users: map(list, u => ({
+			name: u.name, uid: u.uid, gid: u.gid, home: u.home, shell: u.shell, login: index(shells, u.shell) >= 0,
+			password: password_state(u, shadow), kind: user_kind(u), ...(u.twice ? { twice: true } : {}),
+		})),
+	};
+}
+
+// the user a change is for: { user } or a reply (a refusal, or a
+// failure's status)
+function target(req) {
+	const name = req.args.user;
+	if (!user_name_ok(name))
+		return { reply: fail(req, STATUS_INVALID_ARGUMENT) };
+	const list = passwd_entries();
+	if (!list)
+		return { reply: fail(req, STATUS_UNKNOWN_ERROR) };
+	const u = filter(list, x => x.name == name)[0];
+	if (!u)
+		return { reply: fail(req, STATUS_NOT_FOUND) };
+	if (u.twice)
+		return { reply: { refused: 'twice' } };
+	if (user_kind(u) != 'user')
+		return { reply: { refused: user_kind(u) } };
+	return { user: u };
+}
+
+function set_user_password(req) {
+	const p = req.args.password;
+	if (!password_ok(p))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const t = target(req);
+	if (t.reply)
+		return t.reply;
+	const code = run_passwd(PASSWD_USER + " '" + t.user.name + "'", p + '\n' + p + '\n');
+	if (code != 0) {
+		syslog(LOG_ERR, sprintf('sewr-system: passwd failed for %s (%s)', t.user.name, code));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { set: true };
+}
+
+function lock_user(req) {
+	const t = target(req);
+	if (t.reply)
+		return t.reply;
+	const state = password_state(t.user, shadow_fields());
+	if (state != 'set' && state != 'empty')
+		return { locked: false };
+	const code = run_passwd(PASSWD_USER + " -l '" + t.user.name + "'", null);
+	if (code != 0) {
+		syslog(LOG_ERR, sprintf('sewr-system: passwd -l failed for %s (%s)', t.user.name, code));
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	return { locked: true };
+}
+
+// --- HTTP authentication (uhttpd's config file)
+
+// the files web_auth reads: /etc/httpd.conf, sewr's own, the one the
+// committed config names
+function auth_readable(path) {
+	if (type(path) != 'string' || substr(path, 0, 1) != '/' || length(path) > 4096 || !common.control_free(path))
+		return false;
+	if (path == HTTPD_CONF)
+		return true;
+	const m = match(path, /^(.*)\/([^\/]+)$/);
+	if (m && m[1] == CERT_DIR && match(m[2], /^[0-9a-f]{32}\.conf$/))
+		return true;
+	return path == cursor(CONFDIR).get('uhttpd', 'main', 'config');
+}
+
+// a file's text as uhttpd reads it: { entries: [{ path, user, secret }],
+// other: [lines] } (an entry: a line starting with / with two colons; the
+// password is the rest of the line, colons included)
+function auth_lines(text) {
+	const lines = split(text, '\n'), entries = [], other = [];
+	if (length(lines) && lines[-1] == '')
+		pop(lines);
+	for (let l in lines) {
+		const a = substr(l, 0, 1) == '/' ? index(l, ':') : -1;
+		const b = a > 0 ? index(substr(l, a + 1), ':') : -1;
+		if (b >= 0)
+			push(entries, { path: substr(l, 0, a), user: substr(l, a + 1, b), secret: substr(l, a + 2 + b) });
+		else
+			push(other, l);
+	}
+	return { entries, other };
+}
+
+// what an entry's password is, never itself: 'system' ($p$USER: that
+// user's, read by uhttpd at its start only), 'hash' (crypt(3)), 'plain' (the
+// password as it is), 'none' (empty: uhttpd leaves the path open)
+function auth_kind(secret) {
+	if (secret == '')
+		return 'none';
+	if (length(secret) > 3 && substr(secret, 0, 3) == '$p$')
+		return 'system';
+	return substr(secret, 0, 1) == '$' ? 'hash' : 'plain';
+}
+
+// The secret a version of a file with passwords in it is keyed with: made
+// once (random, from /dev/urandom), 0600, under /var/run, so it's the same
+// on every call until the router restarts. null if it can't be had. A
+// plain hash of the text (common.version's) would let anyone who may read
+// the version, with a read-only login, learn the passwords' lengths and
+// try guesses at them offline.
+function version_key() {
+	const good = k => match(k, /^[0-9a-f]{32}$/) ? k : null;
+	const st = lstat(VERSION_KEY);
+	if (st) {
+		// a symlink or another's file is refused, not replaced
+		if (st.type != 'file' || st.uid != 0 || (st.mode & 0077))
+			return null;
+		const k = good(readfile(VERSION_KEY, 64));
+		if (k)
+			return k;
+		// ours but empty or damaged: made again
+		if (!unlink(VERSION_KEY))
+			return null;
+	}
+	// written whole under another name and renamed into place, so the real
+	// path is never seen half-written
+	const r = common.random_id();
+	const tmp = VERSION_KEY + '.' + common.random_id();
+	const f = r && tmp ? open(tmp, 'wx', 0600) : null;
+	if (!f)
+		return null;
+	const w = f.write(r) == length(r) && f.flush();
+	f.close();
+	if (!w || !chmod(tmp, 0600) || !rename(tmp, VERSION_KEY)) {
+		unlink(tmp);
+		return null;
+	}
+	// the file's, in case another call's was renamed over ours
+	return good(readfile(VERSION_KEY, 64));
+}
+
+// the version of text (16 hex digits: MD5 of the key and the text), null
+// without the key
+function keyed_version(text) {
+	const k = version_key();
+	if (!k)
+		return null;
+	const h = md5(k + text);
+	let out = '';
+	for (let i = 0; i < 8; i++)
+		out += sprintf('%02x', ord(h, i));
+	return out;
+}
+
+// the file at path: { text, version, exists } or a refusal
+function auth_file(path) {
+	if (!auth_readable(path))
+		return { refused: 'path' };
+	if (!common.safe_file(path))
+		return { refused: 'unreadable' };
+	const f = common.read_text(path, AUTH_MAX + 1);
+	if (!f || length(f.text ?? '') > AUTH_MAX)
+		return { refused: 'unreadable' };
+	const version = keyed_version(f.text ?? '');
+	return version ? { text: f.text ?? '', version, exists: f.text != null } : { failed: true };
+}
+
+function web_auth(req) {
+	const c = cursor(CONFDIR);
+	let path = req.args.path ?? '';
+	if (type(path) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// none: the file uhttpd reads now
+	if (path == '')
+		path = c.get('uhttpd', 'main', 'config') ?? HTTPD_CONF;
+	const f = auth_file(path);
+	if (f.failed)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	if (f.refused)
+		return f;
+	const users = users_by_name(), shadow = shadow_fields();
+	const parsed = auth_lines(f.text);
+	const entries = map(slice(parsed.entries, 0, 256), e => {
+		const kind = auth_kind(e.secret), out = { path: e.path, user: e.user, password: kind };
+		if (kind == 'system') {
+			out.system_user = substr(e.secret, 3);
+			// the state in /etc/shadow now (the running uhttpd has what it
+			// read at its start). uhttpd 1b624f8 and later: a user that isn't
+			// there, or locked, lets nobody in; one with no password leaves
+			// the path open
+			out.state = users[out.system_user] ? password_state(users[out.system_user], shadow) : 'missing';
+		}
+		return out;
+	});
+	const httpauth = c.get('uhttpd', 'main', 'httpauth');
+	return {
+		path, version: f.version, exists: f.exists, entries, other: length(filter(parsed.other, l => trim(l) != '')),
+		httpauth: type(httpauth) == 'array' ? length(httpauth) : type(httpauth) == 'string' ? length(split(trim(httpauth), /\s+/)) : 0,
+	};
+}
+
+// an entry's path and user as uhttpd reads them: the path from / with no
+// colon, the user without one; printable
+const auth_path_ok = p => type(p) == 'string' && length(p) <= 256 && substr(p, 0, 1) == '/' && index(p, ':') < 0 && common.control_free(p);
+const auth_user_ok = u => type(u) == 'string' && length(u) >= 1 && length(u) <= 64 && index(u, ':') < 0 && common.control_free(u);
+
+function write_web_auth(req) {
+	const from = req.args.from ?? '', entries = req.args.entries;
+	if (type(from) != 'string' || type(entries) != 'array' || length(entries) > AUTH_ENTRIES_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// each new password is a hash computed here, in rpcd
+	if (length(filter(entries, e => type(e) == 'object' && e.password != null)) > AUTH_NEW_MAX)
+		return { refused: 'too_many_passwords', max: AUTH_NEW_MAX };
+	// the file it starts from: its other lines kept, its passwords to keep
+	let old = { entries: [], other: [] };
+	if (from != '') {
+		const f = auth_file(from);
+		if (f.failed)
+			return fail(req, STATUS_UNKNOWN_ERROR);
+		if (f.refused)
+			return f;
+		if (req.args.version != f.version)
+			return { refused: 'conflict' };
+		old = auth_lines(f.text);
+	}
+	const users = users_by_name(), shadow = shadow_fields();
+	const lines = [];
+	for (let e in entries) {
+		if (type(e) != 'object' || !auth_path_ok(e.path) || !auth_user_ok(e.user))
+			return fail(req, STATUS_INVALID_ARGUMENT);
+		const given = (e.keep != null) + (e.password != null) + (e.system != null);
+		if (given != 1)
+			return fail(req, STATUS_INVALID_ARGUMENT);
+		let secret;
+		if (e.keep != null) {
+			if (type(e.keep) != 'int' || e.keep < 0 || e.keep >= length(old.entries))
+				return fail(req, STATUS_INVALID_ARGUMENT);
+			secret = old.entries[e.keep].secret;
+		}
+		else if (e.password != null) {
+			if (!password_ok(e.password))
+				return fail(req, STATUS_INVALID_ARGUMENT);
+			const salt = new_salt();
+			if (!salt)
+				return fail(req, STATUS_UNKNOWN_ERROR);
+			secret = md5crypt(e.password, salt);
+		}
+		else {
+			// a user with a password: uhttpd lets nobody in for one without
+			// (missing, locked, none) and leaves the path open for an empty one
+			if (!user_name_ok(e.system))
+				return fail(req, STATUS_INVALID_ARGUMENT);
+			const u = users[e.system];
+			// uid 0 under any name: its password would go in every request
+			if (u?.uid == 0)
+				return { refused: 'root_user', user: e.system };
+			if (!u || password_state(u, shadow) != 'set')
+				return { refused: 'system_user', user: e.system };
+			secret = '$p$' + e.system;
+		}
+		const line = e.path + ':' + e.user + ':' + secret;
+		if (length(line) > AUTH_LINE_MAX || !common.control_free(line))
+			return fail(req, STATUS_INVALID_ARGUMENT);
+		push(lines, line);
+	}
+	if (!cert_dir())
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	const id = common.random_id();
+	const path = id ? CERT_DIR + '/' + id + '.conf' : null;
+	const text = join('', map([ ...old.other, ...lines ], l => l + '\n'));
+	if (!path || lstat(path) || !common.write_text(path, text, 0600))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	syslog(LOG_INFO, sprintf('sewr-system: wrote %s (%d HTTP authentication entries)', path, length(lines)));
+	const version = keyed_version(text);
+	return version ? { path, version } : fail(req, STATUS_UNKNOWN_ERROR);
+}
+
+// --- authorized keys
+
+const is_type = t => index(KEY_TYPES, t) >= 0;
+
+// how many SSH strings a key's blob has, its type first: ed25519 (key),
+// RSA (e, n), ECDSA (curve, point), security keys (… and the application)
+const KEY_PARTS = {
+	'ssh-ed25519': 2, 'ssh-rsa': 3, 'ecdsa-sha2-nistp256': 3, 'ecdsa-sha2-nistp384': 3, 'ecdsa-sha2-nistp521': 3,
+	'sk-ssh-ed25519@openssh.com': 3, 'sk-ecdsa-sha2-nistp256@openssh.com': 4,
+};
+
+// base64 with padding, nothing else; the blob it decodes to is the key's
+// SSH strings (32-bit length, then the bytes), the type first, and
+// nothing after them (a key cut short when copied isn't one)
+function blob_ok(type_, b64) {
+	if (type(b64) != 'string' || length(b64) < 16 || length(b64) % 4 || !match(b64, /^[A-Za-z0-9+\/]+={0,2}$/))
+		return false;
+	const blob = b64dec(b64);
+	if (type(blob) != 'string')
+		return false;
+	let off = 0;
+	for (let i = 0; i < KEY_PARTS[type_]; i++) {
+		if (off + 4 > length(blob))
+			return false;
+		const n = (ord(blob, off) << 24) | (ord(blob, off + 1) << 16) | (ord(blob, off + 2) << 8) | ord(blob, off + 3);
+		if (n < 0 || off + 4 + n > length(blob) || (i == 0 && substr(blob, 4, n) != type_))
+			return false;
+		off += 4 + n;
+	}
+	return off == length(blob);
+}
+
+// a comment: no control characters, and not another key (two keys pasted
+// on one line)
+function comment_ok(c) {
+	if (!common.control_free(c))
+		return false;
+	for (let w in split(c, ' '))
+		if (is_type(w))
+			return false;
+	return true;
+}
+
+// OpenSSH options before the key: up to the first space outside quotes
+function split_options(line) {
+	let quoted = false;
+	for (let i = 0; i < length(line); i++) {
+		const c = substr(line, i, 1);
+		if (c == '\\' && quoted)
+			i++;
+		else if (c == '"')
+			quoted = !quoted;
+		else if (!quoted && (c == ' ' || c == '\t'))
+			return [ substr(line, 0, i), ltrim(substr(line, i)) ];
+	}
+	return null;
+}
+
+// a line as a key { type, key, comment, options? }, or null
+function parse_key(line) {
+	let rest = trim(line), options = null;
+	if (rest == '' || substr(rest, 0, 1) == '#')
+		return null;
+	let words = split(rest, /[ \t]+/, 3);
+	if (!is_type(words[0])) {
+		const o = split_options(rest);
+		if (!o)
+			return null;
+		options = o[0];
+		rest = o[1];
+		words = split(rest, /[ \t]+/, 3);
+		if (!is_type(words[0]))
+			return null;
+	}
+	if (!blob_ok(words[0], words[1]))
+		return null;
+	return { type: words[0], key: words[1], comment: words[2] ?? '', ...(options != null ? { options } : {}) };
+}
+
+// --- which file: dropbear's or OpenSSH's
+
+// the SSH servers installed
+function servers() {
+	const out = [];
+	if (stat(DROPBEAR_BIN))
+		push(out, 'dropbear');
+	if (stat(SSHD_BIN))
+		push(out, 'openssh');
+	return out;
+}
+
+// what sshd_config sets before any Match block (sshd takes a keyword's
+// first value): whether root's AuthorizedKeysFile is SSH_KEYS (the
+// default, or one of the files listed), and whether environment= options
+// are taken (PermitUserEnvironment other than no; its default is no).
+// Include directives aren't followed.
+function sshd_settings() {
+	let files = null, env = null;
+	for (let l in split(readfile(SSHD_CONFIG, 65536) ?? '', '\n')) {
+		l = trim(l);
+		if (match(l, /^match[ \t]/i))
+			break;
+		let m = match(l, /^authorizedkeysfile[ \t=]+(.*)$/i);
+		if (m && files == null)
+			files = split(trim(m[1]), /[ \t]+/);
+		m = match(l, /^permituserenvironment[ \t=]+(.*)$/i);
+		if (m && env == null)
+			env = lc(trim(m[1])) != 'no';
+	}
+	const own = f => f == '.ssh/authorized_keys' || f == '%h/.ssh/authorized_keys' || f == '~/.ssh/authorized_keys' || f == SSH_KEYS;
+	return { ok: files == null || length(filter(files, own)) > 0, environment: !!env };
+}
+
+// the path a write to path would land on: its directory resolved, and a
+// symlink at the end followed (bounded; a relative target from the link's
+// directory) even where the target isn't there yet; null if it can't be told
+function landing(path) {
+	for (let hops = 0; hops < 16; hops++) {
+		const m = match(path, /^(.*)\/([^\/]+)$/);
+		const dir = m ? realpath(m[1] == '' ? '/' : m[1]) : null;
+		if (!dir)
+			return null;
+		const full = (dir == '/' ? '' : dir) + '/' + m[2];
+		if (lstat(full)?.type != 'link')
+			return full;
+		const to = readlink(full);
+		if (to == null)
+			return null;
+		path = substr(to, 0, 1) == '/' ? to : dir + '/' + to;
+	}
+	return null;
+}
+
+// the file a call is for (its server argument: '' or 'dropbear', or
+// 'openssh'): { server, options, path, dir }, or { reply } (a refusal, or a
+// failure's status)
+function key_file(req) {
+	const server = req.args.server ?? '';
+	if (server == '' || server == 'dropbear')
+		return { server: 'dropbear', options: 'dropbear', path: KEYS, dir: KEYS_DIR };
+	if (server != 'openssh')
+		return { reply: fail(req, STATUS_INVALID_ARGUMENT) };
+	if (!stat(SSHD_BIN))
+		return { reply: { refused: 'not_installed' } };
+	if (!sshd_settings().ok)
+		return { reply: { refused: 'other_file' } };
+	// options: the set they're checked against. A symlink to dropbear's file
+	// makes it dropbear's too (even one whose target isn't made yet), which
+	// refuses OpenSSH-only options
+	const mine = landing(SSH_KEYS);
+	const shared = mine != null && mine == landing(KEYS);
+	return { server: 'openssh', options: shared ? 'dropbear' : 'openssh', path: SSH_KEYS, dir: SSH_DIR };
+}
+
+// the file's path (a symlink's target) and its lines; null if it can't be
+// read (none yet: no lines)
+function read_keys(file) {
+	const f = common.read_text(file.path, KEYS_FILE_MAX);
+	if (!f)
+		return null;
+	const lines = split(f.text ?? '', '\n');
+	// the newline at the end isn't a line
+	if (length(lines) && lines[-1] == '')
+		pop(lines);
+	return { path: f.path, lines };
+}
+
+// the lines to the file, through a temporary file renamed over it (its
+// directory made, 0700, where it's the server's own and isn't there)
+function write_keys(file, path, lines) {
+	if (match(path, /^(.*)\/[^\/]+$/)?.[1] == file.dir && !stat(file.dir))
+		mkdir(file.dir, 0700);
+	return common.write_text(path, length(lines) ? join('\n', lines) + '\n' : '', 0600);
+}
+
+// a host:port permitopen takes: a host name, IPv4, [IPv6]; a port or *
+const port_ok = p => p == '*' || (match(p, /^[0-9]{1,5}$/) && +p >= 1 && +p <= 65535);
+const permitopen_ok = v => {
+	const m = match(v, /^([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):([0-9]{1,5}|\*)$/);
+	return !!m && port_ok(m[2]);
+};
+
+// OpenSSH's permitlisten: [host:]port, the host a name, *, IPv4 or [IPv6]
+const permitlisten_ok = v => {
+	const m = match(v, /^(([A-Za-z0-9.*-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):)?([0-9]{1,5}|\*)$/);
+	return !!m && port_ok(m[3]);
+};
+
+// OpenSSH's from=: patterns (* ?) or CIDR blocks, each maybe after !,
+// comma-separated; a CIDR block sshd can't read fails every sign-in
+function from_ok(v) {
+	const parts = split(v, ',');
+	if (length(parts) > 64)
+		return false;
+	for (let p in parts) {
+		const m = match(p, /^!?([A-Za-z0-9.:*?_-]{1,253})(\/([0-9]{1,3}))?$/);
+		if (!m)
+			return false;
+		if (m[2] == null)
+			continue;
+		const a = m[1], v4 = match(a, /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/);
+		if (v4 ? (+v4[1] > 255 || +v4[2] > 255 || +v4[3] > 255 || +v4[4] > 255 || +m[3] > 32)
+			: (!match(a, /^[0-9A-Fa-f:.]+$/) || index(a, ':') < 0 || +m[3] > 128))
+			return false;
+	}
+	return true;
+}
+
+// OpenSSH's environment=: NAME=value, the name letters, digits and _
+const environment_ok = v => match(v, /^[A-Za-z0-9_]+=/) != null;
+
+// OpenSSH's expiry-time=: YYYYMMDD[HHMM[SS]], maybe Z or UTC after it
+function expiry_ok(v) {
+	const m = match(v, /^([0-9]{4})([0-9]{2})([0-9]{2})(([0-9]{2})([0-9]{2})([0-9]{2})?)?(z|Z|utc|UTC)?$/);
+	return !!m && +m[1] >= 1970 && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 &&
+		(m[4] == null || (+m[5] <= 23 && +m[6] <= 59 && (m[7] == null || +m[7] <= 60)));
+}
+
+// The options each server takes: true a flag, 'once' a value it takes
+// once (name="…"), 'value' one it takes more than once; a function checks
+// the value. dropbear refuses a key with any other; so does sshd.
+const KEY_OPTIONS = {
+	dropbear: {
+		'restrict': true, 'no-port-forwarding': true, 'no-agent-forwarding': true, 'no-x11-forwarding': true,
+		'no-pty': true, 'no-touch-required': true, 'verify-required': true, 'command': 'once', 'permitopen': 'value',
+	},
+	openssh: {
+		'restrict': true, 'cert-authority': true, 'command': 'once', 'principals': 'once', 'from': 'once',
+		'expiry-time': 'value', 'environment': 'value', 'permitopen': 'value', 'permitlisten': 'value', 'tunnel': 'value',
+	},
+};
+// OpenSSH's flags, each also with no- before it
+for (let f in [ 'port-forwarding', 'agent-forwarding', 'x11-forwarding', 'touch-required', 'verify-required', 'pty', 'user-rc' ]) {
+	KEY_OPTIONS.openssh[f] = true;
+	KEY_OPTIONS.openssh['no-' + f] = true;
+}
+const VALUE_OK = {
+	permitopen: permitopen_ok, permitlisten: permitlisten_ok, from: from_ok, environment: environment_ok, 'expiry-time': expiry_ok,
+	tunnel: v => match(v, /^(any|[0-9]{1,9})$/) != null,
+};
+
+// options as a page writes them for set (the options of 'dropbear' or
+// 'openssh'): options it knows,
+// comma-separated, a value once where it takes one once; '' is none. A
+// value has \" for a quote; a lone backslash stays one. OpenSSH reads
+// \\" as a backslash and a quote (it unescapes only \"), dropbear as an
+// escaped backslash before the closing quote: that is refused for sshd.
+function options_ok(o, set) {
+	if (type(o) != 'string' || length(o) > OPTIONS_MAX || !common.control_free(o))
+		return false;
+	if (o == '')
+		return true;
+	if (set == 'openssh' && index(o, '\\\\"') >= 0)
+		return false;
+	const known = KEY_OPTIONS[set], seen = {};
+	let rest = o;
+	while (true) {
+		const m = match(rest, /^([A-Za-z0-9-]+)(="(([^"\\]|\\.)*)")?(,?)(.*)$/);
+		if (!m || (m[5] == '' && m[6] != ''))
+			return false;
+		const name = lc(m[1]), kind = known[name];
+		if (!kind || (kind != true) != (m[2] != null))
+			return false;
+		if (kind == 'once' && seen[name])
+			return false;
+		seen[name] = true;
+		if (m[2] != null && VALUE_OK[name] && !VALUE_OK[name](replace(m[3], /\\"/g, '"')))
+			return false;
+		if (m[5] == '')
+			return true;
+		rest = m[6];
+	}
+}
+
+function set_key_options(req) {
+	const file = key_file(req);
+	if (file.reply)
+		return file.reply;
+	const key = req.args.key, options = req.args.options;
+	if (type(key) != 'string' || !length(key) || length(key) > KEY_LINE_MAX || !match(key, /^[A-Za-z0-9+\/]+={0,2}$/) || !options_ok(options, file.options))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const f = read_keys(file);
+	if (!f)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	let changed = 0, found = 0;
+	const lines = map(f.lines, l => {
+		const k = parse_key(l);
+		if (k?.key != key)
+			return l;
+		found++;
+		const line = (options != '' ? options + ' ' : '') + k.type + ' ' + k.key + (k.comment != '' ? ' ' + k.comment : '');
+		if (line != l)
+			changed++;
+		return line;
+	});
+	if (!found)
+		return fail(req, STATUS_NOT_FOUND);
+	if (changed && !write_keys(file, f.path, lines))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	if (changed)
+		syslog(LOG_INFO, sprintf('sewr-system: changed the options of %d key line(s) in %s', changed, f.path));
+	return { lines: changed };
+}
+
+function list_keys(req) {
+	const file = key_file(req);
+	if (file.reply)
+		return file.reply;
+	const f = read_keys(file);
+	if (!f)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	const keys = [];
+	let other = 0;
+	for (let i, line in f.lines) {
+		const k = parse_key(line);
+		if (k)
+			push(keys, { line: i + 1, ...k });
+		else if (trim(line) != '')
+			other++;
+	}
+	const out = { keys, other, server: file.server, servers: servers() };
+	if (file.server == 'openssh')
+		out.environment = sshd_settings().environment;
+	return out;
+}
+
+function add_key(req) {
+	const file = key_file(req);
+	if (file.reply)
+		return file.reply;
+	const line = req.args.line;
+	if (type(line) != 'string' || length(line) > KEY_LINE_MAX)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const words = split(trim(line), / +/, 3);
+	// one line, a key type first (no options), valid base64 of that type
+	if (!is_type(words[0]) || !blob_ok(words[0], words[1]) || !comment_ok(words[2] ?? ''))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const f = read_keys(file);
+	if (!f)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	for (let l in f.lines)
+		if (parse_key(l)?.key == words[1])
+			return { refused: 'exists' };
+	const comment = trim(words[2] ?? '');
+	push(f.lines, words[0] + ' ' + words[1] + (comment != '' ? ' ' + comment : ''));
+	if (!write_keys(file, f.path, f.lines))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	syslog(LOG_INFO, sprintf('sewr-system: added a %s key to %s', words[0], f.path));
+	return { added: true };
+}
+
+function remove_key(req) {
+	const file = key_file(req);
+	if (file.reply)
+		return file.reply;
+	const key = req.args.key;
+	if (type(key) != 'string' || !length(key) || length(key) > KEY_LINE_MAX || !match(key, /^[A-Za-z0-9+\/]+={0,2}$/))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const f = read_keys(file);
+	if (!f)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	const keep = filter(f.lines, l => parse_key(l)?.key != key);
+	const removed = length(f.lines) - length(keep);
+	if (!removed)
+		return fail(req, STATUS_NOT_FOUND);
+	if (!write_keys(file, f.path, keep))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	syslog(LOG_INFO, sprintf('sewr-system: removed %d key line(s) from %s', removed, f.path));
+	return { removed };
+}
+
+const methods = {
+	// { leds: [{ name, triggers, active, brightness, max_brightness,
+	// colors? }], usb_ports }
+	leds: {
+		args: { ubus_rpc_session: '' },
+		call: req => leds(),
+	},
+
+	// { text, version, exists, max }, or { refused: 'unreadable', max }
+	// (not a file, or longer than max)
+	rc_local: {
+		args: { ubus_rpc_session: '' },
+		call: req => rc_local(),
+	},
+
+	// Writes text if /etc/rc.local is still version: { changed: true,
+	// version }, { changed: false, version }, { refused: 'conflict' } or
+	// { refused: 'invalid_line', line } (from 1). INVALID_ARGUMENT: not
+	// strings, or
+	// longer than RC_LOCAL_MAX with the line break added
+	set_rc_local: {
+		args: { text: '', version: '', ubus_rpc_session: '' },
+		call: set_rc_local,
+	},
+
+	// { https, path?, der?, missing? }: uhttpd's certificate (base64 DER)
+	cert: {
+		args: { ubus_rpc_session: '' },
+		call: req => cert(),
+	},
+
+	// server: '' or 'dropbear' (dropbear's file), 'openssh' (root's
+	// .ssh). { keys: [{ line, type, key, comment, options? }], other,
+	// server, servers, environment? }: other is how many lines aren't keys
+	// this can read (kept as they are), servers the SSH servers installed,
+	// environment (OpenSSH) whether sshd takes environment= options; or {
+	// refused: 'not_installed' | 'other_file' } (OpenSSH)
+	keys: {
+		args: { server: '', ubus_rpc_session: '' },
+		call: list_keys,
+	},
+
+	// line: a whole key line. { added: true } or { refused: 'exists' }
+	// (a line has its key already); INVALID_ARGUMENT: not one key line
+	// this takes
+	add_key: {
+		args: { line: '', server: '', ubus_rpc_session: '' },
+		call: add_key,
+	},
+
+	// key: the base64 part. { removed: n }; NOT_FOUND: no line has it
+	remove_key: {
+		args: { key: '', server: '', ubus_rpc_session: '' },
+		call: remove_key,
+	},
+
+	// key: the base64 part; options: '' for none; server: as keys'. {
+	// lines: n } (lines changed), or keys' refusals; INVALID_ARGUMENT:
+	// options the server doesn't take; NOT_FOUND
+	set_key_options: {
+		args: { key: '', options: '', server: '', ubus_rpc_session: '' },
+		call: set_key_options,
+	},
+
+	// { scripts: { name: { start_line, stop_line, package?: { start?,
+	// stop? }, pending? } } }: the init scripts rpcd's rc runs (not
+	// name.apk-new), whether set_order can change their START= and STOP=,
+	// the numbers they had before set_order's first change (where they
+	// differ now), and whether apk left the package's new script beside
+	// it
+	startup: {
+		args: { ubus_rpc_session: '' },
+		call: req => startup(),
+	},
+
+	// name: a script in /etc/init.d; start, stop: 0-99 (not 8 or 9), at
+	// least one. { changed, enabled, package? }, or { refused: 'held' |
+	// 'not_script' | 'unsupported', option? }; INVALID_ARGUMENT;
+	// NOT_FOUND; UNKNOWN_ERROR: the script or a link couldn't be written
+	set_order: {
+		args: { name: '', start: 0, stop: 0, ubus_rpc_session: '' },
+		call: set_order,
+	},
+
+	// name: a script with a name.apk-new beside it. { enabled, kept,
+	// start?, stop? }, or { refused: 'not_script' | 'unsupported',
+	// option }; INVALID_ARGUMENT; NOT_FOUND: no such script or no
+	// name.apk-new; UNKNOWN_ERROR
+	use_new_script: {
+		args: { name: '', keep_order: false, ubus_rpc_session: '' },
+		call: use_new_script,
+	},
+
+	// { cert, key }: two paths no file has yet, for uhttpd to make a
+	// certificate in (stage them, apply with rollback)
+	cert_paths: {
+		args: { ubus_rpc_session: '' },
+		call: cert_paths,
+	},
+
+	// cert: PEM certificate(s), key: PEM private key. { cert, key }: where
+	// they were written (stage them, apply with rollback), or { refused:
+	// 'cert' | 'key' }
+	upload_cert: {
+		args: { cert: '', key: '', ubus_rpc_session: '' },
+		call: upload_cert,
+	},
+
+	// { set: true }; INVALID_ARGUMENT: empty, too long, or with
+	// control characters; UNKNOWN_ERROR: passwd failed
+	set_password: {
+		args: { password: '', ubus_rpc_session: '' },
+		call: set_password,
+	},
+
+	// path: '' (the file uhttpd reads: the committed config's config, else
+	// /etc/httpd.conf), /etc/httpd.conf, the committed config's, or one
+	// of sewr's (/etc/uhttpd-sewr/<id>.conf). { path, version, exists,
+	// entries: [{ path, user, password: 'system'|'hash'|'plain'|'none',
+	// system_user?, state? }], other, httpauth } (never a password or
+	// hash; other: the lines that aren't entries, kept as they are;
+	// httpauth: uhttpd's httpauth sections in main, which apply only
+	// without a config file), or { refused: 'path' | 'unreadable' }
+	web_auth: {
+		args: { path: '', ubus_rpc_session: '' },
+		call: web_auth,
+	},
+
+	// from: the file it starts from ('' none), its version as web_auth
+	// said; entries: [{ path, user, keep: n (from's nth entry's password)
+	// | password (hashed here, MD5-crypt) | system (a user with a password:
+	// $p$USER) }]. A new file in /etc/uhttpd-sewr (0600) with from's other
+	// lines and the entries: { path, version } to stage as uhttpd's
+	// config, or { refused: 'path' | 'unreadable' | 'conflict' |
+	// 'system_user', user? }; INVALID_ARGUMENT: what uhttpd wouldn't read
+	// as one entry each (a path from / without a colon, a user without
+	// one, a line over 509 bytes), or more than 64
+	write_web_auth: {
+		args: { from: '', version: '', entries: [], ubus_rpc_session: '' },
+		call: write_web_auth,
+	},
+
+	// { users: [{ name, uid, gid, home, shell, login, password:
+	// 'set'|'locked'|'none'|'empty', kind: 'user'|'root'|'system', twice?
+	// }] }; UNKNOWN_ERROR: /etc/passwd unreadable
+	users: {
+		args: { ubus_rpc_session: '' },
+		call: users,
+	},
+
+	// user: a normal user's name. { set: true }, or { refused: 'root' |
+	// 'system' | 'twice' }; INVALID_ARGUMENT: as set_password's, or not a
+	// user's name; NOT_FOUND: no such user; UNKNOWN_ERROR: passwd failed
+	set_user_password: {
+		args: { user: '', password: '', ubus_rpc_session: '' },
+		call: set_user_password,
+	},
+
+	// user: as set_user_password. { locked: true }, { locked: false } (no
+	// password to lock: none or locked already), or the same refusals and
+	// statuses
+	lock_user: {
+		args: { user: '', ubus_rpc_session: '' },
+		call: lock_user,
+	},
+};
+
+return { 'sewr-system': methods };

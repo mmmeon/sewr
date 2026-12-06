@@ -1,0 +1,15 @@
+{
+	"example-sewr": {
+		"description": "Clock page in sewr (/usr/share/sewr/ext.d/example.json): the router's time and the system config's NTP servers (example-sewr status) (read access); setting the clock from those servers now (example-sewr sync: busybox ntpd, once) (write access)",
+		"read": {
+			"ubus": {
+				"example-sewr": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"example-sewr": [ "sync" ]
+			}
+		}
+	}
+}

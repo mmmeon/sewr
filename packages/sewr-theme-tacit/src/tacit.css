@@ -1,0 +1,127 @@
+/* Tacit's look (tacit-css 1.9.7, github.com/yegor256/tacit, MIT) on
+   base.css's one column, written against the theme contract. Tacit is a
+   classless sheet of literal colours and sizes; here its values are
+   sewr's variables and its element rules only those that are look.
+
+   Not taken from it: its page layout by element (section, nav, header,
+   article, aside), its universal reset and its tables stacked by the
+   window's width: base lays the page out, and stacks tables by the
+   column's. Tacit has no dark scheme: the dark values are this theme's.
+
+   --tacit-* are the theme's own, for what base has no variable for. */
+:root {
+	--bg: #ffffff;
+	--fg: #1a1a1a;
+	--muted: #595959;
+	--line: #595959;
+	--control: #595959;
+	--accent: #275a90;
+	--accent-fg: #ffffff;
+	--panel: #f2f2f2;
+	--success: #2a6f3b;
+	--radius: .225rem;
+	/* Tacit's unit is 1.125rem: a quarter of it, so base's four steps end on it */
+	--space: .28125rem;
+	--pad: clamp(1.125rem, 4vw, 2.25rem);
+	--flow: 1.125rem;
+	--font-body: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+	--font-mono: Menlo, Monaco, Consolas, "Courier New", monospace;
+	--font-size: 1.125rem;
+	--text-small: .95625rem;
+	--text-mono: .8em;
+	--text-h1: 2.25rem;
+	--text-h2: 1.575rem;
+	--text-h3: 1.35rem;
+	--page-max: 56.25rem;
+	/* a table's rules, heavy */
+	--rule-head: .135rem solid var(--line);
+	--rule-row: var(--rule-head);
+	--tacit-soft: #cccccc; /* between a table's columns, a list's pairs */
+	--tacit-hover: #d9d9d9; /* a plain button under the pointer */
+	--tacit-row: #fafafa; /* a table's row under the pointer */
+	--tacit-mark: #ffffcc; /* a summary */
+	--tacit-code: #daf1e0;
+	--tacit-code-fg: #2a6f3b;
+	--tacit-pre: #59c072; /* the edge of preformatted text */
+}
+:root[data-darkmode="true"] {
+	--bg: #1a1a1a;
+	--fg: #e6e6e6;
+	--muted: #a6a6a6;
+	--line: #a6a6a6;
+	--control: #a6a6a6;
+	--accent: #7db0e3;
+	--accent-fg: #10161d;
+	--panel: #2b2b2b;
+	--success: #6fcf87;
+	--tacit-soft: #4d4d4d;
+	--tacit-hover: #404040;
+	--tacit-row: #222222;
+	--tacit-mark: #2f2d10;
+	--tacit-code: #1f3526;
+	--tacit-code-fg: #8fd9a2;
+	--tacit-pre: #3f8f55;
+}
+
+/* the page: Tacit's column, in the middle of the window; its nav centred */
+body { line-height: 1.65; }
+.layout { max-width: calc(var(--page-max) + 2 * var(--pad)); margin-inline: auto; }
+.site-header, .menu { justify-content: center; }
+.menu > ul { text-align: center; }
+.site-header .brand { flex: 1 1 100%; text-align: center; font-size: var(--text-h2); color: var(--fg); }
+
+h1 { font-weight: 500; }
+h2, h3 { font-weight: 400; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+/* (Tacit's links are colour alone; inside text that isn't sign enough) */
+p a, dd a { text-decoration: underline; }
+dt, strong, b, th { font-weight: 600; }
+
+/* buttons: the action in the accent (Tacit's submit), the others plain
+   grey; base's own (a tab, a row's toggle, a link) stay text */
+:where(button) { border: 0; border-radius: var(--radius); background: var(--accent); color: var(--accent-fg); padding: .4078125rem 1.4625rem; }
+button.secondary { background: var(--panel); color: var(--fg); }
+button.secondary:hover:enabled { background: var(--tacit-hover); }
+button.danger { background: var(--danger); color: var(--bg); }
+button.link:hover { text-decoration: underline; }
+input, select, textarea { padding: .3375rem .39375rem; }
+legend { font-weight: 600; }
+
+/* tables: heavy rules under the head and every row, light ones between
+   the head's columns */
+th, td { padding: .3375rem .225rem; }
+thead th + th { border-left: 1px solid var(--tacit-soft); }
+table { border-bottom: var(--rule-row); }
+tbody tr:hover, tbody tr:hover + tr[data-below] { background: var(--tacit-row); }
+/* (a row and its confirmation highlight together: :has() where there is none leaves the confirmation alone) */
+tbody tr:has(+ tr[data-below]:hover) { background: var(--tacit-row); }
+/* a list of pairs: a light line between them */
+.facts { gap: 0; }
+.facts > * { padding: .28125rem 1.125rem .28125rem 0; border-top: 1px solid var(--tacit-soft); }
+.facts > :nth-child(-n+2) { border-top: 0; }
+
+code { padding: .225rem .39375rem .16875rem; border-radius: var(--radius); background: var(--tacit-code); color: var(--tacit-code-fg); }
+pre, .diag-output { border-left: .1125rem solid var(--tacit-pre); padding-left: 1.125rem; }
+details summary { padding: .5625rem; background: var(--tacit-mark); font-weight: 600; }
+/* the notices: the whole band marked, not the summary inside its padding */
+.notices { background: var(--tacit-mark); }
+.notices summary { padding-inline: 0; background: none; }
+/* a list of disclosures (Logins' ACL groups): lines, not bands */
+.disclosures summary { padding: 0; background: none; font-weight: inherit; }
+.dialog, .confirm, .chart-tip { border-radius: var(--radius); }
+
+/* a select's open list, where the browser lets a stylesheet draw it and
+   the pointer isn't a finger (elsewhere the browser's own, and a phone's
+   system picker): a field's border and corners, the chosen one tinted,
+   the one under the pointer or the keys grey as a button is */
+@supports (appearance: base-select) {
+	@media not (pointer: coarse) {
+		select, ::picker(select) { appearance: base-select; }
+		select::picker-icon { color: var(--muted); }
+		::picker(select) { margin-block: 2px; padding: 0; border: 1px solid var(--control); border-radius: var(--radius); background: var(--bg); color: var(--fg); }
+		option { padding: .3375rem .39375rem; }
+		option:checked { background: var(--tint); }
+		option:hover, option:focus-visible { background: var(--panel); }
+	}
+}

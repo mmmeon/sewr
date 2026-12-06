@@ -1,0 +1,286 @@
+// sewr-logins: rpcd's own logins, the `login` sections of /etc/config/rpcd
+// (what LuCI, sewr and any ubus client sign in with), and the ACL groups
+// the router has (/usr/share/rpcd/acl.d), for the Administration page.
+// Every method is synchronous; nothing the caller sends becomes a path, a
+// command or an argument to one.
+//
+// A login is a username, its password and the ACL groups it may read and
+// write (rpcd's globs: `*`, `sewr*`). The password is one of:
+//   - `$p$USER`: the password of USER in /etc/shadow (root's, typically),
+//     checked by rpcd at each sign-in; USER must be a system user with a
+//     password set (shadow's field isn't empty, `*`, `!…` or `x`)
+//   - a crypt(3) hash: made here, from the password the caller sends, as
+//     MD5-crypt (`$1$`, 8 random salt characters from /dev/urandom), what
+//     `uhttpd -m` makes and rpcd's crypt() checks, computed in ucode
+//     (sewr.md5crypt: the router has no crypt tool that reads a password
+//     from its standard input); the password is never on a command line,
+//     in a file or in the log
+// No hash ever comes from the caller, and none is ever returned: list says
+// only which kind a login has.
+//
+// Logins with `*` in their write list are the router's administrators.
+// set and remove refuse ({ refused: 'last_admin' }) a change that leaves
+// none with a password, unless force is true (the page asks strongly
+// first): without one, nobody can sign in to change it back.
+//
+// rpcd reads its config at every sign-in, so a change works at once for
+// new sessions (signed-in ones keep what they were granted). The config is
+// committed here: this isn't staged or rolled back.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { lsdir, readfile, stat } from 'fs';
+import { syslog, LOG_INFO, LOG_ERR } from 'log';
+import { cursor } from 'uci';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+import * as common from 'sewr.common';
+import { md5crypt, new_salt } from 'sewr.md5crypt';
+
+const CONFDIR = null;              // the tests point this elsewhere
+const SHADOW = '/etc/shadow';
+const ACL_DIR = '/usr/share/rpcd/acl.d';
+const ACL_FILE_MAX = 262144;
+const ACL_FILES_MAX = 200;
+const GROUPS_MAX = 1000;
+const DESCRIPTION_MAX = 1000;
+const PASSWORD_MAX = 127;
+const LIST_MAX = 64;
+const LOGINS_MAX = 64;
+
+// --- what's checked
+
+// a username rpcd compares as it is: letters, digits, _ . @ -, not
+// starting with - (1-32)
+const username_ok = u => type(u) == 'string' && match(u, /^[A-Za-z0-9_.@][A-Za-z0-9_.@-]{0,31}$/) != null;
+// a system user's name, as /etc/passwd has them
+const sysuser_ok = u => type(u) == 'string' && match(u, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/) != null;
+// an ACL group or rpcd glob of them (`*`, `sewr*`, `luci-app-?`)
+const group_ok = g => type(g) == 'string' && match(g, /^[A-Za-z0-9_.*?-]{1,64}$/) != null;
+const password_ok = p => type(p) == 'string' && length(p) >= 1 && length(p) <= PASSWORD_MAX && common.control_free(p);
+const lists_ok = l => type(l) == 'array' && length(l) <= LIST_MAX && length(filter(l, g => !group_ok(g))) == 0;
+
+// the system users with a password rpcd can check ($p$USER)
+function system_users() {
+	const out = [];
+	for (let line in split(readfile(SHADOW, 65536) ?? '', '\n')) {
+		const f = split(line, ':');
+		if (length(f) < 2 || !sysuser_ok(f[0]))
+			continue;
+		const h = f[1];
+		if (h == '' || h == 'x' || h == '*' || substr(h, 0, 1) == '!')
+			continue;
+		push(out, f[0]);
+	}
+	return out;
+}
+
+const as_list = v => type(v) == 'array' ? v : (type(v) == 'string' ? split(trim(v), /\s+/) : []);
+
+// a login section as the page sees it (no hash)
+function login_of(s) {
+	const pw = s.password;
+	let kind = 'none', user = null;
+	if (type(pw) == 'string' && pw != '') {
+		const m = match(pw, /^\$p\$(.+)$/);
+		if (m) {
+			kind = 'system';
+			user = m[1];
+		}
+		else
+			kind = match(pw, /^\$[0-9a-z]+\$/) ? 'own' : 'other';
+	}
+	return {
+		section: s['.name'],
+		username: type(s.username) == 'string' ? s.username : '',
+		password: kind,
+		...(user != null ? { user } : {}),
+		read: filter(as_list(s.read), group_ok),
+		write: filter(as_list(s.write), group_ok),
+	};
+}
+
+function logins(c) {
+	const out = [];
+	c.foreach('rpcd', 'login', s => {
+		if (length(out) < LOGINS_MAX)
+			push(out, login_of(s));
+	});
+	return out;
+}
+
+// an administrator who can sign in: `*` in its write list, a password
+const admin = l => l.password != 'none' && index(l.write, '*') >= 0;
+
+// the ACL groups in acl.d: { name, description }, sorted by name
+function groups() {
+	const seen = {}, out = [];
+	let files = 0;
+	for (let f in sort(lsdir(ACL_DIR) ?? [])) {
+		if (!match(f, /\.json$/) || ++files > ACL_FILES_MAX)
+			continue;
+		const st = stat(ACL_DIR + '/' + f);
+		if (st?.type != 'file' || st.size > ACL_FILE_MAX)
+			continue;
+		let j = null;
+		try {
+			j = json(readfile(ACL_DIR + '/' + f, ACL_FILE_MAX) ?? '');
+		}
+		catch (e) {
+			continue;
+		}
+		if (type(j) != 'object')
+			continue;
+		for (let name, g in j) {
+			if (!group_ok(name) || seen[name] || length(out) >= GROUPS_MAX)
+				continue;
+			seen[name] = true;
+			let d = type(g?.description) == 'string' ? substr(g.description, 0, DESCRIPTION_MAX) : '';
+			if (!common.control_free(d))
+				d = '';
+			push(out, { name, description: d, read: type(g?.read) == 'object', write: type(g?.write) == 'object' });
+		}
+	}
+	return sort(out, (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+
+function list(req) {
+	return { logins: logins(cursor(CONFDIR)), users: system_users(), groups: groups() };
+}
+
+// --- changes
+
+// a section name as UCI has them
+const section_ok = s => type(s) == 'string' && match(s, /^[A-Za-z0-9_]{1,64}$/) != null;
+
+// the section of type login named s (section_ok), or null
+const login_section = (c, s) => c.get('rpcd', s) == 'login' ? s : null;
+
+// an optional string argument: '' is the same as absent (null)
+const given = v => v == '' ? null : v;
+
+// whether the logins after a change (by section: null removed) still
+// have an administrator, where they had one
+function keeps_admin(c, section, after) {
+	const now = logins(c);
+	if (!length(filter(now, admin)))
+		return true; // there was none: nothing is taken away
+	const then = filter(now, l => l.section != section);
+	if (after)
+		push(then, after);
+	return length(filter(then, admin)) > 0;
+}
+
+function set(req) {
+	// section, password, user: '' is absent (a new login; keeps the password)
+	const a = { ...req.args, section: given(req.args.section), password: given(req.args.password), user: given(req.args.user) };
+	const c = cursor(CONFDIR);
+	const isnew = a.section == null;
+	if (!isnew && !section_ok(a.section))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const name = isnew ? null : login_section(c, a.section);
+	if (!isnew && !name)
+		return fail(req, STATUS_NOT_FOUND);
+	if (!username_ok(a.username) || !lists_ok(a.read ?? []) || !lists_ok(a.write ?? []))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// at most one of a new password and a system user; a new login needs one
+	if (a.password != null && a.user != null)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (a.password != null && !password_ok(a.password))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (a.user != null && (!sysuser_ok(a.user) || index(system_users(), a.user) < 0))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const old = name ? login_of(c.get_all('rpcd', name)) : null;
+	if (isnew && a.password == null && a.user == null)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	// usernames are unique: rpcd takes the first section that matches
+	for (let l in logins(c))
+		if (l.username == a.username && l.section != name)
+			return { refused: 'exists' };
+	// read, write: absent keeps what a login has (a new one: none)
+	const after = {
+		section: name, username: a.username, read: a.read ?? old?.read ?? [], write: a.write ?? old?.write ?? [],
+		password: a.password != null ? 'own' : a.user != null ? 'system' : old.password,
+	};
+	if (!a.force && !keeps_admin(c, name, after))
+		return { refused: 'last_admin' };
+	let hash = null;
+	if (a.password != null) {
+		const salt = new_salt();
+		if (!salt)
+			return fail(req, STATUS_UNKNOWN_ERROR);
+		hash = md5crypt(a.password, salt);
+	}
+	else if (a.user != null)
+		hash = '$p$' + a.user;
+	const sec = name ?? c.add('rpcd', 'login');
+	if (!sec)
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	c.set('rpcd', sec, 'username', a.username);
+	if (hash != null)
+		c.set('rpcd', sec, 'password', hash);
+	for (let o in [ 'read', 'write' ])
+		if (a[o] == null)
+			continue;
+		else if (length(a[o]))
+			c.set('rpcd', sec, o, a[o]);
+		else
+			c.delete('rpcd', sec, o);
+	if (!c.commit('rpcd')) {
+		syslog(LOG_ERR, 'sewr-logins: committing rpcd failed');
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	syslog(LOG_INFO, sprintf('sewr-logins: %s login %s%s', isnew ? 'added' : 'changed', a.username, hash != null ? ' (password set)' : ''));
+	return { section: sec };
+}
+
+function remove(req) {
+	const c = cursor(CONFDIR);
+	if (!section_ok(req.args.section))
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	const name = login_section(c, req.args.section);
+	if (!name)
+		return fail(req, STATUS_NOT_FOUND);
+	if (!req.args.force && !keeps_admin(c, name, null))
+		return { refused: 'last_admin' };
+	const username = c.get('rpcd', name, 'username');
+	c.delete('rpcd', name);
+	if (!c.commit('rpcd')) {
+		syslog(LOG_ERR, 'sewr-logins: committing rpcd failed');
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	syslog(LOG_INFO, sprintf('sewr-logins: removed login %s', username ?? name));
+	return { removed: true };
+}
+
+const methods = {
+	// { logins: [{ section, username, password: 'system'|'own'|'none'|'other',
+	// user?, read, write }], users: [names], groups: [{ name,
+	// description, read, write }] }
+	list: {
+		args: { ubus_rpc_session: '' },
+		call: list,
+	},
+
+	// section: the login's (none or '': a new login); password (a new
+	// one, hashed here) or user (a system user: $p$user), neither (or '')
+	// keeps what it has; read, write: groups, absent keeps them.
+	// { section } or { refused: 'exists' | 'last_admin' }; INVALID_ARGUMENT:
+	// what it doesn't take (a section that isn't a UCI name); NOT_FOUND:
+	// no such login
+	set: {
+		args: { section: '', username: '', password: '', user: '', read: [], write: [], force: false, ubus_rpc_session: '' },
+		call: set,
+	},
+
+	// { removed: true } or { refused: 'last_admin' }; INVALID_ARGUMENT:
+	// section missing or not a UCI name; NOT_FOUND: no such login
+	remove: {
+		args: { section: '', force: false, ubus_rpc_session: '' },
+		call: remove,
+	},
+};
+
+return { 'sewr-logins': methods };

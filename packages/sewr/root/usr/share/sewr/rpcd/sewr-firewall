@@ -1,0 +1,370 @@
+// sewr-firewall: what the Firewall page needs beyond UCI for custom rules
+// (fw4's include sections): their files, and fw4's own check of the
+// firewall config as the caller has it staged.
+//
+// include: an include's file, { text, version, exists, max }: one sewr
+// wrote (INCLUDE_DIR/<32 hex digits>.nft), one fw4 includes anyway
+// (/etc/nftables.d/<name>.nft), or a path an include section of the
+// committed firewall config names. Any other path is refused ('path'):
+// the method reads no other file. Refused as 'unreadable' too: not a
+// regular file, over max bytes, a file or directory that isn't root's or
+// that another user may write (group or world writable), or a link out
+// of its own directory, so a file in a directory others may change can't
+// be swapped for a link to one only root may read (a read-only login may
+// call this). A link to a file beside it is followed.
+//
+// write_include: the text into a new file in INCLUDE_DIR, never over a
+// file in use: the page stages its path as the include's and applies with
+// rollback, so if the firewall doesn't come back right the old path, whose
+// file is untouched, is put back (as sewr-system's certificates). The
+// directory and /etc/sewr are root's alone (0700, as sewr's history,
+// drift and prefs need /etc/sewr; files 0600: fw4 runs as root) and kept
+// across upgrades (keep.d/sewr). Text up to INCLUDE_MAX bytes, no control
+// characters but tabs and line breaks ({ refused: 'invalid_line', line }
+// otherwise). Files there no one may still need are removed: kept are
+// those the committed firewall config names, those a session has staged
+// (rpcd's /var/run/rpcd/uci-*/firewall), those rpcd would roll back to
+// while an apply waits (/var/run/rpcd/snapshot-files/firewall), those
+// sewr's history records name (History's undo stages them again), and of
+// the rest the newest UNUSED_KEEP, those under a day old among them.
+//
+// check: fw4's ruleset made from the firewall config as the caller's
+// session has it (the committed config with the session's staged changes,
+// rpcd's /var/run/rpcd/uci-SESSION; the uci command line's /tmp/.uci
+// changes too, which a cursor made here can't leave out), checked by `nft
+// -c` (nothing is loaded).
+//
+// check_include: check's, with one include as edited on the page (its
+// editor of an include's file, before it stages the file) standing in:
+// text, as write_include takes it, in a file of CHECK_DIR (not
+// INCLUDE_DIR: a check writes nothing a later write_include's clean-up
+// counts), with the section named's options (type, position, chain,
+// enabled as given; an empty one unset), or with no section a new
+// include after the others; the answer also says whether fw4's ruleset
+// includes it (included) and the file nft's errors name (file). The rest
+// is checked as fw4 and uci names take it, else INVALID_ARGUMENT; a line
+// with a control character is { refused: 'invalid_line', line }. It's
+// sewr-settings' write group's, as write_include: nft follows an include
+// directive in the text as root and quotes what it reads in its errors,
+// so whoever may call it may read root's files (a login that may stage
+// the firewall's includes runs as root through them anyway).
+//
+// check's answer: { ok: true, warnings } or { ok: false, errors,
+// warnings }, nft's errors and fw4's warnings (the "[!]" lines of `fw4
+// check`), at most LINES_MAX lines of OUTPUT_MAX bytes each. nft takes a
+// ruleset whole or not at all: one that doesn't pass leaves the running
+// rules in place on a reload, and no firewall at all at boot. { refused:
+// 'busy', what: 'command' }: another check is running; { refused:
+// 'unavailable', warnings }: nft can't check here (no netlink access, as
+// in a container without CAP_NET_ADMIN), fw4's warnings still said.
+// UNKNOWN_ERROR where nothing is known of the ruleset: fw4 or nft not
+// run, timed out or killed, or failing without a line said. fw4
+// runs as a child (`ucode -T`, /usr/share/sewr/fw4-check.uc) through
+// rpcd's file exec, its arguments the session's directory, the output
+// file and the edited include's file, all made here: nothing of the
+// caller is in them but the session id, which must be 32 hex digits (the
+// edited include's text and options go in files of that directory). The
+// ruleset goes to a directory only root may use.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so each declares it.
+
+'use strict';
+
+import { lsdir, lstat, mkdir, stat, unlink } from 'fs';
+import { syslog, LOG_ERR, LOG_INFO } from 'log';
+import { cursor } from 'uci';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_UNKNOWN_ERROR } from 'sewr.common';
+import * as common from 'sewr.common';
+
+const TAG = 'sewr-firewall';
+const INCLUDE_PARENT = '/etc/sewr';
+const INCLUDE_DIR = INCLUDE_PARENT + '/nftables';
+const NFTABLES_D = '/etc/nftables.d';
+const INCLUDE_MAX = 32768;
+const UNUSED_AGE = 86400;       // s an unused file there stays at least,
+const UNUSED_KEEP = 16;         // if among the newest this many unused
+// where else a path there may be needed: sessions' staged firewall
+// changes, rpcd's copy of the firewall config an apply waiting for its
+// confirm rolls back to, sewr's history records (sewr.history's DIR)
+const STAGED = '/var/run/rpcd/uci-*/firewall';
+const SNAPSHOT = '/var/run/rpcd/snapshot-files/firewall';
+const HISTORY = '/etc/sewr/history/*.json';
+const USE_MAX = 262144;         // bytes of each such file read
+const CHECK_DIR = '/var/run/rpcd/sewr-firewall';
+const RULESET = CHECK_DIR + '/ruleset.nft';
+const EDITED = CHECK_DIR + '/include.json';
+const EDITED_TEXT = CHECK_DIR + '/include.nft';
+const SAVE_PREFIX = '/var/run/rpcd/uci-';
+const UCODE = '/usr/bin/ucode';
+const NFT = '/usr/sbin/nft';
+const CHECK_TEMPLATE = '/usr/share/sewr/fw4-check.uc';
+const OUTPUT_MAX = 4096;
+const LINES_MAX = 32;
+
+const P = common.plugin(TAG);
+const busy = common.busy_flag(60);
+
+// the paths the committed firewall config's include sections name
+function named() {
+	const out = [];
+	const c = cursor();
+	c.foreach('firewall', 'include', s => {
+		if (type(s.path) == 'string')
+			push(out, s.path);
+	});
+	return out;
+}
+
+const own_name = f => match(f, /^[0-9a-f]{32}\.nft$/) != null;
+
+// --- reading
+
+// whether path is one the method reads: sewr's, /etc/nftables.d's, or one
+// the committed config names
+function readable(path) {
+	if (type(path) != 'string' || substr(path, 0, 1) != '/' || length(path) > 4096 || !common.control_free(path))
+		return false;
+	const m = match(path, /^(.*)\/([^\/]+)$/);
+	if (m && m[1] == INCLUDE_DIR && own_name(m[2]))
+		return true;
+	if (m && m[1] == NFTABLES_D && match(m[2], /^[^.][^\/]*\.nft$/))
+		return true;
+	return index(named(), path) >= 0;
+}
+
+function include(req) {
+	const path = req.args.path;
+	if (type(path) != 'string')
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (!readable(path))
+		return { refused: 'path' };
+	if (!common.safe_file(path))
+		return { refused: 'unreadable', max: INCLUDE_MAX };
+	const f = common.read_text(path, INCLUDE_MAX + 1);
+	if (!f)
+		return { refused: 'unreadable', max: INCLUDE_MAX };
+	return { text: f.text ?? '', version: common.version(f.text ?? ''), exists: f.text != null, max: INCLUDE_MAX };
+}
+
+// --- writing
+
+const line_ok = l => common.control_free(replace(l, /\t/g, ' '));
+
+const OWN_NAME = /[0-9a-f]{32}\.nft/g;
+
+// sewr's own include files' names (<32 hex digits>.nft) in text: found by
+// name, whatever directory part (extra slashes, ./) a path has
+function own_names(text) {
+	const out = [];
+	for (let m in match(text ?? '', OWN_NAME) ?? [])
+		push(out, m[0]);
+	return out;
+}
+
+// the names in INCLUDE_DIR that may still be needed (see the top); null
+// if a source couldn't be read, then none may be removed
+function in_use() {
+	const out = [];
+	for (let p in named())
+		push(out, ...own_names(p));
+	for (let pattern in [ STAGED, SNAPSHOT, HISTORY ]) {
+		const names = common.names_in(pattern, OWN_NAME, USE_MAX);
+		if (!names)
+			return null;
+		push(out, ...names);
+	}
+	return out;
+}
+
+// the directory, made (and /etc/sewr) if it isn't there; files no one may
+// still need removed; false (logged) unless both are root's alone
+function include_dir() {
+	if (!lstat(INCLUDE_PARENT))
+		mkdir(INCLUDE_PARENT, 0700);
+	if (!common.private_dir(INCLUDE_PARENT, INCLUDE_DIR, TAG))
+		return false;
+	const used = in_use(), unused = [];
+	if (!used) {
+		syslog(LOG_ERR, sprintf('%s: a file that names include files is unreadable, none removed', TAG));
+		return true;
+	}
+	for (let f in lsdir(INCLUDE_DIR) ?? []) {
+		const path = INCLUDE_DIR + '/' + f;
+		const st = lstat(path);
+		if (own_name(f) && st?.type == 'file' && index(used, f) < 0)
+			push(unused, { path, mtime: st.mtime });
+	}
+	sort(unused, (a, b) => b.mtime - a.mtime);
+	for (let i, u in unused)
+		if (i >= UNUSED_KEEP || time() - u.mtime > UNUSED_AGE)
+			unlink(u.path);
+	return true;
+}
+
+// whether text is one an include's file may have: true, false (not a
+// string, or over INCLUDE_MAX bytes as written: INVALID_ARGUMENT), or {
+// refused: 'invalid_line', line } (a control character but a tab)
+function text_ok(text) {
+	if (type(text) != 'string' || length(common.as_written(text)) > INCLUDE_MAX)
+		return false;
+	for (let i, l in split(text, '\n'))
+		if (!line_ok(l))
+			return { refused: 'invalid_line', line: i + 1 };
+	return true;
+}
+
+function write_include(req) {
+	const text = req.args.text;
+	const ok = text_ok(text);
+	if (ok !== true)
+		return ok || fail(req, STATUS_INVALID_ARGUMENT);
+	if (!include_dir())
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	const id = common.random_id();
+	const path = id ? INCLUDE_DIR + '/' + id + '.nft' : null;
+	if (!path || lstat(path) || !common.write_text(path, common.as_written(text), 0600))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	syslog(LOG_INFO, sprintf('%s: wrote %s', TAG, path));
+	return { path, version: common.version(common.as_written(text)) };
+}
+
+// --- checking
+
+// a command's output as lines: at most LINES_MAX, each at most OUTPUT_MAX
+// bytes, without control characters
+function lines(s, keep) {
+	const out = [];
+	for (let l in split(s ?? '', '\n')) {
+		l = replace(rtrim(l), /[[:cntrl:]]/g, ' ');
+		if (l == '' || (keep && !keep(l)))
+			continue;
+		if (length(out) >= LINES_MAX)
+			break;
+		push(out, substr(l, 0, OUTPUT_MAX));
+	}
+	return out;
+}
+
+// fw4's warnings: its "[!] " lines, without the mark
+const warnings = s => map(lines(s, l => substr(l, 0, 4) == '[!] '), l => substr(l, 4));
+
+// nft's check of the ruleset fw4 made
+function nft(done, warned, kept) {
+	P.exec(done, NFT, [ '-c', '-f', RULESET ], (status, y) => {
+		if (status)
+			return done(null, STATUS_UNKNOWN_ERROR);
+		const err = y?.stderr ?? '';
+		if (y?.code == 0)
+			return done({ ok: true, warnings: warned, ...kept });
+		// (nft without netlink access fails before it reads a rule)
+		if (match(err, /cache initialization failed|Operation not permitted \(you must be root\)/))
+			return done({ refused: 'unavailable', warnings: warned, ...kept });
+		const errors = lines(err);
+		if (!length(errors))
+			return done(null, STATUS_UNKNOWN_ERROR);
+		done({ ok: false, errors, warnings: warned, ...kept });
+	});
+}
+
+// check_include's include as edited: { section, type, position, chain,
+// enabled, text, path } (see the top), false if an argument is wrong, {
+// refused } for a line the router doesn't take
+const word = (v, re) => v == null || v == '' || (type(v) == 'string' && match(v, re) != null);
+function edited(a) {
+	const ok = text_ok(a.text);
+	if (ok !== true)
+		return ok;
+	if (!match(a.type ?? '', /^(nftables|script)$/) || !word(a.section, /^[A-Za-z0-9_]{1,64}$/) || !word(a.position, /^[a-z]{1,16}-[a-z]{1,16}$/)
+		|| !word(a.chain, /^[a-zA-Z_.][a-zA-Z0-9\/_.-]{0,63}$/) || !word(a.enabled, /^[01]$/))
+		return false;
+	const out = { path: EDITED_TEXT, text: common.as_written(a.text) };
+	for (let k in [ 'section', 'type', 'position', 'chain', 'enabled' ])
+		out[k] = a[k] ?? '';
+	return out;
+}
+
+// fw4's check of the session's staged config, with inc (edited) standing
+// in where given
+function run_check(req, inc) {
+	const sid = common.sid_of(req);
+	if (!match(sid, /^[0-9a-f]{32}$/) || inc === false)
+		return fail(req, STATUS_INVALID_ARGUMENT);
+	if (inc?.refused)
+		return inc;
+	if (busy.on())
+		return { refused: 'busy', what: 'command' };
+	if (!common.private_dir('/var/run/rpcd', CHECK_DIR, TAG))
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	unlink(EDITED);
+	unlink(EDITED_TEXT);
+	if (inc && (!common.write_text(EDITED_TEXT, inc.text, 0600) || !common.write_text(EDITED, sprintf('%J', { ...inc, text: null }), 0600))) {
+		unlink(EDITED_TEXT);
+		return fail(req, STATUS_UNKNOWN_ERROR);
+	}
+	busy.set();
+	unlink(RULESET);
+	return P.deferred(req, reply => {
+		const done = (data, status) => {
+			busy.clear();
+			unlink(RULESET);
+			unlink(EDITED);
+			unlink(EDITED_TEXT);
+			reply(data, status);
+		};
+		P.exec(done, UCODE, [ '-T', '-S', CHECK_TEMPLATE, SAVE_PREFIX + sid, RULESET, ...(inc ? [ EDITED ] : []) ], (status, x) => {
+			const warned = warnings(x?.stderr);
+			// (the child says on stdout whether fw4 kept the edited include)
+			const kept = inc ? { included: trim(x?.stdout ?? '') == 'included', file: EDITED_TEXT } : {};
+			if (x?.code == 0 && !status && stat(RULESET))
+				return nft(done, warned, kept);
+			// fw4's own error said, or nothing known of the ruleset (the
+			// child not run, timed out or killed): not a ruleset that fails
+			const errors = status ? [] : lines(x?.stderr, l => substr(l, 0, 4) != '[!] ');
+			syslog(LOG_ERR, sprintf('%s: fw4 couldn\'t make the ruleset (%s)', TAG, status ? sprintf('status %d', status) : sprintf('exit %s', x?.code)));
+			if (!length(errors))
+				return done(null, STATUS_UNKNOWN_ERROR);
+			done({ ok: false, errors, warnings: warned });
+		});
+	});
+}
+
+const check = req => run_check(req, null);
+const check_include = req => run_check(req, edited(req.args));
+
+const methods = {
+	// { text, version, exists, max } of an include's file (see above), or
+	// { refused: 'path' | 'unreadable' }. INVALID_ARGUMENT: path isn't a
+	// string
+	include: {
+		args: { path: '', ubus_rpc_session: '' },
+		call: include,
+	},
+
+	// text into a new file: { path, version }, or { refused:
+	// 'invalid_line', line } (from 1). INVALID_ARGUMENT: not a string, or
+	// over INCLUDE_MAX bytes (with the line break added)
+	write_include: {
+		args: { text: '', ubus_rpc_session: '' },
+		call: write_include,
+	},
+
+	// { ok, errors?, warnings } of fw4's ruleset as the caller has the
+	// firewall config staged, or { refused: 'busy', what: 'command' }, {
+	// refused: 'unavailable', warnings }
+	check: {
+		args: { ubus_rpc_session: '' },
+		call: check,
+	},
+
+	// check's answer with one include as edited (and { included, file }),
+	// or { refused: 'invalid_line', line } too. INVALID_ARGUMENT: an
+	// argument wrong. The write group's: nft reads what the text includes
+	// as root
+	check_include: {
+		args: { section: '', type: '', position: '', chain: '', enabled: '', text: '', ubus_rpc_session: '' },
+		call: check_include,
+	},
+};
+
+return { 'sewr-firewall': methods };

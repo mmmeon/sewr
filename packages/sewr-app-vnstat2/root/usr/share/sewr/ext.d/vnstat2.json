@@ -1,0 +1,145 @@
+{
+	"sewr": 2,
+	"id": "vnstat2",
+	"guards": {
+		"vnstat": { "file": "/usr/bin/vnstat" }
+	},
+	"sources": {
+		"totals": {
+			"object": "vnstat2-sewr", "method": "get_traffic",
+			"params": { "period": "f", "count": 1 },
+			"parse": { "as": "json", "path": ["interfaces", "*", "traffic", "total"] },
+			"poll": 300
+		},
+		"hours": {
+			"object": "vnstat2-sewr", "method": "get_traffic",
+			"params": { "period": "h", "count": 48 },
+			"parse": { "as": "json", "path": ["interfaces", "*", "traffic", "hour"] },
+			"poll": 300
+		},
+		"days": {
+			"object": "vnstat2-sewr", "method": "get_traffic",
+			"params": { "period": "d", "count": 31 },
+			"parse": { "as": "json", "path": ["interfaces", "*", "traffic", "day"] }
+		},
+		"months": {
+			"object": "vnstat2-sewr", "method": "get_traffic",
+			"params": { "period": "m", "count": 12 },
+			"parse": { "as": "json", "path": ["interfaces", "*", "traffic", "month"] }
+		},
+		"interface": {
+			"object": "vnstat2-sewr", "method": "get_interface",
+			"params": { "interface": { "row": "name" } },
+			"parse": { "as": "json", "path": [] }
+		}
+	},
+	"actions": {
+		"forget": {
+			"label": { "text": "Remove history", "key": "vnstat2.remove_history" },
+			"call": { "object": "vnstat2-sewr", "method": "remove_interface", "params": { "interface": { "row": "name" } } },
+			"confirm": { "text": "Remove this interface's whole history from vnStat's database? It can't be undone. While the interface is monitored (below), vnStat counts it again from now.", "key": "vnstat2.remove_this_interfaces_whole_history_from" },
+			"done": { "text": "Its history is removed.", "key": "vnstat2.its_history_is_removed" },
+			"refresh": ["totals", "hours", "days", "months"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"when": ["vnstat"],
+			"title": { "text": "Traffic history", "key": "vnstat2.traffic_history" },
+			"intro": { "text": "Traffic per network interface as vnStat counts it: since monitoring began, by hour, day and month. vnStat saves its counts every few minutes, so the latest hour lags a little.", "key": "vnstat2.traffic_per_network_interface_as_vnstat" },
+			"group": "Status",
+			"order": 60,
+			"blocks": [
+				{
+					"type": "table",
+					"title": { "text": "Since monitoring began", "key": "vnstat2.since_monitoring_began" },
+					"source": "totals",
+					"columns": [
+						{ "label": { "text": "Interface", "key": "vnstat2.interface" }, "field": "name", "sub": { "field": "alias" } },
+						{ "label": { "text": "Received", "key": "vnstat2.received" }, "field": "rx", "format": "bytes" },
+						{ "label": { "text": "Sent", "key": "vnstat2.sent" }, "field": "tx", "format": "bytes" }
+					],
+					"rowValues": [
+						{ "source": "interface", "label": { "text": "Today", "key": "vnstat2.today" }, "field": "today_rx", "format": "bytes", "prefix": { "text": "↓", "key": "vnstat2.down" }, "sub": { "field": "today_tx", "format": "bytes", "prefix": { "text": "↑", "key": "vnstat2.up" } } },
+						{ "source": "interface", "label": { "text": "This month", "key": "vnstat2.this_month" }, "field": "month_rx", "format": "bytes", "prefix": { "text": "↓", "key": "vnstat2.down" }, "sub": { "field": "month_tx", "format": "bytes", "prefix": { "text": "↑", "key": "vnstat2.up" } } }
+					],
+					"rowActions": ["forget"],
+					"empty": { "text": "No traffic recorded yet: choose the interfaces to monitor below. vnStat's service adds them when it starts (Startup page: vnstat), then saves its counts every 5 minutes.", "key": "vnstat2.no_traffic_recorded_yet_choose_the" }
+				},
+				{
+					"type": "chart",
+					"title": { "text": "Last 48 hours", "key": "vnstat2.last_48_hours" },
+					"source": "hours",
+					"x": "timestamp",
+					"series": [
+						{ "field": "rx", "label": { "text": "Received", "key": "vnstat2.received" } },
+						{ "field": "tx", "label": { "text": "Sent", "key": "vnstat2.sent" } }
+					],
+					"splitBy": "name",
+					"format": "bytes",
+					"span": 172800,
+					"measure": "total", "shape": "pair", "forms": ["bars"],
+					"note": { "text": "Bytes per hour. With more than four interfaces, only the first four are drawn.", "key": "vnstat2.bytes_per_hour_with_more_than" }
+				},
+				{
+					"type": "chart",
+					"title": { "text": "Last 31 days", "key": "vnstat2.last_31_days" },
+					"source": "days",
+					"x": "timestamp",
+					"series": [
+						{ "field": "rx", "label": { "text": "Received", "key": "vnstat2.received" } },
+						{ "field": "tx", "label": { "text": "Sent", "key": "vnstat2.sent" } }
+					],
+					"splitBy": "name",
+					"format": "bytes",
+					"span": 2678400,
+					"measure": "total", "shape": "pair", "forms": ["bars"],
+					"note": { "text": "Bytes per day.", "key": "vnstat2.bytes_per_day" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Days", "key": "vnstat2.days" },
+					"source": "days",
+					"newestFirst": true,
+					"limit": 14,
+					"columns": [
+						{ "label": { "text": "Day", "key": "vnstat2.day" }, "field": "timestamp", "format": "time" },
+						{ "label": { "text": "Interface", "key": "vnstat2.interface" }, "field": "name" },
+						{ "label": { "text": "Received", "key": "vnstat2.received" }, "field": "rx", "format": "bytes" },
+						{ "label": { "text": "Sent", "key": "vnstat2.sent" }, "field": "tx", "format": "bytes" }
+					],
+					"empty": { "text": "No days counted yet.", "key": "vnstat2.no_days_counted_yet" }
+				},
+				{
+					"type": "table",
+					"title": { "text": "Months", "key": "vnstat2.months" },
+					"source": "months",
+					"newestFirst": true,
+					"limit": 12,
+					"columns": [
+						{ "label": { "text": "Month", "key": "vnstat2.month" }, "field": "timestamp", "format": "time" },
+						{ "label": { "text": "Interface", "key": "vnstat2.interface" }, "field": "name" },
+						{ "label": { "text": "Received", "key": "vnstat2.received" }, "field": "rx", "format": "bytes" },
+						{ "label": { "text": "Sent", "key": "vnstat2.sent" }, "field": "tx", "format": "bytes" }
+					],
+					"empty": { "text": "No months counted yet.", "key": "vnstat2.no_months_counted_yet" }
+				},
+				{ "type": "form" }
+			],
+			"form": {
+				"config": "vnstat",
+				"sections": [
+					{
+						"title": { "text": "Monitored interfaces", "key": "vnstat2.monitored_interfaces" },
+						"section": "@vnstat[0]",
+						"fields": [
+							{ "option": "interface", "label": { "text": "Interfaces", "key": "vnstat2.interfaces" }, "type": "list", "placeholder": "br-lan",
+								"help": { "text": "Network devices (br-lan, eth1, the WAN's device), added to vnStat's database when vnStat starts. Removing one here stops adding it; its history stays in the database until it's removed above.", "key": "vnstat2.network_devices_br_lan_eth1_the" } }
+						]
+					}
+				]
+			}
+		}
+	]
+}

@@ -1,0 +1,320 @@
+#!/usr/bin/ucode
+// sewr-app-owut's firmware check (docs/notifications.md, "The firmware
+// check"): runs `owut dump` and keeps what sewr's notices need of it in
+// /var/run/sewr-owut.json, written atomically (a temporary file renamed
+// over it):
+//
+//   { ran, installed, branch, snapshot, newest, latest: { BRANCH: VERSION },
+//     series?: { branch, version, board }, blocked, missing: [NAME],
+//     target, profile, sutype?, fstype?, rootfs_max?, failed?, failed_at? }
+//
+//   installed  build.from.version: what runs now
+//   newest     build.to.version: owut's version_to, the newest release on
+//              the router's branch (a snapshot stays on its own)
+//   latest     release.branches[].latest: the newest of every branch
+//   series     the newest release series after the router's that has
+//              the board: board true when its profiles.json (on the
+//              download server owut names, as owut and LuCI read it)
+//              lists the board's profile, false when it doesn't, null when
+//              it couldn't be read; left out for a snapshot or with no
+//              newer series
+//   blocked    owut's check would refuse the upgrade: installed packages
+//              that are top-level or default have no version in newest
+//              (missing), as `owut check` counts them
+//   sutype     the image type owut picks (device.sutype: sysupgrade,
+//              combined, combined-efi, sdcard), fstype the root file
+//              system's (device.fstype), rootfs_max the server's largest
+//              root size in MB (server_limits.max_rootfs_size): what a root
+//              size (-S) needs
+//   failed     the last run failed and why ("owut: ...", "timed out", ...),
+//              failed_at when, failed_since the first of the failures in
+//              a row; the fields of the last good run stay
+//
+// owut's exit status says nothing of its checks (0 when they fail): only
+// its JSON counts. Usage:
+//
+//   check          run, if LuCI's attendedsysupgrade.client.login_check_for_upgrades
+//                  is 1; else remove the file (cron, daily; and the
+//                  plugin's set_check once when turned on)
+//   check install  add the daily cron line (/etc/uci-defaults/sewr-app-owut:
+//                  on first boot of an image, and by default_postinst on
+//                  every install and upgrade)
+//   check remove   remove it and the file (prerm: real removal only; apk's
+//                  upgrade runs post-upgrade, not pre-deinstall)
+//
+// It skips the run (writing nothing) while sewr's package job runs (apk
+// holds its database then) or another check runs, and runs owut and the
+// download at low priority (nice) under a time limit.
+//
+// SEWR_OWUT_* in the environment point it elsewhere, for the tests
+// (packages/sewr/tests/owut.sh): OUT, OWUT, FETCH, LIMIT, BOARD, CRONTAB.
+
+'use strict';
+
+import { lstat, mkdir, open, readfile, rename, rmdir, unlink } from 'fs';
+import { cursor } from 'uci';
+import { syslog, LOG_INFO, LOG_WARNING } from 'log';
+import * as apk from 'sewr.apk';
+
+const env = (k, d) => getenv('SEWR_OWUT_' + k) || d;
+const OUT = env('OUT', '/var/run/sewr-owut.json');
+const OWUT = env('OWUT', '/usr/bin/owut');
+const FETCH = env('FETCH', '/bin/uclient-fetch');
+const LIMIT = +env('LIMIT', '600');     // s owut, and each download, may take
+const BOARD = env('BOARD', '/tmp/sysinfo/board_name');
+const CRONTAB = env('CRONTAB', '/etc/crontabs/root');
+const SELF = '/usr/libexec/sewr-owut/check';
+const CRON_LINE = '41 4 * * * ' + SELF;
+const LOCK = OUT + '.lock';
+const DUMP = OUT + '.dump', ERR = OUT + '.err', PROFILES = OUT + '.profiles';
+const DUMP_MAX = 4194304, PROFILES_MAX = 8388608;
+// owut never counts these as missing (its packages.non_upgradable)
+const NON_UPGRADABLE = [ 'kernel', 'libgcc', 'libc' ];
+
+const TARGET = /^[a-z0-9_-]{1,32}\/[a-z0-9_-]{1,32}$/;
+const PROFILE = /^[A-Za-z0-9_,.-]{1,128}$/;
+const PACKAGE = /^[A-Za-z0-9._+-]{1,128}$/;
+
+const say = (lvl, msg) => syslog(lvl, 'sewr-owut: ' + msg);
+
+function log_cut(s) {
+	s = trim(s ?? '');
+	// owut's last ERROR line, else its last line
+	const lines = filter(split(s, '\n'), l => trim(l) != '');
+	let pick = null;
+	for (let l in lines)
+		if (index(l, 'ERROR') >= 0)
+			pick = l;
+	pick ??= lines[-1] ?? '';
+	return substr(replace(replace(pick, /\x1b\[[0-9;]*m/g, ''), /[[:cntrl:]]/g, ''), 0, 200);
+}
+
+function write_atomic(data) {
+	const tmp = OUT + '.tmp';
+	unlink(tmp);
+	const f = open(tmp, 'wx', 0644);
+	if (!f)
+		return false;
+	f.write(sprintf('%J\n', data));
+	f.close();
+	return rename(tmp, OUT);
+}
+
+function read_json(path, max) {
+	const s = readfile(path, max);
+	if (type(s) != 'string')
+		return null;
+	try {
+		return json(s);
+	}
+	catch (e) {
+		return null;
+	}
+}
+
+// a command under nice with a time limit, in a process group of its own
+// (setsid: what it starts too): TERM to the group past the limit, KILL 5 s
+// later, and KILL to what's left of the group once it ended. The shell
+// waits in steps of a foreground `sleep 1`, so nothing is left sleeping.
+// Its exit status; 124 when it ran out of time (only then: a command
+// killed otherwise, by the OOM killer say, ends 137)
+function limited(argv, out, err) {
+	const script = 'setsid nice -n 19 "$@" >"$OUT_F" 2>"$ERR_F" </dev/null & p=$!; i=0; '
+		+ 'while kill -0 $p 2>/dev/null && [ $i -lt "$LIM" ]; do sleep 1; i=$((i+1)); done; '
+		+ 'if kill -0 $p 2>/dev/null; then kill -TERM -$p 2>/dev/null; i=0; '
+		+ 'while kill -0 $p 2>/dev/null && [ $i -lt 5 ]; do sleep 1; i=$((i+1)); done; '
+		+ 'kill -KILL -$p 2>/dev/null; wait $p; kill -KILL -$p 2>/dev/null; exit 124; fi; '
+		+ 'wait $p; rc=$?; kill -KILL -$p 2>/dev/null; exit $rc';
+	return system([ '/usr/bin/env', 'OUT_F=' + out, 'ERR_F=' + err, 'LIM=' + LIMIT, '/bin/sh', '-c', script, 'check', ...argv ]);
+}
+
+// whether profiles.json at url has the board: its profile (owut's
+// device.platform, already mapped from the board's name) is one, or the
+// board's name is among a profile's supported devices; null: unreadable
+function board_in(url, profile, board) {
+	unlink(PROFILES);
+	const code = limited([ FETCH, '-q', '-T', '30', '-O', PROFILES, url ], '/dev/null', '/dev/null');
+	const p = code == 0 ? read_json(PROFILES, PROFILES_MAX) : null;
+	unlink(PROFILES);
+	if (type(p?.profiles) != 'object')
+		return null;
+	if (profile in p.profiles)
+		return true;
+	for (let name, d in p.profiles)
+		for (let dev in (type(d?.supported_devices) == 'array' ? d.supported_devices : []))
+			if (type(dev) == 'string' && board != null && replace(dev, ',', '_') == replace(board, ',', '_'))
+				return true;
+	return false;
+}
+
+// owut dump's JSON → what's kept, or a string: why it can't be read
+function digest(d) {
+	if (type(d) != 'object')
+		return 'owut gave no JSON';
+	const from = d.build?.from?.version, to = d.build?.to?.version;
+	const target = d.device?.target, profile = d.device?.platform;
+	if (!match(from ?? '', apk.VERSION) || !match(to ?? '', apk.VERSION))
+		return 'owut gave no versions';
+	if (!match(target ?? '', TARGET) || !match(profile ?? '', PROFILE))
+		return 'owut gave no target';
+	const snapshot = index(from, 'SNAPSHOT') >= 0;
+	const latest = {};
+	for (let b, v in (type(d.release?.branches) == 'object' ? d.release.branches : {}))
+		if (match(b, apk.BRANCH) && match(v?.latest ?? '', apk.RELEASE))
+			latest[b] = v.latest;
+	const missing = [];
+	if (to != from)
+		for (let name, p in (type(d.packageDB) == 'object' ? d.packageDB : {}))
+			if (type(p) == 'object' && p.version != null && p.new_version == null && (p.top_level || p.default)
+				&& !(name in NON_UPGRADABLE) && match(name, PACKAGE))
+				push(missing, name);
+	const out = {
+		ran: time(), installed: from, branch: snapshot ? (match(from, /^[0-9]{2}\.[0-9]{2}/)?.[0] ?? 'SNAPSHOT') : d.release?.branch,
+		snapshot, newest: to, latest, blocked: length(missing) > 0, missing: slice(sort(missing), 0, 50), target, profile,
+	};
+	if (!match(out.branch ?? '', /^(SNAPSHOT|[0-9]{2}\.[0-9]{2})$/))
+		return 'owut gave no branch';
+	if (match(d.device?.sutype ?? '', /^[a-z0-9-]{1,32}$/))
+		out.sutype = d.device.sutype;
+	if (match(d.device?.fstype ?? '', /^[a-z0-9]{1,16}$/))
+		out.fstype = d.device.fstype;
+	if (type(d.server_limits?.max_rootfs_size) == 'int' && d.server_limits.max_rootfs_size > 0)
+		out.rootfs_max = d.server_limits.max_rootfs_size;
+	// a newer series: the newest after the router's whose profiles.json has
+	// the board (as LuCI's attendedsysupgrade offers one), never for a snapshot
+	if (!snapshot) {
+		const upstream = d.url?.upstream;
+		const newer = sort(filter(keys(latest), b => apk.branch_cmp(b, out.branch) > 0), (a, b) => -apk.branch_cmp(a, b));
+		const board = trim(readfile(BOARD, 256) ?? '') || null;
+		for (let b in slice(newer, 0, 2)) {
+			let on = null;
+			if (match(upstream ?? '', /^https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~-]+)*$/))
+				on = board_in(`${upstream}/releases/${latest[b]}/targets/${target}/profiles.json`, profile, board);
+			else
+				say(LOG_WARNING, `newer series not checked: owut's upstream URL isn't a plain https one: ${substr(sprintf('%J', upstream), 0, 120)}`);
+			out.series = { branch: b, version: latest[b], board: on };
+			if (on !== false)
+				break;
+		}
+		if (out.series?.board === false)
+			delete out.series;
+	}
+	return out;
+}
+
+function failed(why) {
+	say(LOG_WARNING, 'check failed: ' + why);
+	const prev = read_json(OUT, 65536);
+	const keep = type(prev) == 'object' ? prev : {};
+	const now = time();
+	// the first of consecutive failures (a good run drops it)
+	const since = keep.failed != null && type(keep.failed_since) == 'int' ? keep.failed_since : now;
+	write_atomic({ ...keep, failed: why, failed_at: now, failed_since: since });
+}
+
+function lock() {
+	if (mkdir(LOCK, 0700))
+		return true;
+	// left by a check that died: the pid it wrote is gone, or (it died
+	// between the lock and its pid) none written long after (a check
+	// writes it at once)
+	const pid = readfile(LOCK + '/pid', 32);
+	if (pid != null ? !match(trim(pid), /^[0-9]+$/) || lstat('/proc/' + trim(pid)) : time() - (lstat(LOCK)?.mtime ?? 0) < 2 * LIMIT)
+		return false;
+	unlink(LOCK + '/pid');
+	rmdir(LOCK);
+	return mkdir(LOCK, 0700) ? true : false;
+}
+
+function unlock() {
+	unlink(LOCK + '/pid');
+	rmdir(LOCK);
+}
+
+function run() {
+	if (cursor().get('attendedsysupgrade', 'client', 'login_check_for_upgrades') != '1') {
+		unlink(OUT);
+		return 0;
+	}
+	if (apk.job_state()?.running) {
+		say(LOG_INFO, 'skipped: a package job is running');
+		return 0;
+	}
+	if (!lock()) {
+		say(LOG_INFO, 'skipped: another check is running');
+		return 0;
+	}
+	const f = open(LOCK + '/pid', 'w', 0600);
+	if (f) {
+		// this process's own pid (/proc/self is the reader: this ucode)
+		f.write(split(readfile('/proc/self/stat', 64) ?? '', ' ')[0]);
+		f.close();
+	}
+	unlink(DUMP);
+	unlink(ERR);
+	const code = limited([ OWUT, 'dump', '-v', '-v' ], DUMP, ERR);
+	const err = readfile(ERR, 65536);
+	const d = code == 0 ? read_json(DUMP, DUMP_MAX) : null;
+	unlink(DUMP);
+	unlink(ERR);
+	if (code == 124)
+		failed(`timed out after ${LIMIT} s`);
+	else if (code == 137)
+		failed('owut was killed (SIGKILL: out of memory, most likely)');
+	else if (code != 0)
+		failed('owut: ' + (log_cut(err) || `exit status ${code}`));
+	else {
+		const r = digest(d);
+		if (type(r) == 'string')
+			failed(r);
+		else if (!write_atomic(r))
+			say(LOG_WARNING, 'check not written: ' + OUT);
+	}
+	unlock();
+	return 0;
+}
+
+// root's crontab with the daily line added or removed: only lines naming
+// this script change, the rest kept byte for byte. 1: it couldn't be written
+function cron(add) {
+	const old = readfile(CRONTAB) ?? '';
+	const lines = split(old, '\n');
+	// (a last line with its newline splits into a trailing '')
+	const ended = length(lines) && lines[-1] == '';
+	if (ended)
+		pop(lines);
+	const kept = filter(lines, l => index(l, SELF) < 0);
+	if (add)
+		push(kept, CRON_LINE);
+	const text = length(kept) ? join('\n', kept) + (ended || add ? '\n' : '') : '';
+	if (text == old)
+		return 0;
+	const tmp = CRONTAB + '.sewr-owut';
+	const f = open(tmp, 'w', 0600);
+	if (!f)
+		return 1;
+	const ok = f.write(text) != null;
+	f.close();
+	if (!ok || !rename(tmp, CRONTAB)) {
+		unlink(tmp);
+		return 1;
+	}
+	if (!getenv('SEWR_OWUT_CRONTAB'))
+		system('/etc/init.d/cron restart >/dev/null 2>&1');
+	return 0;
+}
+
+switch (ARGV[0]) {
+case 'install':
+	exit(cron(true));
+case 'remove':
+	let code = cron(false);
+	unlink(OUT);
+	exit(code);
+case null:
+case 'cron':
+	exit(run());
+default:
+	warn('usage: check [install|remove]\n');
+	exit(2);
+}

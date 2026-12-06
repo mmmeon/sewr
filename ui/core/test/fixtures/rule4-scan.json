@@ -1,0 +1,67 @@
+{
+	"sewr": 2,
+	"id": "rule4-scan",
+	"sources": {
+		"devices": { "object": "iwinfo", "method": "devices", "parse": { "as": "json", "path": ["devices"] } },
+		"scan": { "object": "rule4-scan-sewr", "method": "get_results", "parse": { "as": "json", "path": ["rows"] }, "optional": true }
+	},
+	"actions": {
+		"scan": {
+			"label": "Scan",
+			"call": { "object": "rule4-scan-sewr", "method": "scan", "params": { "device": { "row": "value" } } },
+			"done": "Scanned.",
+			"refresh": ["scan"]
+		}
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Nearby networks",
+			"group": "Status",
+			"blocks": [
+				{ "type": "text", "text": "A scan takes a few seconds on 2.4 GHz and can take 20 s or more on 5 GHz (many channels, some only listened on), and the router answers nothing else until it's done: sewr, LuCI and other tools wait. Where the driver can't scan beside a running access point, the router takes that radio's networks down for the scan and brings them back: every client on that radio disconnects and has to reconnect. At most one scan every 30 s." },
+				{
+					"type": "table", "title": "Interfaces", "source": "devices",
+					"columns": [{ "label": "Interface", "field": "value" }],
+					"rowActions": ["scan"],
+					"empty": "No wireless interface is up: a radio scans through one of its interfaces."
+				},
+				{
+					"type": "values", "source": "scan", "where": { "kind": ["scan"] },
+					"items": [
+						{ "label": "Scanned", "field": "at", "format": "time" },
+						{ "label": "Through", "field": "device" },
+						{ "label": "Networks", "field": "networks", "format": "number" },
+						{ "label": "This radio's channel", "field": "own_channel", "empty": "–" }
+					]
+				},
+				{
+					"type": "bars", "title": "2.4 GHz: channels", "source": "scan", "where": { "kind": ["channel"], "band": ["2g"] },
+					"category": "channel", "series": [{ "field": "networks", "label": "Networks" }], "order": "source", "top": 24,
+					"note": "Networks on each 20 MHz channel, wider ones counted on every channel they cover."
+				},
+				{
+					"type": "bars", "title": "5 GHz: channels", "source": "scan", "where": { "kind": ["channel"], "band": ["5g"] },
+					"category": "channel", "series": [{ "field": "networks", "label": "Networks" }], "order": "source", "top": 24,
+					"note": "Networks on each 20 MHz channel, wider ones counted on every channel they cover."
+				},
+				{
+					"type": "bars", "title": "6 GHz: channels", "source": "scan", "where": { "kind": ["channel"], "band": ["6g"] },
+					"category": "channel", "series": [{ "field": "networks", "label": "Networks" }], "order": "source", "top": 24,
+					"note": "Networks on each 20 MHz channel, wider ones counted on every channel they cover."
+				},
+				{
+					"type": "table", "title": "Networks seen", "source": "scan", "where": { "kind": ["network"] },
+					"columns": [
+						{ "label": "Network", "field": "ssid", "empty": "(hidden)", "sub": { "field": "mode" } },
+						{ "label": "Channel", "field": "channel", "format": "number", "sub": { "field": "detail" } },
+						{ "label": "Signal", "field": "signal", "format": "signal" },
+						{ "label": "Security", "field": "encryption" },
+						{ "label": "BSSID", "field": "bssid" }
+					],
+					"empty": "None."
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,596 @@
+/* base: only what the pages need to work (layout that makes the controls
+   usable, states, the variables the charts read, the lines that tell rows
+   apart, a background under whatever sits over the page). Its colours are
+   the browser's system ones, light or dark by data-darkmode (set by
+   index.html's script before the page paints, core/src/theme.ts), and the
+   pages are whole and legible on them alone. A theme (a sewr-theme-*
+   package, its src/NAME.css) loads after it and gives the look: its
+   palette, radii, weights, tints; nothing a theme sets is needed to use a
+   page.
+
+   Every size base uses is a variable below, so a theme changes density,
+   type and lines in one place rather than rule by rule: spacing is
+   multiples of --space, the gap between blocks is --flow (inside an item
+   of a list, --flow-tight), dividers are --rule, state edges --edge wide.
+   The flow rules (prose, below) have no specificity, so any rule a theme
+   writes for an element wins over them. */
+:root {
+	--bg: Canvas;
+	--fg: CanvasText;
+	--muted: color-mix(in srgb, CanvasText 62%, Canvas); /* GrayText is under 4.5:1 */
+	--line: GrayText;
+	--control: GrayText;
+	--accent: LinkText;
+	--accent-fg: Canvas;
+	--panel: Canvas;
+	--success: #2e7d32;
+	--warning: #9a5b00;
+	--danger: #c62828;
+	/* the states where they aren't text (a dot, an edge, a field's border):
+	   3:1 is enough there, so a theme may set them lighter than the text's */
+	--success-mark: var(--success);
+	--warning-mark: var(--warning);
+	--danger-mark: var(--danger);
+	/* spacing: one unit; base's steps are its multiples (worked out here, on
+	   :root: a theme sets --space, --line, --accent here too, or what's
+	   derived from them, --space-2…4, --flow, --rule, --tint, keeps :root's) */
+	--space: .25rem;
+	--space-2: calc(2 * var(--space));
+	--space-3: calc(3 * var(--space));
+	--space-4: calc(4 * var(--space));
+	--pad: clamp(1rem, 3vw, 1.5rem); /* inside cards and the bars, and between cards */
+	--flow: var(--space-3); /* between the blocks of a card, a dialog, a form */
+	--flow-tight: var(--space); /* between the lines of a list's item */
+	/* lines: dividers between rows, and the edge that marks a state */
+	--rule: 1px solid var(--line);
+	/* a table's: under its head, between its rows (a theme whose tables
+	   are ruled another way than its lists sets these) */
+	--rule-head: var(--rule);
+	--rule-row: var(--rule);
+	--edge: 2px;
+	--radius: 0;
+	/* the accent behind what's current (a chosen result, a theme's marker) */
+	--tint: color-mix(in srgb, var(--accent) 15%, transparent);
+	/* type */
+	--font-body: system-ui, sans-serif;
+	--font-mono: ui-monospace, monospace;
+	--font-size: 14px; /* the body's text: em sizes follow it, rem sizes don't */
+	--text-small: .85rem; /* notes, help, footers, the log, charts' labels */
+	--text-mono: .92em; /* code inside text, relative to it */
+	--text-h1: 1.4rem;
+	--text-h2: 1.1rem;
+	--text-h3: 1rem;
+	--current-weight: bold; /* the current page's link, the chosen tab */
+	/* a row's disclosure, closed and open (content strings) */
+	--mark-closed: '▸';
+	--mark-open: '▾';
+	--indent: 1.1em; /* the marks' width; what's under a row is indented by it */
+	/* widths */
+	--page-max: 72rem; /* the page's column, and the changes bar's */
+	--field-max: 32rem; /* a form field */
+	--measure: 75ch; /* a paragraph's lines */
+	--stack-label: 7rem; /* label column of tables stacked in narrow columns */
+	/* where a card's text starts inside it (its padding and edge; base's
+	   cards have none): the bars over and under the page start theirs
+	   there too, so their text lines up with the cards' */
+	--card-inset: 0px;
+	/* theme switches (core's theme-switches.ts): what's laid out other than
+	   by CSS, one of the values listed; these are the defaults */
+	--search: dialog; /* or inline, menu */
+	--menu: list; /* or groups, flyout */
+	--chart: line; /* or area, bars: of the forms a chart allows */
+	--confirm: inline;
+	--notices: list;
+	color-scheme: light;
+}
+:root[data-darkmode="true"] {
+	--success: #4caf50;
+	--warning: #e69a28;
+	--danger: #f26966;
+	color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
+/* asides (docs/i18n.md, Kinds of text): a kind the user hasn't turned on
+   (sewr settings, Extra text; <html data-asides>, web/src/asides.ts) */
+html:not([data-asides~="explain"]) [data-aside="explain"],
+html:not([data-asides~="hint"]) [data-aside="hint"],
+html:not([data-asides~="example"]) [data-aside="example"],
+html:not([data-asides~="advice"]) [data-aside="advice"] { display: none !important; }
+/* a help core left empty (its aside hidden: aside() gives '') */
+.help:empty { display: none; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: var(--font-size)/1.5 var(--font-body); -webkit-text-size-adjust: 100%; }
+
+/* prose: text in a card, a dialog, a confirmation or a .flow is blocks
+   --flow apart (in a list's item, --flow-tight), whatever the blocks are:
+   no element keeps its own margins there. Headings' margins collapse with
+   it, so a heading sits --flow above what follows anywhere. Containers
+   laid out as grids or rows (.page, a form's fields, an item's head) space
+   by gap instead, and their children have no margins. Lists, figures, pre
+   and fieldsets have no margins of their own anywhere (first, so the flow
+   gives them theirs). */
+:where(.items, .facts, .list-input, .file-list, .chart, .diag-output, .history-lines, .search-results, fieldset) { margin: 0; }
+/* fieldsets group, unboxed */
+:where(fieldset) { border: 0; padding: 0; }
+:where(.page, .settings, .tab-panel, .fields, .field, .charts, .item-head, .changes, .changes-row) > * { margin-block: 0; }
+/* (an sr-only line first is no block: what follows it is first) */
+:where(.card, .flow, .dialog-body, .search, .search > [popover], .confirm, .nested, .card-part, .charts > *, .login-form) {
+	& > * { margin-block: 0; }
+	& > * + * { margin-top: var(--flow); }
+	& > .sr-only:first-child + * { margin-top: 0; }
+	/* a paragraph no wider than reads easily */
+	& > :where(p) { max-inline-size: var(--measure); }
+}
+:where(.page, .settings, .tab-panel) > :where(p) { max-inline-size: var(--measure); }
+:where(.items > li, .row-extra, .action-panel, .notices details > div) {
+	& > * { margin-block: 0; }
+	& > * + * { margin-top: var(--flow-tight); }
+	& > .sr-only:first-child + * { margin-top: 0; }
+}
+h1, h2, h3 { margin: 0 0 var(--flow); line-height: 1.2; }
+h1 { font-size: var(--text-h1); }
+h2 { font-size: var(--text-h2); }
+h3 { font-size: var(--text-h3); }
+.mono, code { font-family: var(--font-mono); font-size: var(--text-mono); }
+.small, .help, .field-error, .page footer { font-size: var(--text-small); }
+.muted { color: var(--muted); }
+.error, .field-error { color: var(--danger); }
+.notice { color: var(--warning); }
+
+/* controls: room enough to hit; a button's look is the browser's or the
+   theme's. A .link button (a tab is one too) is text in the accent (a
+   theme's rule for button.link wins; one for button doesn't) */
+button { font: inherit; padding: var(--space-2) var(--space-4); cursor: pointer; }
+button:disabled, button[aria-disabled="true"] { opacity: .6; cursor: default; }
+button.link { padding: var(--space) var(--space-2); border: 0; background: none; color: var(--accent); }
+/* a destructive action: its text in danger (a theme colours it its way) */
+button.danger { color: var(--danger); }
+input, select, textarea { font: inherit; width: 100%; padding: var(--space-2); }
+/* fields: an edge in --control, corners --radius, on the page's colours
+   (no specificity: a theme's rule for them wins) */
+:where(input:not([type="checkbox"], [type="radio"]), select, textarea) { border: 1px solid var(--control); border-radius: var(--radius); background: var(--bg); color: var(--fg); }
+input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--accent); }
+/* focus: a ring outside the element, in the accent, everywhere focus can go */
+:focus-visible { outline: var(--edge) solid var(--accent); outline-offset: 2px; }
+/* first in the page, out of sight until it has focus (a.skip) */
+.skip { position: absolute; top: 0; left: 0; z-index: 10; padding: var(--space-2) var(--space-3); background: var(--accent); color: var(--accent-fg); }
+.skip:not(:focus) { clip-path: inset(50%); }
+main:focus { outline: none; }
+/* out of sight, read aloud; and the page's name (the shell's h1, in the
+   header), which a theme shows by setting these back: position: static;
+   width: auto; height: auto; overflow: visible; clip-path: none;
+   white-space: normal */
+.sr-only, .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the shell: one column, the header above the page: the router's name,
+   the menu (the pages by group, always open: the skip
+   link goes past it), the session. A sidebar or a bar is a
+   theme's (ui/README.md, "Layout"); the bar's Menu toggle works here:
+   shown only in a bar, it opens and shuts the menu, its checkbox out of
+   sight (.sr-only) and its label showing focus. */
+.site-header .brand, .ext-notes { overflow-wrap: anywhere; }
+.layout:not([data-nav="bar"]) .menu-toggle { display: none; }
+[data-nav="bar"] .menu-toggle { cursor: pointer; user-select: none; }
+[data-nav="bar"] .menu-toggle:has(:focus-visible) { outline: var(--edge) solid var(--accent); outline-offset: calc(-1 * var(--edge)); }
+[data-nav="bar"] .site-header:not(:has(.menu-toggle :checked)) .menu { display: none; }
+/* the theme and look choices are short: as wide as their words */
+.session select { width: auto; }
+/* (--current-weight; no specificity, so any rule of a theme's for the
+   menu's links sets another weight too) */
+:where(.menu a[aria-current="page"]) { font-weight: var(--current-weight); }
+/* without a theme's layout (no data-nav), the header in few lines: the
+   name; Search and the session; then the pages, a group to a
+   line (its label, then its pages, wrapping between pages, never inside
+   one's name; lines tall enough to tap) */
+:where(.layout:not([data-nav])) .site-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); padding: var(--pad) var(--pad) var(--space-2); border-bottom: var(--rule); }
+:where(.layout:not([data-nav])) :is(.site-header > .menu, .site-header > .login-form) { flex: 1 1 100%; }
+:where(.layout:not([data-nav])) .menu { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
+/* the menu's lists unmarked, its groups' labels bold, in any layout */
+:where(.menu ul) { list-style: none; margin: 0; padding: 0; }
+:where(.group-label) { font-weight: bold; }
+/* (a plain div: its controls wrap one by one beside Search) */
+:where(.layout:not([data-nav])) .session { display: contents; }
+:where(.layout:not([data-nav])) .menu > ul { order: 1; flex: 1 1 100%; line-height: 2; }
+:where(.layout:not([data-nav])) .ext-notes { order: 2; flex: 1 1 100%; }
+:where(.layout:not([data-nav])) .menu-group > ul { display: inline; }
+:where(.layout:not([data-nav])) :is(.group-label, .menu-group li) { display: inline-block; margin-inline-end: var(--space-3); }
+/* --menu: groups (a <details> each) and flyout (a button each, its pages a popover) */
+.menu-group > details > summary { cursor: pointer; }
+:where(.layout:not([data-nav])) .menu-group > details { display: inline; }
+:where(.layout:not([data-nav])) .menu-group > details[open] { display: contents; }
+.menu-group > button.group-label { font: inherit; font-weight: bold; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.menu-flyout { margin: 4rem auto auto; padding: var(--pad); background: var(--bg); color: var(--fg); border: var(--rule); line-height: 2; }
+.menu-flyout li { display: block; margin: 0; }
+/* under its button, where the browser anchors a popover to what opened it */
+@supports (position-anchor: --a) {
+	.menu-flyout { margin: 0; top: anchor(bottom); left: anchor(left); position-try-fallbacks: flip-inline; }
+}
+/* the page's column is a container, so what stacks (tables, the log) does so
+   by the room it has, not by the window's width; @container main */
+.main { min-inline-size: 0; container: main / inline-size; }
+/* sign-in: the router's name, the form below it, as wide as a field (a
+   theme sizes it without undoing this) */
+:where(.login-form) { max-inline-size: var(--field-max); }
+.login-form button[aria-busy] { cursor: progress; }
+
+/* the page: cards in a column, --pad apart, at the left (as the header
+   and the notices are, however wide the window); a card unpadded, its text
+   at the page's edges and the gap alone between cards (a theme that gives
+   cards a background pads them) */
+.page { max-inline-size: var(--page-max); padding: var(--pad); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pad); }
+.card { min-inline-size: 0; }
+/* a part of a card under a line (a backup's check, the cron form) */
+.card-part { padding-top: var(--space); border-top: var(--rule); }
+.facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--space) var(--space-4); }
+.facts dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.meter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space) var(--space-2); }
+.meter meter { width: 8rem; }
+/* status: a small shape next to the text, never a coloured background */
+.dot { display: inline-block; width: .6em; height: .6em; vertical-align: .05em; background: var(--muted); }
+.dot[data-state="up"] { background: var(--success-mark); }
+.dot[data-state="warn"] { background: var(--warning-mark); }
+.dot[data-state="bad"] { background: var(--danger-mark); }
+.dot[data-state="down"] { background: transparent; box-shadow: inset 0 0 0 var(--edge) var(--muted); }
+/* busy: a ring turning, in the accent */
+.spinner { display: inline-block; width: .9em; height: .9em; vertical-align: -.1em; border: var(--edge) solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* buttons in a row, at the left (as the text above them is) */
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pre-line { white-space: pre-line; }
+/* disclosures (a details' summary, a row's toggle) by base's marks, one
+   --indent wide, for every one alike */
+details summary { cursor: pointer; list-style: none; }
+details summary::-webkit-details-marker { display: none; }
+:where(summary, .row-toggle)::before { content: var(--mark-closed); display: inline-block; width: var(--indent); }
+:where(details[open] > summary, .row-toggle[aria-expanded="true"])::before { content: var(--mark-open); }
+/* a list of disclosures: no bullets; an item without one lined up with
+   the summaries after their marks */
+.disclosures { list-style: none; padding: 0; }
+.disclosures > li:not(:has(> details)), .disclosures details > p { padding-inline-start: var(--indent); }
+.disclosures details > p { margin-block: 0 var(--space-2); }
+
+/* tables: digits all one width, so polled values don't jitter as they change */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: var(--space-2) var(--space-3) var(--space-2) 0; overflow-wrap: break-word; }
+/* addresses and command lines break anywhere rather than widen the table */
+td.addr { overflow-wrap: anywhere; }
+th { border-bottom: var(--rule-head); }
+tbody tr + tr td { border-top: var(--rule-row); }
+/* a plugin table's row in its state's tone, as the log's lines */
+tbody tr[data-state="warn"] { color: var(--warning); }
+tbody tr[data-state="bad"] { color: var(--danger); }
+/* a plugin table's sort: a heading is a button, with room kept for the
+   mark of the way it's sorted; where the table stacks (no headings), a
+   select among its controls */
+th > button.link { padding: 0; color: inherit; text-align: inherit; }
+th > button.link::after { content: ""; display: inline-block; inline-size: 1.5ch; text-align: end; }
+th[aria-sort="ascending"] > button.link::after { content: "↑" / ""; }
+th[aria-sort="descending"] > button.link::after { content: "↓" / ""; }
+.controls > .table-sort { display: none; }
+/* a wide table scrolls inside its card */
+.table-scroll { overflow-x: auto; }
+/* plugin pages' tables: long values (messages, command lines, URLs; a
+   column's: data-cell="long") wrap anywhere rather than widen the card,
+   and take the squeeze; a short column's (times, levels, numbers), a
+   sort's heading with its mark and a row's buttons are kept whole */
+.table-scroll td:not([data-cell="short"]) { overflow-wrap: anywhere; }
+.table-scroll :is(td[data-cell="short"], th > button.link, td > .actions) { white-space: nowrap; }
+.table-scroll td > .actions { flex-wrap: nowrap; }
+/* what a row's buttons say under it (a confirmation): the table's width, one row with it */
+tbody tr[data-below] td { border-top: 0; padding-top: 0; }
+
+/* lists of things (keys, logins, services, packages, a form's rows): an
+   item a line, a line between items and around the list; an item's head
+   is its name and, at the end, its buttons */
+.items { list-style: none; padding: 0; }
+.items > li { padding-block: var(--space-2); border-top: var(--rule); overflow-wrap: anywhere; }
+.items > li:last-child { border-bottom: var(--rule); }
+.item-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space) var(--space-3); }
+.item-head > .muted { min-inline-size: 0; }
+.item-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+.items > li[data-disabled] .item-head strong, .items > li[data-disabled] .cron-line { color: var(--muted); }
+
+/* the controls above a list or a log: a search box and choices; a page's
+   own (a plugin page's inputs, between its cards) start and end where the
+   cards' text does */
+.controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+:is(.page, .tab-panel) > .controls { padding-inline: var(--card-inset); }
+.controls > input { flex: 1 1 14rem; width: auto; min-inline-size: 0; }
+.controls select { width: auto; min-inline-size: 0; white-space: nowrap; }
+.controls > label { align-self: center; }
+.controls > .field-error { flex-basis: 100%; }
+
+/* a banner under the header (leaving with unsaved edits or an apply) */
+.offline, .notices { padding-inline: calc(var(--pad) + var(--card-inset)); border-bottom: var(--rule); }
+/* the notices stay in sight at the top as the page scrolls (over its
+   charts' tips; under a theme's header that opens over the page); open,
+   they take at most half the window, scrolling in it */
+.notices { position: sticky; top: 0; z-index: 2; background: var(--bg); max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
+.offline { margin: 0; padding-block: var(--space-2); color: var(--warning); }
+/* the notices (notices.tsx), under the header: their details, its summary
+   the most urgent's line, the same shut or open; open, that notice's
+   detail and actions under it, then the rest, a line between them; the
+   summary's mark hung in the padding before it (its glyph at its right,
+   and never wider than the padding, which clips: the notices scroll), so its text and
+   what's under it start where the cards' text does */
+.notices summary, .notices details > :is(p, div) { margin: 0; padding-block: var(--space-2); }
+.notices summary::before { width: min(var(--indent), var(--pad)); margin-inline-start: calc(-1 * min(var(--indent), var(--pad))); padding-inline-end: var(--space-2); text-align: right; box-sizing: border-box; }
+.notices .items > li:last-child { border-bottom: 0; }
+/* (the notices' lines: not a confirmation's state in one; :where, so a
+   theme's .notices summary > span is enough to colour the line its way) */
+.notices :where(summary > span, .items > li > p)[data-state="warn"] { color: var(--warning); }
+.notices :where(summary > span, .items > li > p)[data-state="bad"] { color: var(--danger); }
+.notices :where(summary > span, .items > li > p)[data-state="ok"] { color: var(--success); }
+/* --notices: toast: the notices in the window's lower corner, above the
+   changes bar (.notice-corner, a manual popover: over the page, out of its
+   layout), each new one a .toast above them a while (a button opening
+   their details) */
+.notice-corner { inset: auto var(--pad) calc(var(--pad) + var(--bar-height, 0px)) auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible;
+	display: grid; gap: var(--space-2); justify-items: end; width: min(28rem, calc(100vw - 2 * var(--pad))); }
+.notice-corner:not(:popover-open) { display: none; }
+/* (not over a modal dialog, whose page behind it is inert: back when it closes) */
+:root:has(dialog:modal) .notice-corner { display: none; }
+.notices[data-place="toast"] { position: static; inline-size: 100%; padding-inline: var(--pad); border: var(--rule); max-height: 60dvh; }
+.toasts { display: grid; gap: var(--space-2); inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.toast { display: block; inline-size: 100%; text-align: start; padding: var(--space-2) var(--space-3); color: var(--fg); background: var(--bg); border: var(--rule); border-inline-start: var(--edge) solid var(--line); border-radius: var(--radius); overflow-wrap: anywhere; }
+.toast[data-state="warn"] { border-inline-start-color: var(--warning-mark); }
+.toast[data-state="bad"] { border-inline-start-color: var(--danger-mark); }
+.toast[data-state="ok"] { border-inline-start-color: var(--success-mark); }
+@media (prefers-reduced-motion: no-preference) {
+	.toast { animation: toast-in 0.2s ease-out; }
+	@keyframes toast-in { from { opacity: 0; translate: 0 0.5rem; } }
+}
+
+/* a confirmation (role alertdialog): on the panel, no edge of its own;
+   its state's mark (warn or bad) for the changes bar's edge and a theme's */
+.confirm { --confirm-edge: var(--warning-mark); padding: var(--space-3); background: var(--panel); }
+.confirm[data-state="bad"] { --confirm-edge: var(--danger-mark); }
+.confirm .actions { align-items: center; }
+
+/* pending changes: a bar at the bottom of the window; what's scrolled
+   to stays above it (--bar-height: set by the bar) */
+html { scroll-padding-bottom: var(--bar-height, 0px); }
+.changes { position: sticky; bottom: 0; padding: var(--space-3) calc(var(--pad) + var(--card-inset)); background: var(--panel); border-top: var(--rule); }
+.changes[data-phase="confirming"], .changes[data-phase="waiting"] { border-top-color: var(--warning-mark); }
+.changes[data-phase="rolled-back"], .changes[data-phase="failed"] { border-top-color: var(--danger-mark); }
+.changes[data-phase="applied"] { border-top-color: var(--success-mark); }
+/* the bar's row: what it says, its notes under that (a line each), the
+   buttons at the end beside both */
+.changes-row { max-inline-size: var(--page-max); display: grid; grid-template: "says actions" auto "notes actions" auto / minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-4); }
+.changes-row > p { grid-area: says; }
+.changes-row > .changes-notes { grid-area: notes; list-style: none; padding: 0; margin-top: var(--flow-tight); }
+.changes-row > .actions { grid-area: actions; }
+/* the confirmation's: the text, then the buttons at the end */
+.changes .confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.changes .confirm p { flex: 1 1 20rem; }
+.change-list { max-inline-size: var(--page-max); max-height: 40vh; overflow: auto; margin: var(--space-3) 0 0; }
+.change-list > li { padding-block: var(--space); }
+/* the bar's confirmation sits above it: nothing in the bar moves, so it's
+   never where the button that asked for it was; its edge is on top */
+.changes .confirm { position: absolute; left: 0; right: 0; bottom: 100%; padding: var(--space-3) var(--pad); border-top: var(--edge) solid var(--confirm-edge); }
+.changes .confirm > * { margin: 0; }
+
+/* settings forms: cards --pad apart; a card's fields a column */
+.settings, .tab-panel { display: grid; gap: var(--pad); min-inline-size: 0; }
+fieldset { min-inline-size: 0; }
+fieldset.fields { display: grid; gap: var(--space-4); }
+/* a row's fields folded into a group (form.tsx) */
+.field-group > div { display: grid; gap: var(--space-4); padding-block-start: var(--space-4); }
+fieldset:disabled { opacity: .75; }
+.field { display: grid; gap: var(--space); max-inline-size: var(--field-max); }
+.field [aria-invalid] { border-color: var(--danger-mark); }
+.field-flag label, .choices label, .inline-label { display: flex; align-items: center; gap: var(--space-2); }
+.field ul.field-error { padding-inline-start: 1.1rem; }
+.field textarea { resize: vertical; min-height: 5rem; font-family: var(--font-mono); font-size: var(--text-small); overflow-wrap: anywhere; }
+/* a list of some of the choices: checkboxes */
+.field-choices legend { padding: 0; margin-bottom: var(--space); }
+.choices { display: flex; flex-wrap: wrap; gap: var(--space) var(--space-4); }
+.choices input { margin: 0; }
+.field-choices [aria-invalid] { outline: var(--edge) solid var(--danger-mark); }
+.secret, .with-action, .list-input li { display: flex; gap: var(--space); align-items: center; }
+.secret input, .with-action input, .list-input input { flex: 1; min-inline-size: 0; }
+.list-input { list-style: none; padding: 0; display: grid; gap: var(--space); }
+/* repeated sections: a line per row, opened to edit it; what's under a
+   row's head is indented by the disclosure's width */
+/* a plain line of text, not a button's box */
+.row-toggle { border: 0; border-radius: 0; background: none; color: var(--fg); flex: 1; min-inline-size: 0; text-align: left; padding: var(--space) 0; overflow-wrap: anywhere; }
+.row-toggle:disabled { opacity: 1; }
+.row[data-removed] .row-toggle strong { text-decoration: line-through; color: var(--muted); }
+.row > :not(.item-head) { margin-inline-start: var(--indent); }
+.row > .fields { padding-block: var(--space-2) var(--space-3); }
+/* another section's rows in a row's (a protocol's child list: a tunnel's peers) */
+.row > .nested { padding-inline-start: var(--space-3); border-inline-start: var(--edge) solid var(--line); }
+/* a row button's panel (a package protocol's: an export, an import) */
+.action-panel { min-inline-size: 0; }
+.action-panel ul { padding-inline-start: var(--indent); }
+.proto-text { font-family: var(--font-mono); font-size: var(--text-small); white-space: pre; overflow-x: auto; resize: vertical; }
+.proto-qr { width: min(100%, 18rem); height: auto; }
+/* tabs of one settings form (firewall), of a plugin page: text in a row,
+   as the menu's, the chosen one bold as the current page's is, a line
+   under them */
+.tabs { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--rule); line-height: 2; }
+.tabs button { padding: 0; border-radius: 0; }
+/* (a button's specificity and no more, after base's font: inherit: any
+   rule of a theme's for the tabs' buttons sets another weight) */
+:where(.tabs) button:where([aria-selected="true"]) { font-weight: var(--current-weight); }
+/* a page's tab bar full bleed: from the page's column's left edge to its
+   right (100cqi, main's width, past the page's max width: out of the
+   page's one track, which stays the page's width), its tabs at the
+   page's text; the first thing on the page, at the top too, a little
+   below what's above it */
+.page > .tabs { width: 100cqi; margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); }
+.page > .tabs:first-child { margin-top: calc(-1 * var(--pad)); padding-top: var(--space-2); }
+.tab-panel[hidden] { display: none; }
+
+/* diagnostics, job output */
+.diag-output { padding: var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.package-output { max-height: 24rem; overflow-y: auto; }
+/* job output read as it comes (role="log"): each part is its own span */
+.package-output span { white-space: pre-wrap; }
+.history-lines { list-style: none; padding: 0; white-space: pre-wrap; }
+.file-list { list-style: none; padding: 0; overflow-wrap: anywhere; display: grid; gap: var(--space); font-size: var(--text-small); }
+.service-state { display: inline-flex; align-items: center; gap: var(--space); }
+.cron-fields, .order-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: var(--space-2); max-inline-size: var(--field-max); align-items: start; }
+:is(.cron-fields, .order-fields) .field input { min-inline-size: 0; }
+/* packages */
+.package-pick { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.package-pick input { flex: none; }
+.package-picks { align-items: center; gap: var(--space-2) var(--space-4); }
+
+/* charts (chart.tsx): series colours, light and dark steps of the same
+   eight hues, in a fixed order (checked for colour-blind separation; a few
+   light steps are under 3:1 on cards, so every chart has its values as a
+   table too) */
+:root {
+	--series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
+	--series-5: #e87ba4; --series-6: #008300; --series-7: #6250d6; --series-8: #e34948;
+}
+:root[data-darkmode="true"] {
+	--series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+	--series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+}
+.chart { display: grid; gap: var(--space); min-inline-size: 0; }
+.chart-plot { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space) var(--space-2); }
+.chart-y { display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: .75rem; color: var(--muted); line-height: 1; white-space: nowrap; min-inline-size: 2.5rem; }
+.chart-area { position: relative; touch-action: pan-y; min-inline-size: 0; }
+.chart-area svg { display: block; width: 100%; overflow: visible; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dots { fill: none; stroke-width: 6; stroke-linecap: round; }
+.chart-fill { stroke: none; fill-opacity: .3; }
+.chart-bars { stroke: none; }
+.chart-x { display: flex; justify-content: space-between; }
+.chart-crosshair { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); pointer-events: none; }
+.chart-tip { position: absolute; top: 0; z-index: 1; pointer-events: none; white-space: nowrap; background: var(--bg); border: var(--rule); padding: var(--space) var(--space-2); font-size: var(--text-small); margin: 0 var(--space-2); }
+.chart-key { display: inline-block; width: .9rem; height: 3px; vertical-align: middle; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--space) var(--space-4); font-size: var(--text-small); }
+/* flows (flow.tsx): a sankey, labels over it in HTML */
+.flow-chart { display: grid; gap: var(--space); min-inline-size: 0; margin: 0; }
+.flow-heads { display: flex; justify-content: space-between; gap: var(--space-2); }
+.flow-plot { position: relative; min-inline-size: 0; }
+.flow-plot svg { display: block; width: 100%; height: 100%; }
+.flow-band { fill-opacity: .35; }
+.flow-label { position: absolute; transform: translateY(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* the Overview's tiles (tiles.tsx): a value, its trend, a link to its chart */
+.tiles { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.tile { display: grid; gap: var(--space); color: inherit; text-decoration: none; min-inline-size: 0; }
+.tile:hover .tile-title { text-decoration: underline; }
+.tile-title { color: var(--muted); font-size: var(--text-small); }
+.tile-value { font-variant-numeric: tabular-nums; }
+.sparkline { display: block; width: 100%; overflow: visible; }
+.charts { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+/* charts' values as a table (the text alternative) */
+.chart-data { font-size: var(--text-small); }
+.chart-data table { margin-top: var(--space); }
+.chart-data tbody th { color: var(--fg); font-weight: 400; border-bottom: 0; }
+.chart-data tbody tr + tr th { border-top: var(--rule-row); }
+/* bars by category (bars.tsx): a row per category, its label, bars and
+   values in columns lined up across rows (subgrid); a series' bars one
+   under another, or end to end when they're parts of one whole */
+.bar-chart { display: grid; gap: var(--space); min-inline-size: 0; margin: 0; font-size: var(--text-small); }
+.bar-chart > [role="list"] { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr) fit-content(40%); gap: var(--space) var(--space-2); align-items: center; }
+.bar-chart [role="listitem"] { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; overflow-wrap: anywhere; }
+.bar-chart [role="listitem"] > :nth-child(2), .bar-chart [role="listitem"] > :nth-child(3) { display: grid; grid-auto-rows: minmax(1lh, auto); align-items: center; }
+.bar-chart [role="listitem"] > :nth-child(3) > span { white-space: nowrap; }
+.bar-chart[data-kind="parts"] [role="listitem"] > :nth-child(2) { display: flex; }
+.bar-chart .bar[data-state="empty"] { visibility: hidden; }
+.bar-chart[data-kind="parts"] .bar[data-state="empty"] { display: none; }
+.channel-bars { display: grid; gap: var(--space); }
+.channel-bar { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 7rem; gap: var(--space-2); align-items: center; font-size: var(--text-small); }
+.channel-bar .bar, .bar-chart .bar { height: .7rem; background: var(--series-1); min-inline-size: 1px; width: var(--value, auto); }
+.channel-bar .bar[data-state="empty"] { visibility: hidden; }
+.channel-bar[data-own] .bar { background: var(--series-2); }
+
+/* dialogs (the search, a job's output): a box at the top, over a dimmed page */
+.dialog { width: min(36rem, calc(100vw - 2rem)); max-height: min(32rem, calc(100dvh - 4rem)); margin-top: 4rem; padding: 0; color: var(--fg); background: var(--bg); border: var(--rule); }
+.job-dialog { max-height: calc(100dvh - 4rem); width: min(48rem, calc(100vw - 2rem)); }
+.dialog::backdrop { background: color-mix(in srgb, CanvasText 30%, transparent); }
+.dialog-body { padding: var(--pad); --flow: var(--space-2); }
+/* --confirm: dialog: the confirmation, as it is in place, in a modal
+   dialog (confirm.tsx); where it was asked (a stacked table's cell) moves
+   it nowhere */
+dialog.dialog.confirm-dialog[open] > div.confirm[data-state] { margin: 0; padding: var(--pad); clear: none; }
+/* the search (search-list.tsx): one listbox of groups by kind, each
+   headed by its .group-label; an option's title, the words found marked,
+   over where it is */
+.search { display: block; }
+.search-results { overflow-y: auto; max-height: min(22rem, calc(100dvh - 14rem)); }
+.search-group > .group-label { padding: var(--space-2) var(--space-2) var(--space); color: var(--muted); font-size: var(--text-small); }
+.search-group + .search-group { border-top: var(--rule); }
+.search-results [role="option"] { display: grid; padding: var(--space-2); cursor: pointer; overflow-wrap: anywhere; }
+.search-results [aria-selected="true"] { background: var(--tint); outline: var(--edge) solid var(--accent); outline-offset: calc(-1 * var(--edge)); }
+.search-title mark { background: none; color: inherit; font-weight: bold; }
+.search-crumb { color: var(--muted); font-size: var(--text-small); }
+/* in the menu (--search: menu): the results in place of its list while there's a query */
+.menu:has(> .search[data-place="menu"] input:not(:placeholder-shown)) > ul { display: none; }
+.search[data-place="menu"] .search-results { max-height: none; }
+/* on the tint, grey may be too faint: the text's colour */
+.search-results [aria-selected="true"] .search-crumb { color: inherit; }
+/* inline (--search: inline): the results in a popover under the field, as
+   wide as a dialog; where anchors aren't supported, at the top of the
+   window like the dialog */
+.search > [popover] { width: min(36rem, calc(100vw - 2rem)); margin: 4rem auto auto; padding: var(--pad); color: var(--fg); background: var(--bg); border: var(--rule); }
+@supports (position-anchor: --a) {
+	.search:has(> [popover]) { anchor-name: --search; }
+	.search > [popover] { position-anchor: --search; inset: auto; top: anchor(bottom); left: anchor(left); margin: var(--space) 0 0; position-try-fallbacks: flip-inline; }
+}
+
+/* a narrow page column (a phone, or a narrow window beside a sidebar):
+   by the room the page has, never the window's width. Tables stack into
+   label: value lines, the log's message goes under its time, bars of
+   buttons start at the left and a confirmation's buttons share its width,
+   the changes bar's notes are kept short enough that the page above stays
+   usable */
+@container main (max-width: 40rem) {
+	/* each row a card of label: value lines, a line between rows; the
+	   label floats in the cell's padding, and flow-root makes the cell as
+	   tall as a label that wraps; a cell without a label (actions), or a
+	   confirmation in one, takes the whole width */
+	td, th { overflow-wrap: anywhere; }
+	table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; }
+	table.stack thead { display: none; }
+	.controls > .table-sort { display: flex; }
+	table.stack tr { padding: var(--space-2) 0; }
+	table.stack td { padding: var(--space) 0; border: 0; }
+	table.stack tbody tr + tr { border-top: var(--rule-row); }
+	table.stack tbody tr[data-below] { border-top: 0; padding-top: 0; }
+	table.stack td[data-cell="short"] { white-space: normal; }
+	table.stack td[data-label]:not([data-label=""]) { display: flow-root; padding-inline-start: calc(var(--stack-label) + var(--space-3)); }
+	table.stack td[data-label]:not([data-label=""])::before { content: attr(data-label); float: left; width: var(--stack-label); margin-inline-start: calc(-1 * (var(--stack-label) + var(--space-3))); }
+	table.stack td:empty { display: none; }
+	table.stack td[data-label]:not([data-label=""]) .confirm { clear: both; margin-inline-start: calc(-1 * (var(--stack-label) + var(--space-3))); }
+	.with-action { flex-wrap: wrap; }
+	/* a confirmation's buttons: Cancel and the action side by side, each
+	   at least half the width, so neither is a small target */
+	.confirm .actions button { flex: 1 1 8rem; }
+	.confirm .actions > .muted { flex-basis: 100%; }
+	.changes-row { grid-template: "says" "notes" "actions" / minmax(0, 1fr); }
+	.changes-row > .actions { margin-top: var(--space-2); }
+	.changes-notes { max-height: 40dvh; overflow-y: auto; }
+	.change-list { max-height: 30dvh; }
+	.channel-bar { grid-template-columns: 2.5rem minmax(0, 1fr) 5.5rem; }
+}
+
+/* a select's open list, where a theme opts in to drawing it (ui/README.md,
+   "Selects"): as wide as the field, no tick (the chosen one is marked by
+   the theme), focus inside an option's edge */
+@supports (appearance: base-select) {
+	::picker(select) { min-inline-size: anchor-size(width); }
+	option::checkmark { display: none; }
+	option:focus-visible { outline-offset: calc(-1 * var(--edge)); }
+}
+
+/* what CSS can only learn from the device or the person, not the layout:
+   motion kept to a minimum when asked; iOS zooms into a field with text
+   under 16px when it gets focus; on paper, no menu, toggle or notices' list
+   (their summary, the most urgent, stays),
+   whatever a theme's layout shows (important: over a theme's display) */
+@media (prefers-reduced-motion: reduce) {
+	.spinner { animation-duration: 2.4s; }
+}
+@media (pointer: coarse) {
+	input, select, textarea { font-size: 16px; }
+}
+@media print {
+	.menu, .menu-toggle, .notices details > :not(summary) { display: none !important; }
+}

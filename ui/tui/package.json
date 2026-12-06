@@ -1,0 +1,53 @@
+{
+	"name": "sewr",
+	"version": "0.1.1",
+	"description": "Terminal client for OpenWrt routers running sewr: every page of its web UI, over ubus",
+	"license": "MIT",
+	"type": "module",
+	"keywords": [
+		"openwrt",
+		"router",
+		"ubus",
+		"uci",
+		"tui",
+		"terminal",
+		"cli"
+	],
+	"homepage": "https://github.com/mmmeon/sewr#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/mmmeon/sewr.git",
+		"directory": "ui/tui"
+	},
+	"bugs": "https://github.com/mmmeon/sewr/issues",
+	"bin": {
+		"sewr": "dist/sewr.mjs"
+	},
+	"files": [
+		"dist/sewr.mjs",
+		"dist/sewr-main.mjs",
+		"dist/undici.mjs",
+		"README.md",
+		"LICENSE"
+	],
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"build": "node build.ts",
+		"prepack": "node build.ts",
+		"sea": "node sea.ts",
+		"start": "node build.ts && node dist/sewr.mjs"
+	},
+	"devDependencies": {
+		"@sewr/core": "workspace:*",
+		"@types/react": "^19.3.0",
+		"esbuild": "^0.28.2",
+		"ink": "^8.0.0",
+		"postject": "1.0.0-alpha.6",
+		"react": "^19.3.0",
+		"string-width": "^8.3.0",
+		"undici": "^8.11.2",
+		"wrap-ansi": "^10.0.2"
+	}
+}

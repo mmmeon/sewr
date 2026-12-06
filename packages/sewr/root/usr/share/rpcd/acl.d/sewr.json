@@ -1,0 +1,261 @@
+{
+	"sewr": {
+		"description": "Router status, the system log, notices and extensions, and the login's own sewr preferences, changed too (read). A notice about the root password, initramfs, firmware or packages needs that group's grant as well; one about an apply a reboot or rpcd restart left unconfirmed needs sewr pending's, and who made it sewr history's too. Another login's preferences are never read.",
+		"read": {
+			"ubus": {
+				"system": [ "board", "info" ],
+				"network.interface": [ "dump" ],
+				"network.device": [ "status" ],
+				"iwinfo": [ "devices", "info", "assoclist" ],
+				"dhcp": [ "ipv4leases", "ipv6leases" ],
+				"log": [ "read" ],
+				"file": [ "read" ],
+				"session": [ "access", "destroy" ],
+				"sewr-ext": [ "list", "get", "guards" ],
+				"sewr": [ "info", "drift", "notices", "prefs", "prefs_set" ]
+			},
+			"file": {
+				"/tmp/dhcp.leases": [ "read" ]
+			}
+		}
+	},
+	"sewr-settings": {
+		"description": "Router configuration, secrets included (read); changing it, applied with rollback (write, root-equivalent). It covers network, wireless, dhcp, firewall (with its custom rules' files), system, dropbear and uhttpd. rpcd grants uci per config, so a secret is only masked on screen. uhttpd's settings choose what the web server runs as root.",
+		"read": {
+			"ubus": {
+				"uci": [ "get", "changes" ],
+				"sewr": [ "pending", "committed" ],
+				"iwinfo": [ "info", "freqlist", "txpowerlist", "countrylist" ],
+				"network": [ "get_proto_handlers" ],
+				"sewr-system": [ "leds", "cert" ],
+				"sewr-firewall": [ "include", "check" ]
+			},
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "dropbear", "uhttpd" ]
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "set", "add", "delete", "order", "revert" ],
+				"sewr": [ "apply", "confirm", "rollback", "drift_seen" ],
+				"sewr-firewall": [ "write_include", "check_include" ]
+			},
+			"uci": [ "network", "wireless", "dhcp", "firewall", "system", "dropbear", "uhttpd" ]
+		}
+	},
+	"sewr-interfaces": {
+		"description": "Restarting a network interface at once, without rollback (write).",
+		"write": {
+			"ubus": {
+				"network.interface": [ "up", "down" ]
+			}
+		}
+	},
+	"sewr-diag": {
+		"description": "Ping, traceroute and nslookup: the tools available (read); running one (write). The commands are fixed and the targets checked.",
+		"read": {
+			"ubus": {
+				"sewr-diag": [ "tools" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-diag": [ "run" ]
+			}
+		}
+	},
+	"sewr-admin": {
+		"description": "SSH keys, system users and HTTP logins (read); keys, passwords, the HTTPS certificate, HTTP logins (write, root-equivalent). The read also lists the system users and the web server's HTTP authentication users, never a password or hash; the write sets root's and normal users' passwords. A key's command= option may hold a secret, which isn't masked. Using a new certificate or HTTP authentication file also needs sewr-settings' write grant.",
+		"read": {
+			"ubus": {
+				"sewr-system": [ "keys", "users", "web_auth" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-system": [ "add_key", "remove_key", "set_key_options", "set_password", "set_user_password", "lock_user", "cert_paths", "upload_cert", "write_web_auth" ]
+			}
+		}
+	},
+	"sewr-logins": {
+		"description": "Logins and ACL groups, never passwords (read); adding, changing and removing logins (write, root-equivalent). Changes take effect at once. Granting groups grants whatever any group gives, * included.",
+		"read": {
+			"ubus": {
+				"sewr-logins": [ "list" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-logins": [ "set", "remove" ]
+			}
+		}
+	},
+	"sewr-backup": {
+		"description": "Reset and upload state, the packages' list, flash (read); restore, factory reset, forgetting the list (write, root-equivalent). A restore rewrites /etc, /etc/shadow and /etc/rc.local included, and, once confirmed, the backup's files outside it, then reboots. Making and downloading a backup or a flash partition is private-sewr-secret-backup's.",
+		"read": {
+			"ubus": {
+				"sewr-backup": [ "upload_info", "reset_info", "package_list", "flash_list" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-backup": [ "upload", "discard", "check_upload", "restore", "factory_reset", "forget_package_list" ]
+			}
+		}
+	},
+	"private-sewr-secret-backup": {
+		"description": "Making and downloading backups and flash partitions, which hold the router's secrets (read); the list of extra files kept (write). Private: sewr* doesn't match it.",
+		"read": {
+			"ubus": {
+				"sewr-backup": [ "backup", "backup_read", "backup_discard", "keep", "flash_read" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-backup": [ "set_keep" ]
+			}
+		}
+	},
+	"sewr-firmware": {
+		"description": "Upgrade state and upload limits (read); uploading, checking and flashing firmware (write, root-equivalent). The image is checked again right before flashing.",
+		"read": {
+			"ubus": {
+				"sewr-firmware": [ "info", "upload_info", "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-firmware": [ "upload", "check_upload", "upgrade", "discard", "config_upload", "check_config", "discard_config" ]
+			}
+		}
+	},
+	"sewr-services": {
+		"description": "Init scripts' state and start order (read); any action on any of them at once, and changing their start order (write). Actions have no rollback and can cut the client off: stopping uhttpd, rpcd or network does. The order is the script's START= or STOP= line and its /etc/rc.d links; write also puts a package's new script (.apk-new) in place of the old one. A plain script's stop or start does whatever it does: umount's stop unmounts the file systems. rpcd can't narrow the scripts or actions.",
+		"read": {
+			"ubus": {
+				"rc": [ "list" ],
+				"sewr-system": [ "startup" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"rc": [ "init" ],
+				"sewr-system": [ "set_order", "use_new_script" ]
+			}
+		}
+	},
+	"private-sewr-secret-cron": {
+		"description": "Every user's scheduled tasks, which may hold secrets (read); changing them (write, root-equivalent). Private: sewr* doesn't match it. Tasks run as root or as their users.",
+		"read": {
+			"ubus": {
+				"sewr-cron": [ "users", "crontab" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-cron": [ "set_crontab" ]
+			}
+		}
+	},
+	"private-sewr-secret-rclocal": {
+		"description": "The boot script /etc/rc.local, which may hold secrets (read); changing it (write, root-equivalent). Private: sewr* doesn't match it. It runs as root at the end of every boot.",
+		"read": {
+			"ubus": {
+				"sewr-system": [ "rc_local" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-system": [ "set_rc_local" ]
+			}
+		}
+	},
+	"private-sewr-secret-history": {
+		"description": "Past applies with old and new values, secrets included (read). Private: sewr* doesn't match it. Undoing an apply needs sewr-settings' write grant.",
+		"read": {
+			"ubus": {
+				"sewr": [ "history" ]
+			}
+		}
+	},
+	"sewr-packages": {
+		"description": "Packages, upgrades, searches, the last job's output (read); installing, removing, upgrading, downloading (write, root-equivalent). The read covers LuCI's translations for a package. Installing runs the package's scripts as root; a download reaches any address the router can, and becomes an upload. The feeds are private-sewr-secret-feeds'.",
+		"read": {
+			"ubus": {
+				"sewr-packages": [ "list", "upgradable", "search", "info", "translations", "job", "upload_info" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-packages": [ "start", "stop", "upload", "fetch", "check_upload", "discard" ]
+			}
+		}
+	},
+	"private-sewr-secret-feeds": {
+		"description": "Package feeds, whose addresses may hold credentials (read); editing them (write, root-equivalent with sewr-packages' write). Private: sewr* doesn't match it.",
+		"read": {
+			"ubus": {
+				"sewr-packages": [ "feeds" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"sewr-packages": [ "set_feed" ]
+			}
+		}
+	},
+	"sewr-packages-untrusted": {
+		"description": "Installing an uploaded package no trusted key signed (write, root-equivalent). Nothing checks where it comes from. The upload itself needs sewr-packages' write grant.",
+		"write": {
+			"ubus": {
+				"sewr-packages": [ "start_untrusted" ]
+			}
+		}
+	},
+	"sewr-monitor": {
+		"description": "Live statistics and their last 10 minutes, routing tables, conntrack helpers and the kernel log (read).",
+		"read": {
+			"ubus": {
+				"sewr-monitor": [ "stats", "history", "routes", "tables", "policy", "helpers", "dmesg" ]
+			}
+		}
+	},
+	"private-sewr-watch-processes": {
+		"description": "Every process with its owner and command line, which may hold secrets (read). Private: sewr* doesn't match it. What looks like a password, token or key is masked, not every secret.",
+		"read": {
+			"ubus": {
+				"sewr-monitor": [ "processes" ]
+			}
+		}
+	},
+	"sewr-kill": {
+		"description": "Ending or killing a process at once (write, root-equivalent). Never pid 1, kernel threads or rpcd itself; uhttpd, procd, ubusd, netifd and dropbear only when forced. Killing dropbear or uhttpd locks you out.",
+		"write": {
+			"ubus": {
+				"sewr-monitor": [ "kill" ]
+			}
+		}
+	},
+	"private-sewr-watch-hosts": {
+		"description": "Neighbour and connection tables: every LAN device and whom it talks to (read). Private: sewr* doesn't match it.",
+		"read": {
+			"ubus": {
+				"sewr-monitor": [ "neighbours", "conntrack" ]
+			}
+		}
+	},
+	"sewr-scan": {
+		"description": "Scanning for Wi-Fi networks, which can disconnect a radio's clients (write). While a scan runs, for seconds, rpcd answers nothing else. One scan at a time, at most one per 30 s.",
+		"write": {
+			"ubus": {
+				"sewr-monitor": [ "scan" ]
+			}
+		}
+	},
+	"sewr-reboot": {
+		"description": "Restarting the router at once, without rollback (write).",
+		"write": {
+			"ubus": {
+				"system": [ "reboot" ]
+			}
+		}
+	}
+}

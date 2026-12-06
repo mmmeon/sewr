@@ -1,0 +1,84 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "example-sewr",
+	"package": "sewr-app-example",
+	"source": "root/usr/share/rpcd/ucode/example-sewr",
+	"description": "The router's clock, and setting it now from the NTP servers of the system config (busybox ntpd, once).",
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." }
+	},
+	"methods": {
+		"status": {
+			"description": "The router's time, whether NTP keeps it, the servers sync would ask, and whether a sync runs.",
+			"acl": [ { "group": "example-sewr", "access": "read" } ],
+			"stability": "experimental",
+			"stability_note": "A template's object: copy it under your own name.",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "now", "enabled", "servers", "syncing" ],
+				"additionalProperties": false,
+				"properties": {
+					"now": { "type": "integer", "description": "The router's clock, epoch seconds." },
+					"enabled": { "type": "boolean", "description": "The system config has its ntp section (a timeserver) and its enabled isn't 0: sysntpd keeps the clock." },
+					"servers": {
+						"type": "array",
+						"maxItems": 8,
+						"items": { "type": "string", "pattern": "^[A-Za-z0-9_:][A-Za-z0-9_.:-]{0,252}$" },
+						"description": "system.ntp.server, those that are a host name or an address, at most 8."
+					},
+					"syncing": { "type": "boolean", "description": "A sync runs (sync answers busy)." }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": []
+		},
+		"sync": {
+			"description": "Asks the servers once (ntpd -n -q), which sets the clock from their answers. Takes up to 10 s. OK means ntpd ended and a server answered with its time; ntpd says no more than that (an offset ntpd slews rather than steps leaves no other trace).",
+			"acl": [ { "group": "example-sewr", "access": "write" } ],
+			"stability": "experimental",
+			"stability_note": "A template's object: copy it under your own name.",
+			"effects": [ "changes" ],
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"anyOf": [
+					{
+						"title": "answered",
+						"type": "object",
+						"required": [ "now" ],
+						"additionalProperties": false,
+						"properties": { "now": { "type": "integer", "description": "The router's clock after it, epoch seconds." } }
+					},
+					{
+						"title": "no_servers",
+						"description": "The system config names no NTP server: nothing run.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "no_servers" } }
+					},
+					{
+						"title": "busy",
+						"description": "A sync runs: nothing run; try again when it has ended.",
+						"type": "object",
+						"required": [ "refused", "what" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+					}
+				]
+			},
+			"statuses": [
+				{ "status": 7, "name": "TIMEOUT", "when": "no server answered with its time within ntpd's 10 s (none answered, or only unsynced ones): the clock not set, and nothing runs on; try again" },
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "no /usr/sbin/ntpd" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "ntpd couldn't be run, or exited with an error (logged)" }
+			],
+			"refused": [
+				{ "code": "no_servers", "when": "the system config names no NTP server" },
+				{ "code": "busy", "when": "a sync runs (what: command)" }
+			],
+			"errors": [],
+			"notes": [ "One sync at a time, for the whole router. sysntpd, which keeps the clock afterwards, is left alone." ]
+		}
+	}
+}

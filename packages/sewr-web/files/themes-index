@@ -1,0 +1,25 @@
+#!/bin/sh
+# The web UI's list of installed themes, /www/ui/themes/index.json: each
+# theme's listing (NAME.json, next to its NAME.css) by name. Run by every
+# sewr-theme-* package's install and removal (sewr.mk), under
+# IPKG_INSTROOT in an image build, and by a dev container's setup; gone
+# with the last theme (the web UI then runs on base alone).
+#
+#   themes-index [ROOT]    ROOT: the root it's installed under ($IPKG_INSTROOT)
+
+d="${1-$IPKG_INSTROOT}/www/ui/themes"
+[ -d "$d" ] || exit 0
+l=
+for f in "$d"/*.json; do
+	n=${f##*/}
+	n=${n%.json}
+	[ "$n" != index ] && [ -f "$d/$n.css" ] || continue
+	l="$l${l:+,}\"$n\":$(cat "$f")"
+done
+if [ -n "$l" ]; then
+	printf '{%s}\n' "$l" > "$d/index.json.new" && mv "$d/index.json.new" "$d/index.json"
+else
+	rm -f "$d/index.json" "$d/index.json.new"
+	rmdir "$d" 2>/dev/null
+fi
+exit 0

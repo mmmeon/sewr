@@ -1,0 +1,55 @@
+{
+	"sewr": 2,
+	"id": "tables",
+	"sources": {
+		"log": { "object": "tables-sewr", "method": "get_log", "parse": { "as": "json", "path": ["lines"] } },
+		"hosts": { "object": "tables-sewr", "method": "get_hosts", "parse": { "as": "json", "path": ["hosts"] } },
+		"host": { "object": "tables-sewr", "method": "get_host", "params": { "name": { "row": "name" } }, "parse": { "as": "json", "path": [] } },
+		"flows": { "object": "tables-sewr", "method": "get_flows", "parse": { "as": "json", "path": ["flows"] } },
+		"flow": { "object": "tables-sewr", "method": "get_flow", "params": { "port": { "row": "port" } }, "parse": { "as": "json", "path": [] } }
+	},
+	"contribute": [
+		{
+			"slot": "menu",
+			"title": "Tables",
+			"blocks": [
+				{
+					"type": "table", "title": "Log", "source": "log", "newestFirst": true,
+					"columns": [
+						{ "label": "Level", "field": "level", "map": { "err": "error", "warn": "warning" } },
+						{ "label": "Message", "field": "msg" }
+					],
+					"filter": { "placeholder": "message or level" },
+					"least": {
+						"field": "level", "label": "Severity",
+						"values": [["debug", "All"], ["notice", "Notices and worse"], ["warn", "Warnings and worse"], ["err", "Errors and worse"]]
+					}
+				},
+				{
+					"type": "table", "title": "Hosts", "source": "hosts", "limit": 2,
+					"columns": [
+						{ "label": "Name", "field": "name" },
+						{ "label": "Bytes", "field": "bytes", "format": "bytes" }
+					],
+					"filter": true,
+					"sort": { "field": "bytes", "descending": true },
+					"rowValues": [{ "source": "host", "label": "Seen", "field": "seen" }]
+				},
+				{
+					"type": "table", "title": "Flows", "source": "flows",
+					"columns": [
+						{ "label": "Host", "field": "host", "sub": { "field": "mac" } },
+						{ "label": "Port", "field": "port", "format": "number" },
+						{ "label": "Proto", "field": "proto" },
+						{ "label": "Sent", "field": "sent", "format": "bytes" },
+						{ "label": "Rate", "field": "rate", "format": "bps" }
+					],
+					"filter": true,
+					"sort": { "field": "sent", "descending": true },
+					"groupBy": { "field": "host", "label": "Per host", "sum": ["sent", "rate"], "count": "Flows", "grouped": true },
+					"rowValues": [{ "source": "flow", "label": "App", "field": "app" }]
+				}
+			]
+		}
+	]
+}

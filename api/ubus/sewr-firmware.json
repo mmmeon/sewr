@@ -1,0 +1,862 @@
+{
+	"format": "sewr-ubus/1",
+	"object": "sewr-firmware",
+	"package": "sewr",
+	"source": "packages/sewr/root/usr/share/sewr/rpcd/sewr-firmware",
+	"description": "Firmware upgrade: upload an image in chunks, check it (procd's validate_firmware_image, sha256, md5), flash it with sysupgrade keeping the settings or not, with the installed packages' list (-k) and without unchanged files (-u), or with a settings backup (-f) uploaded and checked beside it. After an upgrade starts, everything answers upgrading until it fails before flashing.",
+	"see": [ "procedures.md#firmware", "procedures.md#uploads" ],
+	"$defs": {
+		"session": { "type": "string", "x-injected": "uhttpd", "description": "The caller's session, added by uhttpd." },
+		"id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+		"busy": {
+			"title": "busy",
+			"description": "A check or an upgrade's revalidation runs: nothing done; try again.",
+			"type": "object",
+			"required": [ "refused", "what" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "busy" }, "what": { "const": "command" } }
+		},
+		"upgrading": {
+			"title": "upgrading",
+			"description": "An upgrade started: nothing else runs (checked before anything but the arguments).",
+			"type": "object",
+			"required": [ "refused" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "upgrading" } }
+		},
+		"incomplete": {
+			"title": "incomplete",
+			"description": "Not all of the upload's bytes are there yet: nothing done.",
+			"type": "object",
+			"required": [ "refused", "received", "size" ],
+			"additionalProperties": false,
+			"properties": { "refused": { "const": "incomplete" }, "received": { "type": "integer", "minimum": 0 }, "size": { "type": "integer", "minimum": 1 } }
+		},
+		"listing": {
+			"title": "listing",
+			"description": "What the settings backup holds, as sewr-backup's check_upload says it; valid: something to write and nothing rejected (the new image's first boot extracts it in / as sysupgrade -r would).",
+			"type": "object",
+			"required": [ "size", "files", "rejected", "valid" ],
+			"additionalProperties": false,
+			"properties": {
+				"size": { "type": "integer", "description": "Bytes of the archive." },
+				"files": {
+					"type": "array",
+					"maxItems": 4096,
+					"items": {
+						"type": "object",
+						"required": [ "path", "type", "size" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"type": { "enum": [ "file", "directory", "symlink" ] },
+							"size": { "type": "integer" },
+							"target": { "type": "string", "description": "A symlink's." }
+						}
+					}
+				},
+				"rejected": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [ "path", "why" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"why": {
+								"enum": [
+									"unreadable_name",
+									"absolute",
+									"dotdot",
+									"outside_etc",
+									"volatile",
+									"hard_link",
+									"special",
+									"setuid",
+									"under_symlink",
+									"is_directory",
+									"not_directory",
+									"not_regular",
+									"dead_link",
+									"left_out",
+									"unreadable_target"
+								],
+								"description": "unreadable_name, absolute (an absolute path), dotdot (a path with ..), outside_etc (a directory entry outside etc/; older routers: any path outside etc/ their keep list didn't cover), volatile (under /proc, /sys, /dev, /tmp or /var, or led there by the router's own symlinks), hard_link, special (not a file, directory or symlink), setuid (or setgid), under_symlink (under a symlink of the archive, or with the name of one), is_directory (a file or symlink where the router has a directory, or the archive made one earlier, as an entry or the parent of one: tar stops there), not_directory (under a file, the router's or an earlier entry of the archive: tar stops there), not_regular (etc/passwd, etc/group or etc/shadow that isn't a regular file, in a settings backup for a flash: the new image's preinit appends to them), dead_link (a path through a symlink of the router that leads nowhere: the archive may make its target first), left_out (under overlay/ or a package database, lib/apk/db, lib/apk/packages or usr/lib/opkg, which sysupgrade -o -b leaves out of a backup), unreadable_target (a link's)."
+							}
+						}
+					},
+					"description": "The entries that make it refuse the archive: each path and why, a code."
+				},
+				"kept": { "$ref": "#/$defs/kept" },
+				"outside": { "$ref": "#/$defs/outside" },
+				"valid": { "type": "boolean" }
+			}
+		},
+		"kept": {
+			"type": "array",
+			"items": { "type": "string" },
+			"description": "Paths of files (in files) outside etc/ that the router's live keep list (/etc/sysupgrade.conf, /lib/upgrade/keep.d/*) or an installed package's settings file covers, as sewr-backup's check_upload says them; upgrade checks them again (not_kept)."
+		},
+		"outside": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "path", "exists" ],
+				"additionalProperties": false,
+				"properties": {
+					"path": { "type": "string", "description": "As in files." },
+					"exists": { "type": "boolean", "description": "The router has this path now: restoring replaces it." },
+					"package": { "type": "string", "description": "The installed package whose file it is (/lib/apk/packages/*.list)." }
+				}
+			},
+			"description": "Files (in files) outside etc/ that nothing covers (not kept): the new image's first boot writes them, so upgrade takes the settings backup only when it is sent exactly these paths as outside."
+		},
+		"unreadable": {
+			"title": "invalid",
+			"description": "Not an archive this reads: why, a code (detail: tar's message for not_tar). not_busybox_tar doesn't come here: the new image's preinit extracts it, not this router's tar.",
+			"type": "object",
+			"required": [ "size", "invalid" ],
+			"additionalProperties": false,
+			"properties": {
+				"size": { "type": "integer" },
+				"invalid": {
+					"enum": [ "not_gzip", "too_slow", "too_long", "not_tar", "unreadable_entry", "empty" ],
+					"description": "not_gzip, too_slow (8 s, twice), too_long (more listing than rpcd hands back), not_tar (detail: tar's message), unreadable_entry (a line this can't read: another format, an odd owner, a line break in a name), empty."
+				},
+				"detail": { "type": "string", "maxLength": 300 }
+			}
+		},
+		"settings": {
+			"type": [ "object", "null" ],
+			"description": "What a valid settings backup says of the router it came from, beside this one (read from its etc/config/system, network and wireless and etc/board.json, each at most 64 KiB; null: they couldn't be read). Each list holds 64 entries at most.",
+			"required": [ "hostname", "board", "router_board", "macs", "devices", "switch", "router_switch", "radios", "lan" ],
+			"additionalProperties": false,
+			"properties": {
+				"hostname": { "type": [ "string", "null" ], "description": "Its system host name." },
+				"board": {
+					"type": [ "string", "null" ],
+					"description": "Its etc/board.json's model id, where the backup has the file (sysupgrade -b keeps it only when a keep list names it)."
+				},
+				"router_board": { "type": [ "string", "null" ], "description": "This router's /etc/board.json model id." },
+				"macs": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"required": [ "section", "mac", "here" ],
+						"additionalProperties": false,
+						"properties": {
+							"section": { "type": "string", "description": "The network section that sets it." },
+							"mac": { "type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$" },
+							"here": { "type": "boolean", "description": "A network device of this router has it now." }
+						}
+					},
+					"description": "MAC addresses its network settings set (macaddr)."
+				},
+				"devices": {
+					"type": "array",
+					"items": { "type": "string" },
+					"maxItems": 64,
+					"description": "Network devices its settings use (devices' ports and old ifname, bridge VLANs' ports, interfaces' device and ifname) that this router hasn't (/sys/class/net) and the backup doesn't define: not a device section's name, an @interface, an interface's own (pppoe-wan, br-lan of an old bridge), or a VLAN or alias of one that's there."
+				},
+				"switch": { "type": "boolean", "description": "It has swconfig switch or switch_vlan sections." },
+				"router_switch": { "type": "boolean", "description": "This router's network settings have some." },
+				"radios": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"required": [ "section", "path", "here" ],
+						"additionalProperties": false,
+						"properties": {
+							"section": { "type": "string" },
+							"path": { "type": "string" },
+							"here": { "type": "boolean", "description": "/sys/devices/PATH is there: the radio would come up." }
+						}
+					},
+					"description": "Its wifi-device sections with a path."
+				},
+				"lan": {
+					"type": [ "string", "null" ],
+					"description": "Its lan interface's static IPv4 address (the first of ipaddr, without a prefix): where the router comes back."
+				}
+			}
+		},
+		"config_listing": {
+			"title": "checked",
+			"description": "What the settings backup holds, as sewr-backup's check_upload says it; valid: something to write and nothing rejected (the new image's first boot extracts it in / as sysupgrade -r would).",
+			"type": "object",
+			"required": [ "size", "files", "rejected", "valid" ],
+			"additionalProperties": false,
+			"properties": {
+				"size": { "type": "integer", "description": "Bytes of the archive." },
+				"files": {
+					"type": "array",
+					"maxItems": 4096,
+					"items": {
+						"type": "object",
+						"required": [ "path", "type", "size" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"type": { "enum": [ "file", "directory", "symlink" ] },
+							"size": { "type": "integer" },
+							"target": { "type": "string", "description": "A symlink's." }
+						}
+					}
+				},
+				"rejected": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [ "path", "why" ],
+						"additionalProperties": false,
+						"properties": {
+							"path": { "type": "string" },
+							"why": {
+								"enum": [
+									"unreadable_name",
+									"absolute",
+									"dotdot",
+									"outside_etc",
+									"volatile",
+									"hard_link",
+									"special",
+									"setuid",
+									"under_symlink",
+									"is_directory",
+									"not_directory",
+									"not_regular",
+									"dead_link",
+									"left_out",
+									"unreadable_target"
+								],
+								"description": "unreadable_name, absolute (an absolute path), dotdot (a path with ..), outside_etc (a directory entry outside etc/; older routers: any path outside etc/ their keep list didn't cover), volatile (under /proc, /sys, /dev, /tmp or /var, or led there by the router's own symlinks), hard_link, special (not a file, directory or symlink), setuid (or setgid), under_symlink (under a symlink of the archive, or with the name of one), is_directory (a file or symlink where the router has a directory, or the archive made one earlier, as an entry or the parent of one: tar stops there), not_directory (under a file, the router's or an earlier entry of the archive: tar stops there), not_regular (etc/passwd, etc/group or etc/shadow that isn't a regular file, in a settings backup for a flash: the new image's preinit appends to them), dead_link (a path through a symlink of the router that leads nowhere: the archive may make its target first), left_out (under overlay/ or a package database, lib/apk/db, lib/apk/packages or usr/lib/opkg, which sysupgrade -o -b leaves out of a backup), unreadable_target (a link's)."
+							}
+						}
+					},
+					"description": "The entries that make it refuse the archive: each path and why, a code."
+				},
+				"kept": { "$ref": "#/$defs/kept" },
+				"outside": { "$ref": "#/$defs/outside" },
+				"valid": { "type": "boolean" },
+				"settings": { "$ref": "#/$defs/settings" }
+			}
+		}
+	},
+	"methods": {
+		"info": {
+			"description": "Whether sysupgrade can run, the host name upgrade takes, whether an upgrade runs, and what -k and -u need.",
+			"acl": [ { "group": "sewr-firmware", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "hostname", "supported", "upgrading", "now", "packages", "rom" ],
+				"additionalProperties": false,
+				"properties": {
+					"hostname": { "type": "string" },
+					"supported": { "type": "boolean", "description": "sysupgrade and validate_firmware_image are there." },
+					"upgrading": { "type": "boolean" },
+					"now": { "type": "integer", "description": "The router's clock (epoch s), to compare status's and upgrade's times with." },
+					"packages": { "type": "boolean", "description": "A package database (/lib/apk/packages or /usr/lib/opkg/info) is there: sysupgrade -k (upgrade's packages) works." },
+					"rom": { "type": "boolean", "description": "/rom is there: sysupgrade -u (upgrade's unchanged) works." }
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"notes": [ "The upload there is and its limits: upload_info." ]
+		},
+		"upload_info": {
+			"description": "The limits of an upload, the RAM it has to leave, and the upload there is (after a reload of the page).",
+			"acl": [ { "group": "sewr-firmware", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "max", "chunk", "idle", "reserve", "mem_available", "config" ],
+				"additionalProperties": false,
+				"properties": {
+					"max": { "const": 134217728, "description": "Bytes of an image at most." },
+					"chunk": { "const": 36864, "description": "Bytes of a chunk at most." },
+					"idle": { "const": 600, "description": "Seconds an upload stays untouched before it's removed." },
+					"reserve": { "const": 12582912, "description": "Bytes of RAM an upload must leave available." },
+					"mem_available": { "type": [ "integer", "null" ], "description": "MemAvailable now (null: the kernel doesn't say)." },
+					"upload": {
+						"type": "object",
+						"description": "The caller's upload.",
+						"required": [ "id", "received", "size", "checked" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"size": { "type": "integer", "description": "The whole image's bytes, as the first chunk said." },
+							"checked": { "type": "boolean", "description": "Checked since its last chunk." }
+						}
+					},
+					"other_upload": {
+						"type": "object",
+						"description": "Another session's upload is there: its bytes, in RAM until a new upload replaces it.",
+						"required": [ "received" ],
+						"additionalProperties": false,
+						"properties": { "received": { "type": "integer" } }
+					},
+					"config": {
+						"type": "object",
+						"description": "The settings backup's upload, the same way.",
+						"required": [ "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"max": { "const": 2097152, "description": "Bytes of a settings backup at most." },
+							"upload": {
+								"type": "object",
+								"description": "The caller's upload.",
+								"required": [ "id", "received", "size", "checked" ],
+								"additionalProperties": false,
+								"properties": {
+									"id": { "$ref": "#/$defs/id" },
+									"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+									"size": { "type": "integer", "description": "The whole file's bytes, as the first chunk said." },
+									"checked": { "type": "boolean", "description": "Checked valid since its last chunk." }
+								}
+							},
+							"other_upload": {
+								"type": "object",
+								"description": "Another session's upload is there: its bytes, in RAM until a new upload replaces it.",
+								"required": [ "received" ],
+								"additionalProperties": false,
+								"properties": { "received": { "type": "integer" } }
+							}
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"upload": {
+			"description": "A chunk of an image: offset 0 (with size) starts a new upload, any other adds to upload id at its end.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "offset", "data" ],
+				"properties": {
+					"id": { "type": "string", "description": "Every chunk but the first." },
+					"offset": { "type": "integer", "minimum": 0 },
+					"size": { "type": "integer", "minimum": 1, "description": "The whole image's bytes: required with the first chunk (offset 0), at least its bytes; no chunk may go past it." },
+					"data": { "type": "string", "maxLength": 49156, "pattern": "^[A-Za-z0-9+/]+={0,2}$", "description": "Base64 of 1 to 36864 bytes." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "added",
+						"type": "object",
+						"required": [ "id", "received", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"max": { "const": 134217728 }
+						}
+					},
+					{
+						"title": "too_big",
+						"description": "Over the limit: the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_big" }, "max": { "const": 134217728 } }
+					},
+					{
+						"title": "no_room",
+						"description": "RAM (or with tmp, /tmp) wouldn't have room for the rest, with the copy sysupgrade makes of a settings backup there: the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "needed", "available", "reserve" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "const": "no_room" },
+							"tmp": { "const": true },
+							"needed": { "type": "integer" },
+							"available": { "type": "integer" },
+							"reserve": { "type": "integer" }
+						}
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "offset or data missing, data isn't base64 of 1-36864 bytes, a first chunk without size (or smaller than its data), not at the upload's end, past size, or no session (not called through uhttpd)" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or its file is gone" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out during the first chunk's /tmp check: the chunk may still be stored; send offset 0 again" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "it can't be stored" }
+			],
+			"refused": [
+				{ "code": "too_big", "when": "over the limit (the upload is gone)" },
+				{ "code": "no_room", "when": "the rest (plus the settings backup's size, for its copy, if there is one) wouldn't leave reserve bytes of RAM (with tmp: /tmp hasn't room for the whole image, and that copy, plus 4 MiB): the upload is gone" },
+				{ "code": "upgrading", "when": "an upgrade runs" },
+				{ "code": "busy", "when": "a check or revalidation runs (what: command)" }
+			],
+			"errors": [],
+			"notes": [ "A first chunk replaces any upload there is (anyone's) and clears status's failed." ],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"check_upload": {
+			"description": "The image's verdict: procd's validate_firmware_image, sha256, md5 and what the checks printed.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "verdict",
+						"type": "object",
+						"required": [ "size", "sha256", "valid", "forceable", "allow_backup", "tests", "messages", "md5" ],
+						"additionalProperties": false,
+						"properties": {
+							"size": { "type": "integer" },
+							"sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+							"md5": { "type": [ "string", "null" ], "pattern": "^[0-9a-f]{32}$" },
+							"valid": { "type": "boolean" },
+							"forceable": { "type": "boolean" },
+							"allow_backup": { "type": "boolean", "description": "Settings may be kept." },
+							"tests": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [ "name", "passed" ],
+									"additionalProperties": false,
+									"properties": {
+										"name": { "type": "string", "description": "As validate_firmware_image names it (fwtool_device_match, …)." },
+										"passed": { "type": "boolean" }
+									}
+								},
+								"description": "Each test validate_firmware_image ran, in its order."
+							},
+							"messages": { "type": "string", "maxLength": 2048, "description": "What the checks printed (e.g. which devices the image is for)." }
+						}
+					},
+					{ "$ref": "#/$defs/incomplete" },
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or its file is gone (before or during the check)" },
+				{ "status": 7, "name": "TIMEOUT", "when": "procd's validate_firmware_image didn't answer within 28 s" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "validation gave no verdict, or sha256sum failed" }
+			],
+			"refused": [
+				{ "code": "upgrading", "when": "an upgrade runs" },
+				{ "code": "busy", "when": "a check or revalidation runs (what: command)" },
+				{ "code": "incomplete", "when": "not all of the upload's size has arrived" }
+			],
+			"errors": [ { "at": "/messages", "when": "always: the checks' output" } ],
+			"notes": [ "The verdict is kept with the upload until its next chunk." ],
+			"see": [ "procedures.md#firmware" ]
+		},
+		"config_upload": {
+			"description": "A chunk of a settings backup (a .tar.gz, at most 2 MiB): offset 0 (with size) starts a new one, any other adds to upload id at its end. Apart from the image: one replaces neither.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "offset", "data" ],
+				"properties": {
+					"id": { "type": "string", "description": "Every chunk but the first." },
+					"offset": { "type": "integer", "minimum": 0 },
+					"size": { "type": "integer", "minimum": 1, "description": "The whole file's bytes: required with the first chunk (offset 0), at least its bytes; no chunk may go past it." },
+					"data": { "type": "string", "maxLength": 49156, "pattern": "^[A-Za-z0-9+/]+={0,2}$", "description": "Base64 of 1 to 36864 bytes." },
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "added",
+						"type": "object",
+						"required": [ "id", "received", "max" ],
+						"additionalProperties": false,
+						"properties": {
+							"id": { "$ref": "#/$defs/id" },
+							"received": { "type": "integer", "description": "Bytes there so far: the offset of the next chunk." },
+							"max": { "const": 2097152 }
+						}
+					},
+					{
+						"title": "too_big",
+						"description": "Over the limit: the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "max" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "too_big" }, "max": { "const": 2097152 } }
+					},
+					{
+						"title": "no_room",
+						"description": "RAM (or with tmp, /tmp) wouldn't have room for the rest plus the full size (sysupgrade copies it to /tmp; with tmp, twice the file): the upload is gone.",
+						"type": "object",
+						"required": [ "refused", "needed", "available", "reserve" ],
+						"additionalProperties": false,
+						"properties": {
+							"refused": { "const": "no_room" },
+							"tmp": { "const": true },
+							"needed": { "type": "integer" },
+							"available": { "type": "integer" },
+							"reserve": { "type": "integer" }
+						}
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "offset or data missing, data isn't base64 of 1-36864 bytes, a first chunk without size (or smaller than its data), not at the upload's end, past size, or no session (not called through uhttpd)" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or its file is gone" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's 30 s ran out during the first chunk's /tmp check: the chunk may still be stored; send offset 0 again" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "it can't be stored" }
+			],
+			"refused": [
+				{ "code": "too_big", "when": "over 2 MiB (the upload is gone)" },
+				{ "code": "no_room", "when": "the rest plus the full size wouldn't leave reserve bytes of RAM (with tmp: /tmp hasn't room for twice the file plus 4 MiB): the upload is gone" },
+				{ "code": "upgrading", "when": "an upgrade runs" },
+				{ "code": "busy", "when": "a check or revalidation runs (what: command)" }
+			],
+			"errors": [],
+			"notes": [ "A first chunk replaces the settings backup there is (anyone's); the image stays." ],
+			"see": [ "procedures.md#uploads" ]
+		},
+		"check_config": {
+			"description": "What the settings backup holds and whether the new image's first boot would extract it (sewr-backup's restore checks), and what of it is another router's.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{ "$ref": "#/$defs/config_listing" },
+					{ "$ref": "#/$defs/unreadable" },
+					{ "$ref": "#/$defs/incomplete" },
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's settings backup, or its file is gone" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "tar couldn't be run" }
+			],
+			"refused": [
+				{ "code": "upgrading", "when": "an upgrade runs" },
+				{ "code": "busy", "when": "a check or revalidation runs (what: command)" },
+				{ "code": "incomplete", "when": "not all of its size has arrived" }
+			],
+			"errors": [ { "at": "/detail", "when": "not_tar: tar's message" } ],
+			"notes": [
+				"The check is kept with the upload until its next chunk; upgrade checks again what it found (not_kept, outside, config_unchecked).",
+				"settings only for a valid archive; the running router's files stand in for the new image's in the checks (a new image's own directories and links aren't readable before it runs)."
+			],
+			"see": [ "procedures.md#firmware" ]
+		},
+		"discard_config": {
+			"description": "Removes the caller's settings backup.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "discarded",
+						"type": "object",
+						"required": [ "discarded" ],
+						"additionalProperties": false,
+						"properties": { "discarded": { "const": true } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's settings backup" }
+			],
+			"refused": [ { "code": "upgrading", "when": "an upgrade runs" }, { "code": "busy", "when": "a check or revalidation runs (what: command)" } ],
+			"errors": []
+		},
+		"upgrade": {
+			"description": "Flashes the checked upload with sysupgrade, given the router's host name, keep and force, with -k and -u where the settings are kept, or with a checked settings backup (-f); answers once sysupgrade started.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"effects": [ "changes", "root-equivalent", "flashes", "reboots" ],
+			"args": {
+				"type": "object",
+				"required": [ "id", "hostname", "keep" ],
+				"properties": {
+					"id": { "type": "string" },
+					"hostname": { "type": "string", "minLength": 1 },
+					"keep": { "type": "boolean", "description": "Keep the settings (-n otherwise, or -f with config); only where the check allowed a backup. Required: left out would erase the settings, the opposite of sysupgrade's default. false with config." },
+					"force": { "type": "boolean", "default": false, "description": "--force; only for an image the check found invalid but forceable." },
+					"packages": { "type": "boolean", "default": false, "description": "-k: the installed packages' list, /etc/backup/installed_packages.txt, in the backup the settings are kept with; with keep only." },
+					"unchanged": { "type": "boolean", "default": false, "description": "-u: leave out of that backup the keep list's files that are the same as in /rom; with keep only." },
+					"config": { "type": "string", "description": "The caller's settings backup (config_upload's id), checked valid since its last chunk: the new image gets its settings (-f) instead of these; keep false." },
+					"outside": {
+						"type": "array",
+						"items": { "type": "string" },
+						"description": "With config: the paths of its files outside etc/ that nothing covers (check_config's outside), exactly; none for a backup with none."
+					},
+					"ubus_rpc_session": { "$ref": "#/$defs/session" }
+				},
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "started",
+						"type": "object",
+						"required": [ "started", "keep", "force", "config", "since", "now" ],
+						"additionalProperties": false,
+						"properties": {
+							"started": { "const": true },
+							"keep": { "type": "boolean" },
+							"force": { "type": "boolean" },
+							"config": { "type": "boolean", "description": "Flashing with a settings backup." },
+							"since": { "type": "integer", "description": "Router's epoch s: status's since and failed.since are of this attempt." },
+							"now": { "type": "integer", "description": "The router's clock as it answered (epoch s)." }
+						}
+					},
+					{
+						"title": "hostname",
+						"description": "Not the router's host name (info has it).",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "hostname" } }
+					},
+					{
+						"title": "unchecked",
+						"description": "Not checked since its last chunk.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "unchecked" } }
+					},
+					{
+						"title": "image_changed",
+						"description": "The image or its verdict differs from the check: check it again.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "image_changed" } }
+					},
+					{
+						"title": "no_backup",
+						"description": "keep or config for an image that doesn't allow a backup.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "no_backup" } }
+					},
+					{
+						"title": "force_refused",
+						"description": "force for an image that's valid or not forceable.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "force_refused" } }
+					},
+					{
+						"title": "invalid",
+						"description": "The image failed the checks and force wasn't sent; forceable says whether it would do.",
+						"type": "object",
+						"required": [ "refused", "forceable" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "invalid" }, "forceable": { "type": "boolean" } }
+					},
+					{
+						"title": "timeout",
+						"description": "The revalidation's validate_firmware_image didn't answer in time: nothing was flashed.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "timeout" } }
+					},
+					{
+						"title": "no_packages",
+						"description": "packages, and neither /lib/apk/packages nor /usr/lib/opkg/info is there (sysupgrade -k would fail before flashing).",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "no_packages" } }
+					},
+					{
+						"title": "no_rom",
+						"description": "unchanged, and there's no /rom (sysupgrade -u would exit at once).",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "no_rom" } }
+					},
+					{
+						"title": "config_gone",
+						"description": "config isn't the caller's settings backup (any more).",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "config_gone" } }
+					},
+					{
+						"title": "config_unchecked",
+						"description": "The settings backup isn't checked valid since its last chunk, or a path it let in now leads into /proc, /sys, /dev, /tmp or /var or nowhere through the router's symlinks, or became a directory: check it again.",
+						"type": "object",
+						"required": [ "refused" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "config_unchecked" } }
+					},
+					{
+						"title": "not_kept",
+						"description": "A file outside etc/ that check_config let in (kept) isn't covered by the keep list any more: check it again.",
+						"type": "object",
+						"required": [ "refused", "paths" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "not_kept" }, "paths": { "type": "array", "items": { "type": "string" } } }
+					},
+					{
+						"title": "outside",
+						"description": "The settings backup has files outside etc/ that nothing covers (paths) and outside wasn't exactly their paths: nothing done; the check stands.",
+						"type": "object",
+						"required": [ "refused", "paths" ],
+						"additionalProperties": false,
+						"properties": { "refused": { "const": "outside" }, "paths": { "type": "array", "items": { "type": "string" } } }
+					},
+					{
+						"title": "failed",
+						"description": "sysupgrade failed at once.",
+						"type": "object",
+						"required": [ "started", "failed", "output" ],
+						"additionalProperties": false,
+						"properties": { "started": { "const": false }, "failed": { "const": true }, "output": { "type": "string", "maxLength": 300 } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id, hostname or keep missing, an argument of the wrong type, an empty hostname, packages or unchanged without keep, config with keep, or outside without config" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload, or the image changed during revalidation" },
+				{ "status": 7, "name": "TIMEOUT", "uncertain": true, "when": "rpcd's own 30 s ran out: the upgrade may have started; ask status" },
+				{ "status": 8, "name": "NOT_SUPPORTED", "when": "no sysupgrade or validation here, or the image isn't under /tmp" },
+				{ "status": 9, "name": "UNKNOWN_ERROR", "when": "revalidation failed, or the marker can't be written" }
+			],
+			"refused": [
+				{ "code": "upgrading", "when": "an upgrade runs (checked first)" },
+				{ "code": "hostname", "when": "not the router's host name" },
+				{ "code": "busy", "when": "a check or revalidation runs" },
+				{ "code": "unchecked", "when": "not checked since its last chunk" },
+				{ "code": "no_backup", "when": "keep or config, but the image doesn't allow a backup" },
+				{ "code": "force_refused", "when": "force for an image that's valid or not forceable" },
+				{ "code": "invalid", "when": "the image failed the checks, without force (forceable said)" },
+				{ "code": "image_changed", "when": "the image or its verdict differs from the check" },
+				{ "code": "timeout", "when": "the revalidation didn't answer in time: nothing flashed" },
+				{ "code": "no_packages", "when": "packages, and no package database" },
+				{ "code": "no_rom", "when": "unchanged, and no /rom" },
+				{ "code": "config_gone", "when": "config isn't the caller's settings backup" },
+				{ "code": "config_unchecked", "when": "the settings backup isn't checked valid, or what the check let in changed" },
+				{ "code": "not_kept", "when": "a kept file outside etc/ isn't covered any more" },
+				{ "code": "outside", "when": "outside isn't exactly the settings backup's files outside etc/ nothing covers" }
+			],
+			"errors": [ { "at": "/output", "when": "sysupgrade failed at once: its output" } ],
+			"notes": [
+				"Everything on the router is replaced: sewr and every package installed since are gone afterwards.",
+				"After started, poll status: failed (with since equal to this since) says it didn't happen; otherwise the router goes away and comes back (at its default address without kept settings).",
+				"packages and unchanged act on the backup sysupgrade makes of these settings: without keep it makes none, and with config it takes that archive as it is.",
+				"With config the router comes back with the backup's settings: at its LAN address (check_config's settings.lan), with its ports, MAC addresses and radios, which on other hardware may not exist (settings.devices, radios)."
+			],
+			"see": [ "procedures.md#firmware" ]
+		},
+		"status": {
+			"description": "Whether an upgrade runs, and how the last one started here ended if it didn't happen.",
+			"acl": [ { "group": "sewr-firmware", "access": "read" } ],
+			"stability": "stable",
+			"args": { "type": "object", "properties": { "ubus_rpc_session": { "$ref": "#/$defs/session" } }, "additionalProperties": false },
+			"result": {
+				"type": "object",
+				"required": [ "upgrading", "now" ],
+				"additionalProperties": false,
+				"properties": {
+					"upgrading": { "type": "boolean" },
+					"now": { "type": "integer", "description": "The router's epoch s." },
+					"since": { "type": "integer", "description": "Upgrading: when it started." },
+					"keep": { "type": "boolean", "description": "Upgrading: settings kept." },
+					"config": { "type": "boolean", "description": "Upgrading: with a settings backup." },
+					"lan": { "type": "string", "description": "Upgrading with a settings backup: its LAN's static IPv4 address, where the router comes back (absent: it names none)." },
+					"failed": {
+						"type": "object",
+						"required": [ "code", "output" ],
+						"additionalProperties": false,
+						"properties": {
+							"code": { "type": "integer", "description": "sysupgrade's exit status; -1: it never handed over, or file exec failed, or a marker without its image." },
+							"output": { "type": "string" },
+							"since": { "type": "integer", "description": "When that attempt started." }
+						}
+					}
+				}
+			},
+			"statuses": [],
+			"refused": [],
+			"errors": [ { "at": "/failed/output", "when": "an upgrade that didn't happen: sysupgrade's output or sewr's reason" } ],
+			"see": [ "procedures.md#firmware" ]
+		},
+		"discard": {
+			"description": "Removes the caller's upload.",
+			"acl": [ { "group": "sewr-firmware", "access": "write" } ],
+			"stability": "stable",
+			"args": {
+				"type": "object",
+				"required": [ "id" ],
+				"properties": { "id": { "type": "string" }, "ubus_rpc_session": { "$ref": "#/$defs/session" } },
+				"additionalProperties": false
+			},
+			"result": {
+				"anyOf": [
+					{
+						"title": "discarded",
+						"type": "object",
+						"required": [ "discarded" ],
+						"additionalProperties": false,
+						"properties": { "discarded": { "const": true } }
+					},
+					{ "$ref": "#/$defs/busy" },
+					{ "$ref": "#/$defs/upgrading" }
+				]
+			},
+			"statuses": [
+				{ "status": 2, "name": "INVALID_ARGUMENT", "when": "id missing" },
+				{ "status": 4, "name": "NOT_FOUND", "when": "not this session's upload" }
+			],
+			"refused": [ { "code": "upgrading", "when": "an upgrade runs" }, { "code": "busy", "when": "a check or revalidation runs (what: command)" } ],
+			"errors": []
+		}
+	}
+}

@@ -1,0 +1,431 @@
+// sewr-ext: the definitions other packages add to sewr (extensions,
+// docs/extensions.md), for the clients to check and render, and the
+// guards those definitions name, answered here.
+//
+// list (have: at most 64 { name, key }, the files the client has): the
+// files /usr/share/sewr/ext.d/NAME.json, NAME being lower-case letters,
+// digits and - (at most 32, a letter first), in name order, at most 64 of
+// them, each at most 64 KiB, each as { name, key } with its text unless
+// the client has it by that key; those past 256 KiB in all (counted
+// whether the text is sent or not, so that doesn't depend on have) as
+// { name, key, more: true }, which the client gets one at a time; sewr's
+// version (the file /usr/share/sewr/version). Only regular files (a symlink is followed
+// to one; the dev container links them, and only into a directory no one
+// but root may change) owned by root that no one else may write and
+// everyone may read, in a directory no one but root may change; anything
+// else is answered with an error code for that file (api/ubus/sewr-ext.json
+// lists them), and names that aren't
+// NAME.json are listed as skipped (at most 16). The text isn't parsed
+// here: the clients check it strictly (core/src/ext.ts) and the router
+// only reads.
+//
+// A file's key is the generation with the file's size, inode, ctime and
+// mtime, digits joined by `:`. The generation is the firmware's revision
+// (its number and its commit's hash, as decimal) with the size, inode and
+// ctime of apk's database: an install, a removal or a sysupgrade changes
+// every key. Not mtime alone: packages built with one SDK can carry the
+// same fixed mtime release after release, and files in /rom keep only
+// that. A file's text and key are read together: stat, read, stat again;
+// stats that differ (the file changed meanwhile) read it once more, then
+// answer an error.
+//
+// get (name: a NAME.json that list would list): { name, key, text } read
+// as list reads it, or { name, error } as list says it (a file gone too,
+// error not_there: NOT_FOUND would read as no plugin). A file is one part: it fits a reply,
+// and read whole under one stat it can't come torn. Its key is the file's
+// now: one other than the list's says it changed, for the client to list
+// again.
+//
+// guards (guards: at most 256 { kind, value }): { answers } in the same
+// order, true or false, null for a kind or a feature this sewr doesn't
+// know or a value it can't check, so an older sewr answers a newer guard
+// per guard rather than failing the call:
+//   netifdProto  netifd lists the protocol handler
+//   ubus         the object is registered (unknown if ubus fails otherwise
+//                than with NOT_FOUND)
+//   file         the path exists: absolute, under /usr/, /lib/, /bin/,
+//                /sbin/ or /etc/init.d/, of letters, digits and _.+@%:,=~-
+//                only, no `.`, `..` or empty names
+//   uci          /etc/config/NAME exists
+//   feature      the build has it (hostapd -vNAME, wpa_supplicant -vNAME,
+//                as LuCI's getFeatures), kept while the program's inode
+//                and ctime stay the same; no program: absent; a run that
+//                doesn't end in has or hasn't: unknown, not kept
+//   module       the kernel module (its name, - and _ the same) is there:
+//                loaded (/proc/modules), built in (modules.builtin of the
+//                running kernel, which the kernel package installs) or
+//                there to load (NAME.ko, flat, as OpenWrt's are). Not there
+//                is said only where both lists could be read: without them
+//                a module built in leaves no trace, so it's unknown
+// Every argument is checked against its character set and length before
+// it's used: anyone signed in may call both.
+//
+// uhttpd adds ubus_rpc_session (the caller's session) to every call, and a
+// ucode method refuses arguments it doesn't declare, so it's declared.
+
+'use strict';
+
+import { access, lsdir, lstat, popen, readfile, realpath, stat } from 'fs';
+import { connect } from 'ubus';
+import { fail, STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND } from 'sewr.common';
+import { GUARD_KINDS, FEATURES as FEATURE_LIST } from 'sewr.ext';
+
+const DIR = '/usr/share/sewr/ext.d';
+const VERSION = '/usr/share/sewr/version';
+const APK_DB = '/lib/apk/db/installed';
+const RELEASE = '/etc/openwrt_release';
+const NAME = /^[a-z][a-z0-9-]{0,31}\.json$/;
+const KEY = /^[0-9]{1,20}(:[0-9]{1,20}){0,11}$/;
+const FILE_MAX = 65536;
+const TOTAL_MAX = 262144;
+const FILES_MAX = 64;
+const SKIPPED_MAX = 16;
+const HAVE_MAX = 64;
+const GUARDS_MAX = 256;
+
+const ubus = connect(null, 10);
+
+// root's, and no one else may change it
+const root_owned = s => s && s.uid == 0 && !(s.mode & 0022);
+
+// a name as it can be shown: printable ASCII, cut
+function shown(n) {
+	const s = substr(n, 0, 64);
+	return match(s, /^[ -~]*$/) ? s : '?';
+}
+
+// the firmware's revision (r28427-6df0e3d02a) as digits: its number and
+// its hash's first 12 hex digits as decimal; 0:0 if there's none
+function revision() {
+	const m = match(readfile(RELEASE) ?? '', /DISTRIB_REVISION='r([0-9]{1,9})-([0-9a-f]{1,40})'/);
+	return m ? sprintf('%d:%d', +m[1], hex(substr(m[2], 0, 12))) : '0:0';
+}
+
+// what changes with every install, removal and sysupgrade
+function generation() {
+	const s = stat(APK_DB);
+	return sprintf('%s:%d:%d:%d', revision(), s?.size ?? 0, s?.inode ?? 0, s?.ctime ?? 0);
+}
+
+const file_key = (gen, s) => sprintf('%s:%d:%d:%d:%d', gen, s.size, s.inode, s.ctime, s.mtime);
+const same = (a, b) => a && b && a.size == b.size && a.inode == b.inode && a.ctime == b.ctime && a.mtime == b.mtime;
+
+// sewr's version as its package wrote it (X.Y.Z-rN, dev in the dev
+// container); null if it isn't there or isn't one
+function version() {
+	const v = trim(readfile(VERSION, 64) ?? '');
+	return match(v, /^([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}-r[0-9]{1,5}|dev)$/) ? v : null;
+}
+
+// why path can't be listed (a string), or its stat (the file it leads to)
+function checked(path) {
+	const l = lstat(path);
+	// a link is followed; the file it leads to must be root's too
+	const s = l?.type == 'link' ? stat(path) : l;
+	if (!s || s.type != 'file')
+		return 'not_file';
+	// a link: what it leads to must be in a directory only root may
+	// change, or someone else could swap the file for another
+	if (l.type == 'link') {
+		// every directory from the target's up to /, as realpath has it
+		// (no links left): one others may change anywhere on the way
+		// could have the rest swapped beneath it
+		const target = realpath(path);
+		let dir = target ? match(target, /^(.*)\/[^\/]+$/)?.[1] : null;
+		let ok = dir != null;
+		for (; ok && dir != null; dir = dir == '' ? null : match(dir, /^(.*)\/[^\/]+$/)?.[1])
+			ok = root_owned(lstat(dir == '' ? '/' : dir));
+		if (!ok)
+			return 'unsafe_link';
+	}
+	if (!root_owned(s) || (l.type == 'link' && l.uid != 0))
+		return 'not_root';
+	// handed to any signed-in user: only what any local user may read
+	// (a link to /etc/shadow would pass the checks above)
+	if (!(s.mode & 0004))
+		return 'not_readable';
+	if (s.size > FILE_MAX)
+		return 'too_big';
+	return s;
+}
+
+// the file's text with the stat it was read under, both from one moment:
+// read again once if the file changed meanwhile (checked again first, as
+// it is then: owner, mode, size), then an error
+function read_still(path, s) {
+	for (let i = 0; i < 2; i++) {
+		// at most one byte past the limit: a file that grew since stat
+		const text = readfile(path, FILE_MAX + 1);
+		const after = stat(path);
+		if (text == null || !after)
+			return 'unreadable';
+		if (same(s, after))
+			return length(text) > FILE_MAX ? 'too_big' : { text, s };
+		s = checked(path);
+		if (type(s) == 'string')
+			return s;
+	}
+	return 'changing';
+}
+
+// have: what the client says it has, { name: key }; null if it isn't
+// a list of at most HAVE_MAX { name, key }
+function have_map(have) {
+	if (have == null)
+		return {};
+	if (type(have) != 'array' || length(have) > HAVE_MAX)
+		return null;
+	const out = {};
+	for (let h in have) {
+		if (type(h) != 'object' || type(h.name) != 'string' || type(h.key) != 'string' || !match(h.name, NAME) || length(h.key) > 256 || !match(h.key, KEY))
+			return null;
+		out[h.name] = h.key;
+	}
+	return out;
+}
+
+// the files' names that are NAME.json, in order: what list and get go by
+const def_names = () => filter(sort(lsdir(DIR) ?? []), n => match(n, NAME));
+
+function list(have) {
+	const out = { files: [], skipped: [], version: version() };
+	const d = lstat(DIR);
+	if (!d)
+		return out;
+	// a refusal (api/README.md, Errors): nothing handed out, the version
+	// still said
+	if (d.type != 'directory' || !root_owned(d))
+		return { refused: 'unsafe_dir', version: out.version };
+
+	const gen = generation();
+	let total = 0;
+	for (let n in sort(lsdir(DIR) ?? []))
+		if (!match(n, NAME) && length(out.skipped) < SKIPPED_MAX && substr(n, 0, 1) != '.')
+			push(out.skipped, shown(n));
+	for (let n in def_names()) {
+		if (length(out.files) >= FILES_MAX) {
+			push(out.files, { name: n, error: 'too_many' });
+			break;
+		}
+		const path = DIR + '/' + n;
+		let s = checked(path);
+		if (type(s) == 'string') {
+			push(out.files, { name: n, error: s });
+			continue;
+		}
+		// past what one reply carries: to be got on its own
+		if (total + s.size > TOTAL_MAX) {
+			push(out.files, { name: n, key: file_key(gen, s), more: true });
+			continue;
+		}
+		// the client has it as it is: its key only
+		if (have[n] == file_key(gen, s)) {
+			total += s.size;
+			push(out.files, { name: n, key: have[n] });
+			continue;
+		}
+		const r = read_still(path, s);
+		if (type(r) == 'string') {
+			push(out.files, { name: n, error: r });
+			continue;
+		}
+		// as read: it may have grown since the stat above
+		if (total + length(r.text) > TOTAL_MAX) {
+			push(out.files, { name: n, key: file_key(gen, r.s), more: true });
+			continue;
+		}
+		total += length(r.text);
+		push(out.files, { name: n, key: file_key(gen, r.s), text: r.text });
+	}
+	return out;
+}
+
+// one definition, as list would have it
+function get(name) {
+	const d = lstat(DIR);
+	if (d && (d.type != 'directory' || !root_owned(d)))
+		return { name, error: 'unsafe_dir' };
+	const at = d ? index(def_names(), name) : -1;
+	if (at < 0)
+		return { name, error: 'not_there' };
+	if (at >= FILES_MAX)
+		return { name, error: 'too_many' };
+	const gen = generation();
+	const path = DIR + '/' + name;
+	const s = checked(path);
+	const r = type(s) == 'string' ? s : read_still(path, s);
+	return type(r) == 'string' ? { name, error: r } : { name, key: file_key(gen, r.s), text: r.text };
+}
+
+// --- guards
+
+const PROTO = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const OBJECT = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
+const CONFIG = /^[a-z0-9_-]{1,32}$/;
+const PROGRAMS = { hostapd: '/usr/sbin/hostapd', wpa_supplicant: '/usr/sbin/wpa_supplicant' };
+const OSRELEASE = '/proc/sys/kernel/osrelease';
+const LOADED = '/proc/modules';
+const MODULE = /^[A-Za-z0-9_-]{1,55}$/;
+const BUILTIN_MAX = 262144;
+// the features a guard may name (sewr.ext's list, which sewr info reports)
+const FEATURES = {};
+for (let f in FEATURE_LIST)
+	FEATURES[f] = true;
+
+// an absolute path under the directories programs and their files live
+// in: letters, digits and _ . + @ % : , = ~ - only (no spaces, glob or
+// control characters), no ., .. or empty names
+function file_path(p) {
+	if (length(p) > 256 || index(p, chr(0)) >= 0 || !match(p, /^\/(usr|lib|bin|sbin|etc\/init\.d)\/[A-Za-z0-9_.+@%:,=~\/-]+$/))
+		return false;
+	for (let part in slice(split(p, '/'), 1))
+		if (part == '' || part == '.' || part == '..')
+			return false;
+	return true;
+}
+
+// a feature's answers by program, while the program is the same file
+const features = {};
+
+function feature(name) {
+	if (!exists(FEATURES, name))
+		return null;
+	const parts = split(name, ':'), prog = parts[0], flag = parts[1];
+	const path = PROGRAMS[prog];
+	const s = stat(path);
+	if (!s || !access(path, 'x'))
+		return false;
+	const id = sprintf('%d:%d', s.inode, s.ctime);
+	if (features[prog]?.id != id)
+		features[prog] = { id, answers: {} };
+	const known = features[prog].answers;
+	// a constant command line, the name being one of FEATURES; popen, not
+	// system(), which waits with SIGCHLD masked in rpcd (sewr-system)
+	if (!exists(known, flag)) {
+		const h = popen(sprintf('%s -v%s >/dev/null 2>&1', path, flag), 'r');
+		const code = h ? h.close() : null;
+		// it exits 0 or 1 for has or hasn't: anything else (no fork, a
+		// signal) says nothing of the build, and is asked again next time
+		if (code !== 0 && code !== 1)
+			return null;
+		known[flag] = code == 0;
+	}
+	return known[flag];
+}
+
+// a module's name as the kernel keeps it
+const plain = n => replace(n, /-/g, '_');
+
+// what the kernel says of its modules, for one call: { dir: the running
+// kernel's directory, loaded and builtin: { name: true } }, null for what
+// couldn't be read
+function modules() {
+	const release = trim(readfile(OSRELEASE, 128) ?? '');
+	const dir = match(release, /^[A-Za-z0-9._+~-]{1,64}$/) ? '/lib/modules/' + release : null;
+	const lines = readfile(LOADED);
+	let loaded = null, builtin = null;
+	if (lines != null) {
+		loaded = {};
+		for (let l in split(lines, '\n'))
+			if (l != '')
+				loaded[plain(split(l, ' ')[0])] = true;
+	}
+	const s = dir ? stat(dir + '/modules.builtin') : null;
+	const text = s?.type == 'file' && s.size <= BUILTIN_MAX ? readfile(dir + '/modules.builtin', BUILTIN_MAX) : null;
+	if (text != null) {
+		builtin = {};
+		// NAME.ko, under its source's directories on some kernels
+		for (let l in split(text, '\n')) {
+			const m = match(l, /([^\/]+)\.ko$/);
+			if (m)
+				builtin[plain(m[1])] = true;
+		}
+	}
+	return { dir, loaded, builtin };
+}
+
+// whether a module is there, in the kernel or to load; null: it can't be
+// told (ctx.modules: modules(), read once for the call)
+function module(name, ctx) {
+	if (!match(name, MODULE))
+		return null;
+	const m = (ctx.modules ??= modules());
+	const n = plain(name);
+	if (m.loaded?.[n] || m.builtin?.[n])
+		return true;
+	if (m.dir && (stat(m.dir + '/' + n + '.ko') || stat(m.dir + '/' + replace(n, /_/g, '-') + '.ko') || stat(m.dir + '/' + name + '.ko')))
+		return true;
+	return m.dir && m.loaded && m.builtin ? false : null;
+}
+
+// each guard's answer; ctx: what's asked once for the call: handlers,
+// netifd's protocol handlers (false: netifd didn't answer), and modules
+function answer(g, ctx) {
+	if (type(g) != 'object' || type(g.kind) != 'string' || type(g.value) != 'string' || index(GUARD_KINDS, g.kind) < 0)
+		return null;
+	const v = g.value;
+	switch (g.kind) {
+	case 'netifdProto':
+		if (!match(v, PROTO))
+			return null;
+		ctx.handlers ??= ubus.call('network', 'get_proto_handlers') ?? false;
+		return ctx.handlers ? exists(ctx.handlers, v) : null;
+	case 'ubus':
+		if (!match(v, OBJECT))
+			return null;
+		// absent only when ubus says it isn't there; another failure is unknown
+		const objects = ubus.list(v);
+		if (objects == null)
+			return ubus.error(true) == STATUS_NOT_FOUND ? false : null;
+		return length(objects) > 0;
+	case 'file':
+		return file_path(v) ? stat(v) != null : null;
+	case 'uci':
+		return match(v, CONFIG) ? stat('/etc/config/' + v)?.type == 'file' : null;
+	case 'feature':
+		return feature(v);
+	case 'module':
+		return module(v, ctx);
+	}
+	return null;
+}
+
+function guards(list) {
+	const ctx = {};
+	return { answers: map(list, g => answer(g, ctx)) };
+}
+
+const methods = {
+	// { files: [{ name, key, text? } | { name, key, more } | { name, error }],
+	// skipped: [name], version }, or { refused: 'unsafe_dir', version };
+	// INVALID_ARGUMENT: have isn't as described
+	list: {
+		args: { have: [], ubus_rpc_session: '' },
+		call: req => {
+			const have = have_map(req.args.have);
+			return have == null ? fail(req, STATUS_INVALID_ARGUMENT) : list(have);
+		},
+	},
+
+	// { name, key, text } | { name, error }; INVALID_ARGUMENT: name isn't
+	// NAME.json
+	get: {
+		args: { name: '', ubus_rpc_session: '' },
+		call: req => {
+			const name = req.args.name;
+			return type(name) != 'string' || !match(name, NAME) ? fail(req, STATUS_INVALID_ARGUMENT) : get(name);
+		},
+	},
+
+	// { answers: [true | false | null] }; INVALID_ARGUMENT: more than 256,
+	// or not a list
+	guards: {
+		args: { guards: [], ubus_rpc_session: '' },
+		call: req => {
+			const g = req.args.guards ?? [];
+			return type(g) != 'array' || length(g) > GUARDS_MAX ? fail(req, STATUS_INVALID_ARGUMENT) : guards(g);
+		},
+	},
+};
+
+return { 'sewr-ext': methods };
