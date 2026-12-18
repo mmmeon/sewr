@@ -1,0 +1,100 @@
+/* Layout primitives, by class: .stack, .cluster, .grid, .sidebar and
+   .prose. The names are plain words, so a site with its own .grid or .stack
+   gets these rules too (readme.txt, Existing site with its own look). The
+   file puts itself in its layer: link it, or @import it without layer(). */
+@layer layout {
+  [data-gap="sm"] {
+    --gap: var(--space-2);
+  }
+
+  [data-gap="lg"] {
+    --gap: var(--space-6);
+  }
+
+  /* Running text only. Everything else fills its container. */
+  .prose {
+    max-inline-size: var(--measure);
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap, var(--space-4));
+  }
+
+  .stack > * {
+    margin-block: 0;
+  }
+
+  /* A group sits further from its neighbours than its fields do from each
+     other. */
+  .stack > fieldset:not(:first-child),
+  .stack > fieldset + * {
+    margin-block-start: var(--space-4);
+  }
+
+  .cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap, var(--space-3));
+  }
+
+  .cluster > * {
+    margin-block: 0;
+  }
+
+  /* A text field in a row of controls takes the room that is left, and the
+     controls beside it keep their own width. It wraps once it would be short. */
+  .cluster > input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="reset"]) {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+  }
+
+  /* A fieldset laid out as a cluster keeps its legend in the row, as a label. */
+  .cluster > legend {
+    inline-size: auto;
+    font-weight: inherit;
+  }
+
+  .cluster[data-variant="between"] {
+    justify-content: space-between;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--min, 16rem), 100%), 1fr));
+    gap: var(--gap, var(--space-5));
+  }
+
+  .grid > * {
+    margin-block: 0;
+  }
+
+  /* A div, so look.css's flow step does not reach it. */
+  :where(* + .grid) {
+    margin-block-start: var(--space-4);
+  }
+
+  /* Stacks once the main column would drop below half the width. */
+  .sidebar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap, var(--space-5));
+  }
+
+  .sidebar > * {
+    margin-block: 0;
+  }
+
+  .sidebar > :first-child {
+    flex-basis: var(--side, 16rem);
+    flex-grow: 1;
+  }
+
+  .sidebar > :last-child {
+    flex-basis: 0;
+    flex-grow: 999;
+    min-inline-size: 50%;
+  }
+}

@@ -1,0 +1,332 @@
+/* Every token, with grayscale defaults. A theme file follows it in the same
+   layer and wins. The file puts itself in its layer: link it, or @import it
+   without layer(). */
+@layer tokens {
+  /* Declared on [data-brand] as well as :root. A role that mixes other tokens
+     is worked out where it is declared, so a part of the page themed with
+     data-brand would otherwise keep the root's surface, borders and muted
+     text. Any name with no theme file, such as data-brand="default", shows the
+     grayscale default. */
+  :root,
+  [data-brand] {
+    /* Colors: a grayscale default that follows the OS light or dark setting.
+       Every neutral role derives from bg and text, so a project that sets those
+       two gets the rest, and can still set any role outright. Muted text keeps
+       4.5:1 on bg, surface and an accent-tinted selected fill, and
+       border-strong keeps 3:1 on bg, for black on white and for softer ink
+       on off-white paper too (npm run contrast checks a3a's, as "soft
+       paper"). A theme with lower contrast still between bg and text sets
+       a stronger mix itself and checks it in tune.html. */
+    --color-bg: Canvas;
+    --color-text: CanvasText;
+    --color-surface: color-mix(in oklab, var(--color-text) 6%, var(--color-bg));
+    /* Opaque, since overlays sit on top of content. */
+    --color-raised: var(--color-bg);
+    --color-text-muted: color-mix(in oklab, var(--color-text) 62%, var(--color-bg));
+    --color-border: color-mix(in oklab, var(--color-text) 15%, var(--color-bg));
+    --color-border-strong: color-mix(in oklab, var(--color-text) 46%, var(--color-bg));
+    --color-backdrop: oklch(0 0 0 / 0.5);
+    /* The fill that marks what is selected, pressed or playing: a selected
+       grid cell, a toggle button that is on. The surface until a theme tints
+       it, such as from the accent; text and muted text keep 4.5:1 on it.
+       Never the only sign: forced colours drop it, so each state also has
+       an edge or outline. */
+    --color-selected: var(--color-surface);
+
+    /* Text on bg until a project picks a hue. */
+    --color-accent: var(--color-text);
+    --color-accent-hover: color-mix(in oklab, var(--color-text) 80%, var(--color-bg));
+    --color-on-accent: var(--color-bg);
+    --color-link: var(--color-text);
+    /* A muted slate, so visited links stay distinct without the browser's
+       purple. Keeps 4.5:1 on bg. A role with its own hue is a pair, -light
+       and -dark, which light-dark() picks from; the end of this file gives
+       the same pair to a browser without light-dark(). A theme sets the
+       pair, or the role outright. */
+    --color-link-visited-light: oklch(0.45 0.08 250);
+    --color-link-visited-dark: oklch(0.78 0.07 250);
+    --color-link-visited: light-dark(var(--color-link-visited-light), var(--color-link-visited-dark));
+    --color-focus: var(--color-text);
+
+    /* Status keeps a hue, since it carries meaning that gray can't. */
+    --color-success-light: oklch(0.45 0.12 150);
+    --color-success-dark: oklch(0.8 0.14 150);
+    --color-success: light-dark(var(--color-success-light), var(--color-success-dark));
+    --color-success-surface: color-mix(in oklab, var(--color-success) 14%, var(--color-bg));
+    --color-warning-light: oklch(0.48 0.11 75);
+    --color-warning-dark: oklch(0.82 0.13 85);
+    --color-warning: light-dark(var(--color-warning-light), var(--color-warning-dark));
+    --color-warning-surface: color-mix(in oklab, var(--color-warning) 14%, var(--color-bg));
+    --color-danger-light: oklch(0.5 0.19 27);
+    --color-danger-dark: oklch(0.78 0.13 25);
+    --color-danger: light-dark(var(--color-danger-light), var(--color-danger-dark));
+    --color-danger-surface: color-mix(in oklab, var(--color-danger) 14%, var(--color-bg));
+
+    /* Series: the marks of a chart (dots, bars, lines), one hue each, given
+       to the series in this order and kept with it when a filter hides
+       another. Three, since no fourth hue keeps every pair apart for a
+       reader who can't tell red from green; fold the rest into "Other", or
+       draw a chart per series. Each keeps 3:1 on bg in light and dark, the
+       dark ones stepped for the dark bg, not flipped. Marks, not text: a
+       value or a label stays in the text colour beside its mark. Forced
+       colours replace them, so a series also has a shape (chart.css). */
+    --color-series-1-light: oklch(0.55 0.162 255.8);
+    --color-series-1-dark: oklch(0.636 0.168 253.6);
+    --color-series-1: light-dark(var(--color-series-1-light), var(--color-series-1-dark));
+    --color-series-2-light: oklch(0.577 0.162 43.9);
+    --color-series-2-dark: oklch(0.661 0.177 43.7);
+    --color-series-2: light-dark(var(--color-series-2-light), var(--color-series-2-dark));
+    --color-series-3-light: oklch(0.552 0.107 172);
+    --color-series-3-dark: oklch(0.652 0.126 172.7);
+    --color-series-3: light-dark(var(--color-series-3-light), var(--color-series-3-dark));
+
+    /* Scale: a sequential ramp for magnitude (a heatmap's cells, a
+       choropleth's areas), five steps of one hue from near the bg to far
+       from it, so more is darker in light and brighter in dark. Step 5 is
+       series 1 pushed toward the text, and steps 1 to 4 mix it into the bg,
+       so a theme's series 1, bg and text reach the scale, and Safari 16
+       takes it from series 1's pair. Step 5 keeps 3:1 on bg and on step 1;
+       step 1 recedes toward the bg by design, so a cell's value is shown as
+       text, in the on-scale colour of its step (4.5:1 on it). A page with
+       no text in its cells gives each an edge. Forced colours drop these
+       fills, and the text is what's left (chart.css). A theme sets
+       --color-scale-5, or any step outright. */
+    --color-scale-5: color-mix(in oklab, var(--color-series-1) 64%, var(--color-text));
+    --color-scale-4: color-mix(in oklab, var(--color-scale-5) 78%, var(--color-bg));
+    --color-scale-3: color-mix(in oklab, var(--color-scale-5) 50%, var(--color-bg));
+    --color-scale-2: color-mix(in oklab, var(--color-scale-5) 30%, var(--color-bg));
+    --color-scale-1: color-mix(in oklab, var(--color-scale-5) 13%, var(--color-bg));
+    --color-on-scale-1: var(--color-text);
+    --color-on-scale-2: var(--color-text);
+    --color-on-scale-3: var(--color-text);
+    --color-on-scale-4: var(--color-bg);
+    --color-on-scale-5: var(--color-bg);
+
+    /* Code: the text of highlighted code (css/components/highlight.css maps
+       Prism's and highlight.js's classes onto these). Keyword, string and
+       number are the three series pushed toward the text, as the scale's
+       far end is, so a theme's hues reach the code and Safari 16 takes
+       them from the series pairs. Function is the text, comment and
+       punctuation the muted text, a diff's lines the status colours. Each
+       keeps 4.5:1 on surface, a pre's ground, which is the harder ground in
+       both schemes, so on bg too. Forced colours replace them all with the
+       text colour; the code still says what it means. */
+    --color-code-keyword: color-mix(in oklab, var(--color-series-1) 64%, var(--color-text));
+    --color-code-string: color-mix(in oklab, var(--color-series-2) 64%, var(--color-text));
+    --color-code-number: color-mix(in oklab, var(--color-series-3) 64%, var(--color-text));
+    --color-code-function: var(--color-text);
+    --color-code-comment: var(--color-text-muted);
+    --color-code-punctuation: var(--color-text-muted);
+    --color-code-inserted: var(--color-success);
+    --color-code-deleted: var(--color-danger);
+
+    /* System colours, named once so a forced-colors rule can use them. Forced
+       colours keep these and replace anything else. */
+    --sys-text: CanvasText;
+    --sys-highlight: Highlight;
+    --sys-highlight-text: HighlightText;
+    --sys-link: LinkText;
+    --sys-disabled: GrayText;
+    --sys-border: ButtonBorder;
+    --sys-button: ButtonFace;
+    --sys-button-text: ButtonText;
+
+    /* Type */
+    --font-sans: system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+
+    /* The type scale. A theme sets these knobs, not the steps: a body size
+       (--text-md) and a heading ratio, each at a narrow viewport and at a
+       wide one. A heading step is the body size times the ratio once per
+       step (lg once, 3xl four times). Between the two viewports each size
+       grows in a straight line with the viewport's width, and holds beyond
+       them; a step whose wide size is smaller stays at its narrow size, so
+       nothing shrinks as the viewport widens. xs and sm divide the body size
+       by their own ratio, so large headings don't make small print tiny.
+
+       Sizes are rem numbers: 1 is the reader's font size, 16px by default.
+       Both ends are rem, so zoom and the browser's font size scale every
+       step. Keep each wide size within 2.5 times its narrow one (WCAG 1.4.4).
+       The viewports are rem numbers too, 22.5 is 360px and 80 is 1280px.
+
+       The default keeps body text at 1rem at every width and lets headings
+       grow a little: h1 is 23.4px at 360px and 25.6px at 1280px. */
+    --scale-narrow: 22.5;
+    --scale-wide: 80;
+    --scale-base-narrow: 1;
+    --scale-base-wide: 1;
+    --scale-ratio-narrow: 1.1;
+    --scale-ratio-wide: 1.125;
+    --scale-ratio-small: 1.1;
+
+    /* How much of body text's growth the root font size takes, from 0 to 1.
+       At 0, the default, the root stays the reader's size. At 1 the root is
+       body text's size at every width, so every rem length on the page
+       (spacing, rows, measure) grows with the screen as body text does. The
+       other knobs keep their meaning: their rem is the reader's, so the
+       steps, the gutter and the two viewports come out the same whatever
+       this is set to. Only a theme on :root can move the root. */
+    --scale-root: 0;
+
+    /* Worked out from the knobs. A theme may set a single step's ends, or
+       the ramp: how far the viewport is past the narrow end, per rem of
+       growth. Written with 100vmin in place of 100vw, sizes follow the
+       shorter side of the window.
+
+       The root's size at each end, in the reader's rem, and the size itself,
+       which base.css puts on the root element: there, and only there, 1rem
+       is the reader's size. Everywhere else 1rem is the scaled root, so the
+       ramp and each step divide by the root's size at an end to keep the
+       viewports and sizes in the reader's rem. A root that would shrink
+       holds at its narrow size, as a step does. */
+    --scale-root-narrow: calc(1 + var(--scale-root) * (var(--scale-base-narrow) - 1));
+    --scale-root-wide: max(var(--scale-root-narrow), 1 + var(--scale-root) * (var(--scale-base-wide) - 1));
+    --scale-root-size: clamp(var(--scale-root-narrow) * 1rem, var(--scale-root-narrow) * 1rem + (100vw - var(--scale-narrow) * 1rem) / (var(--scale-wide) - var(--scale-narrow)) * (var(--scale-root-wide) - var(--scale-root-narrow)), var(--scale-root-wide) * 1rem);
+    --scale-ramp: calc((100vw - var(--scale-narrow) / var(--scale-root-narrow) * 1rem) / (var(--scale-wide) / var(--scale-root-wide) - var(--scale-narrow) / var(--scale-root-narrow)));
+    --scale-sm-narrow: calc(var(--scale-base-narrow) / var(--scale-ratio-small));
+    --scale-xs-narrow: calc(var(--scale-sm-narrow) / var(--scale-ratio-small));
+    --scale-lg-narrow: calc(var(--scale-base-narrow) * var(--scale-ratio-narrow));
+    --scale-xl-narrow: calc(var(--scale-lg-narrow) * var(--scale-ratio-narrow));
+    --scale-2xl-narrow: calc(var(--scale-xl-narrow) * var(--scale-ratio-narrow));
+    --scale-3xl-narrow: calc(var(--scale-2xl-narrow) * var(--scale-ratio-narrow));
+    --scale-sm-wide: calc(var(--scale-base-wide) / var(--scale-ratio-small));
+    --scale-xs-wide: calc(var(--scale-sm-wide) / var(--scale-ratio-small));
+    --scale-lg-wide: calc(var(--scale-base-wide) * var(--scale-ratio-wide));
+    --scale-xl-wide: calc(var(--scale-lg-wide) * var(--scale-ratio-wide));
+    --scale-2xl-wide: calc(var(--scale-xl-wide) * var(--scale-ratio-wide));
+    --scale-3xl-wide: calc(var(--scale-2xl-wide) * var(--scale-ratio-wide));
+
+    --text-xs: clamp(var(--scale-xs-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-xs-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-xs-wide) / var(--scale-root-wide) - var(--scale-xs-narrow) / var(--scale-root-narrow)), var(--scale-xs-wide) / var(--scale-root-wide) * 1rem);
+    --text-sm: clamp(var(--scale-sm-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-sm-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-sm-wide) / var(--scale-root-wide) - var(--scale-sm-narrow) / var(--scale-root-narrow)), var(--scale-sm-wide) / var(--scale-root-wide) * 1rem);
+    --text-md: clamp(var(--scale-base-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-base-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-base-wide) / var(--scale-root-wide) - var(--scale-base-narrow) / var(--scale-root-narrow)), var(--scale-base-wide) / var(--scale-root-wide) * 1rem);
+    --text-lg: clamp(var(--scale-lg-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-lg-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-lg-wide) / var(--scale-root-wide) - var(--scale-lg-narrow) / var(--scale-root-narrow)), var(--scale-lg-wide) / var(--scale-root-wide) * 1rem);
+    --text-xl: clamp(var(--scale-xl-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-xl-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-xl-wide) / var(--scale-root-wide) - var(--scale-xl-narrow) / var(--scale-root-narrow)), var(--scale-xl-wide) / var(--scale-root-wide) * 1rem);
+    --text-2xl: clamp(var(--scale-2xl-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-2xl-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-2xl-wide) / var(--scale-root-wide) - var(--scale-2xl-narrow) / var(--scale-root-narrow)), var(--scale-2xl-wide) / var(--scale-root-wide) * 1rem);
+    --text-3xl: clamp(var(--scale-3xl-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-3xl-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-3xl-wide) / var(--scale-root-wide) - var(--scale-3xl-narrow) / var(--scale-root-narrow)), var(--scale-3xl-wide) / var(--scale-root-wide) * 1rem);
+
+    --leading-tight: 1.2;
+    --leading-normal: 1.6;
+
+    --weight-normal: 400;
+    --weight-medium: 500;
+    --weight-bold: 700;
+
+    --measure: 65ch;
+
+    /* Space */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+
+    /* The one gap between content and an edge, and between columns. Fluid on
+       the type scale's viewports, in rem at each end; the default is 1rem, the
+       same as --space-4, at every width. */
+    --scale-gutter-narrow: 1;
+    --scale-gutter-wide: 1;
+    --gutter: clamp(var(--scale-gutter-narrow) / var(--scale-root-narrow) * 1rem, var(--scale-gutter-narrow) / var(--scale-root-narrow) * 1rem + var(--scale-ramp) * (var(--scale-gutter-wide) / var(--scale-root-wide) - var(--scale-gutter-narrow) / var(--scale-root-narrow)), var(--scale-gutter-wide) / var(--scale-root-wide) * 1rem);
+
+    /* Width of the side navigation column. */
+    --nav-size: 14rem;
+
+    /* Width of the tool panel beside a canvas or map (data-shell="tool"). */
+    --panel-size: 22rem;
+
+    /* Block padding of table cells and controls, which sets row and control
+       height. data-density="compact" on any element halves it inside. */
+    --pad-block: var(--space-2);
+
+    /* Inline padding at a table row's ends (the first cell's start, the last
+       cell's end) where --table-edge, the gutter, does not apply. */
+    --table-inset: var(--space-2);
+
+    /* The one step for anything indented: list text, blockquote text, dd.
+       Nesting adds another step, so indented text lines up at multiples of it. */
+    --indent: var(--space-4);
+
+    /* Shape */
+    --radius: 0;
+    --border-width: 1px;
+    --focus-width: 2px;
+
+    --z-sticky: 1;
+    --z-dropdown: 10;
+
+    /* Motion */
+    --duration-fast: 120ms;
+    --duration-normal: 200ms;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  :root {
+    color-scheme: light dark;
+  }
+
+  /* Follows the OS by default. Set data-theme on <html> or any element to force one. */
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /* Safari before 17.5 (iPadOS 16) has no light-dark(), so each role above
+     that uses it would be invalid where used and lose its hue: no mark
+     highlight, no status colour, no visited links. There the roles take
+     the same pairs from the OS setting and data-theme instead. A -surface
+     mix is worked out on :root and [data-brand], so under data-theme on
+     another element it keeps the page's pair, still tinted. A browser with
+     light-dark() skips all of this. */
+  @supports not (color: light-dark(white, black)) {
+    :root,
+    [data-brand] {
+      --color-link-visited: var(--color-link-visited-light);
+      --color-success: var(--color-success-light);
+      --color-warning: var(--color-warning-light);
+      --color-danger: var(--color-danger-light);
+      --color-series-1: var(--color-series-1-light);
+      --color-series-2: var(--color-series-2-light);
+      --color-series-3: var(--color-series-3-light);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root,
+      [data-brand] {
+        --color-link-visited: var(--color-link-visited-dark);
+        --color-success: var(--color-success-dark);
+        --color-warning: var(--color-warning-dark);
+        --color-danger: var(--color-danger-dark);
+        --color-series-1: var(--color-series-1-dark);
+        --color-series-2: var(--color-series-2-dark);
+        --color-series-3: var(--color-series-3-dark);
+      }
+    }
+
+    [data-theme="light"],
+    [data-theme="light"] [data-brand] {
+      --color-link-visited: var(--color-link-visited-light);
+      --color-success: var(--color-success-light);
+      --color-warning: var(--color-warning-light);
+      --color-danger: var(--color-danger-light);
+      --color-series-1: var(--color-series-1-light);
+      --color-series-2: var(--color-series-2-light);
+      --color-series-3: var(--color-series-3-light);
+    }
+
+    [data-theme="dark"],
+    [data-theme="dark"] [data-brand] {
+      --color-link-visited: var(--color-link-visited-dark);
+      --color-success: var(--color-success-dark);
+      --color-warning: var(--color-warning-dark);
+      --color-danger: var(--color-danger-dark);
+      --color-series-1: var(--color-series-1-dark);
+      --color-series-2: var(--color-series-2-dark);
+      --color-series-3: var(--color-series-3-dark);
+    }
+  }
+}

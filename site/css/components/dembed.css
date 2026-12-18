@@ -1,0 +1,163 @@
+/* A third-party embed that loads when asked, built on details. Markup is below.
+   Classes: .dembed, .dembed-title, .dembed-preview. No data-* values.
+   Keep loading="lazy" and the iframe inside the details, or it loads at once.
+   Page: examples/dembed.html. */
+/* A third-party embed that loads when asked. Closed, the box shows a prompt
+   (or a preview image); open, the iframe fills the same box, so nothing
+   around it moves. The iframe is lazy and inside a closed details, which
+   doesn't render it, so nothing is fetched until the first open. Works with
+   no script: it is a details, and there is no script.
+
+     <details class="dembed">
+       <summary><span>click to load <span class="dembed-title">are.na</span> embed</span></summary>
+       <iframe src="https://example.org/embed" title="are.na" loading="lazy"></iframe>
+     </details>
+
+   With a preview, put the image in the summary, with the class
+   dembed-preview and the box's shape on the details:
+
+     <details class="dembed" style="aspect-ratio: 1 / 1">
+       <summary class="dembed-preview"><img src="cover.jpg" alt="load bandcamp embed" /></summary>
+       <iframe …></iframe>
+     </details>
+
+   The box is square unless the details is given an aspect-ratio or a
+   block-size. Once open, the summary is clear but still there over the
+   frame: the mouse reaches the frame, the keyboard still has the summary. */
+
+/* A details gets a frame and padding from look.css; the box's is the embed's. */
+:where(.dembed) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  box-sizing: border-box;
+  inline-size: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+:where(.dembed:hover) {
+  border-color: var(--color-border-strong);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+/* look.css spaces a details' children. */
+:where(.dembed > *) {
+  margin-block: 0;
+}
+
+:where(.dembed > summary) {
+  position: relative;
+  grid-area: 1 / 1;
+  z-index: var(--z-sticky);
+  display: grid;
+  align-items: center;
+  min-block-size: 0;
+  text-align: center;
+  list-style: none;
+}
+
+/* What the summary shows fades out as it opens. */
+:where(.dembed > summary > *) {
+  transition: opacity var(--duration-normal) var(--ease);
+}
+
+:where(.dembed > summary:hover) {
+  text-decoration: none;
+}
+
+:where(.dembed > summary)::-webkit-details-marker {
+  display: none;
+}
+
+:where(.dembed > summary > span) {
+  margin: var(--space-2);
+}
+
+:where(.dembed .dembed-title) {
+  font-size: var(--text-lg);
+}
+
+/* The hover and focus edge is a dashed layer over the summary, of one
+   width always, so the box and the image under it never change size. */
+:where(.dembed > summary)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: calc(var(--border-width) * 3) dashed transparent;
+  pointer-events: none;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+:where(.dembed:hover > summary)::after {
+  border-color: var(--color-border-strong);
+}
+
+:where(.dembed > summary:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+/* The preview fills the box and crops to it. */
+:where(.dembed > summary.dembed-preview) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+:where(.dembed > summary.dembed-preview > img) {
+  grid-area: 1 / 1;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* Open: the embed takes the box. The summary stays rendered over it, its
+   contents clear and the clicks passing through to the frame, so it keeps
+   keyboard focus (its ring shows) and Enter or Space closes the box again. */
+:where(.dembed[open] > summary) {
+  pointer-events: none;
+}
+
+:where(.dembed[open] > summary > *) {
+  opacity: 0;
+}
+
+:where(.dembed[open] > summary)::after {
+  border-color: transparent;
+}
+
+:where(.dembed)::details-content {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+@supports not selector(::details-content) {
+  :where(.dembed > :not(summary)) {
+    grid-area: 1 / 1;
+  }
+}
+
+:where(.dembed iframe) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  border: 0;
+}
+
+/* The dashed edge is a transparent border until hovered, and forced colours
+   would keep it hidden; give it a system colour. */
+@media (forced-colors: active) {
+  :where(.dembed:not([open]):hover > summary)::after {
+    border-color: var(--sys-highlight);
+  }
+
+  :where(.dembed > summary:focus-visible) {
+    outline-color: var(--sys-highlight);
+  }
+}

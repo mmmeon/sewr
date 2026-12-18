@@ -1,0 +1,483 @@
+/* The look layer's controls: buttons, text fields, selects and textareas,
+   their hover, active, pressed (aria-pressed), open (aria-expanded),
+   current (aria-current), invalid and disabled
+   states, the main action's fill (a form's first submit, or a submit with
+   data-variant="main" in a form of buttons only), a bare button
+   (data-variant="bare"), a link styled as a button, a file picker that
+   is one button (a label with data-variant="button"),
+   the customizable select, kbd and compact density. look.css imports
+   this file, so a page with look.css has them already. An app
+   with its own layout and spacing that wants only the starter's controls
+   loads this in place of look.css, after base, and gets none of look's
+   flow spacing, gutter, measure, tables or details.
+
+   The file puts itself in its layer: link it, or @import it without
+   layer(). */
+@layer look {
+  kbd {
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding-inline: 0.25em;
+  }
+
+  kbd kbd {
+    border: 0;
+    padding: 0;
+  }
+
+  /* Compact: shorter table rows and controls, for dense data screens. Page
+     spacing and type stay as they are. */
+  [data-density="compact"] {
+    --pad-block: var(--space-1);
+  }
+
+  /* Text fields. :where keeps specificity at zero so state rules below can win. */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select, textarea) {
+    background: var(--color-bg);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius);
+    padding: var(--pad-block) var(--space-3);
+    max-inline-size: 100%;
+  }
+
+  /* Colour changes fade in on hover, and only there. A transition on the
+     resting rule also runs when the stylesheets arrive: Firefox can style a
+     page before its linked sheets load (a select with a selected option
+     makes it), so every control faded in from the browser's own colours,
+     and the main button read as grey with white text while it did. */
+  :where(input, select, textarea):where(:enabled:hover) {
+    border-color: var(--color-text-muted);
+    transition: border-color var(--duration-fast) var(--ease);
+  }
+
+  :is(input, select, textarea)[readonly] {
+    background: var(--color-surface);
+  }
+
+  /* :user-invalid waits for an edit, so an untouched required field isn't red. */
+  :is(input, select, textarea):user-invalid,
+  [aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+
+  /* A select sets its own line height, so match the height of a text field.
+     The drop-down arrow is drawn here, not by the browser: Chromium's own
+     sits a few pixels from the edge whatever the padding, so the text and
+     the arrow had uneven space. This one is --select-arrow wide and ends
+     --space-3 from the edge, the same space as before the text, with
+     --space-2 between it and the text. Two gradients make a small
+     downward triangle in the text colour. */
+  select:not([multiple], [size]) {
+    --select-arrow: 0.625em;
+
+    min-block-size: calc(1lh + var(--pad-block) * 2 + var(--border-width) * 2);
+    appearance: none;
+    padding-inline-end: calc(var(--space-3) + var(--select-arrow) + var(--space-2));
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentcolor 50%),
+      linear-gradient(135deg, currentcolor 50%, transparent 50%);
+    background-position:
+      calc(100% - var(--space-3) - var(--select-arrow) / 2) 45%,
+      calc(100% - var(--space-3)) 45%;
+    background-size: calc(var(--select-arrow) / 2) calc(var(--select-arrow) / 2);
+    background-repeat: no-repeat;
+  }
+
+  select:not([multiple], [size]):dir(rtl) {
+    background-position:
+      var(--space-3) 45%,
+      calc(var(--space-3) + var(--select-arrow) / 2) 45%;
+  }
+
+  select[multiple],
+  select[size] {
+    padding: var(--space-1);
+  }
+
+  /* Buttons */
+  button,
+  input:is([type="submit"], [type="reset"], [type="button"]),
+  ::file-selector-button {
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius);
+    padding: var(--pad-block) var(--space-4);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  /* On hover only, as for text fields above. */
+  button:enabled:hover,
+  input:is([type="submit"], [type="reset"], [type="button"]):enabled:hover,
+  input:enabled::file-selector-button:hover {
+    background: var(--color-border);
+    transition:
+      background-color var(--duration-fast) var(--ease),
+      border-color var(--duration-fast) var(--ease);
+  }
+
+  :is(button, input)[type="submit"] {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  :is(button, input)[type="submit"]:enabled:hover {
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+  }
+
+  /* Only the first submit button in a row is the main action, and in a form
+     of buttons only, the one marked main (below). */
+  :is(button, input)[type="submit"] ~ :is(button, input)[type="submit"] {
+    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+    color: inherit;
+  }
+
+  :is(button, input)[type="submit"] ~ :is(button, input)[type="submit"]:enabled:hover {
+    background: var(--color-border);
+    border-color: var(--color-border-strong);
+  }
+
+  /* A form with no field, only buttons (and hidden inputs), is an action:
+     done, skip, sign out. A row of them would fill every one, since each
+     submit is first in its own form, so there a submit is a plain button
+     unless it says it is the main action: data-variant="main". :where keeps
+     the form out of the count, so disabled and pressed still win. */
+  :where(form:not(:has(input:not([type="hidden"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select, textarea))) :is(button, input)[type="submit"]:where(:not([data-variant~="main"])) {
+    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+    color: inherit;
+  }
+
+  :where(form:not(:has(input:not([type="hidden"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select, textarea))) :is(button, input)[type="submit"]:where(:not([data-variant~="main"])):enabled:hover {
+    background: var(--color-border);
+    border-color: var(--color-border-strong);
+  }
+
+  /* A link that looks like a button, for navigation styled as an action
+     ("Go home", "Proceed to checkout"). A link navigates and a button acts:
+     never put one inside the other. data-variant="button" takes a base
+     button's tokens and padding, so data-density reaches it; add "main" for
+     the main action's fill: data-variant="button main". */
+  a[data-variant~="button"] {
+    display: inline-block;
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius);
+    padding: var(--pad-block) var(--space-4);
+    color: var(--color-text);
+    font-weight: var(--weight-medium);
+    text-align: center;
+    text-decoration: none;
+  }
+
+  a[data-variant~="button"]:any-link:hover {
+    background: var(--color-border);
+    transition:
+      background-color var(--duration-fast) var(--ease),
+      border-color var(--duration-fast) var(--ease);
+  }
+
+  a[data-variant~="button"][data-variant~="main"] {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  a[data-variant~="button"][data-variant~="main"]:any-link:hover {
+    background: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+  }
+
+  a[data-variant~="button"]:any-link:active {
+    translate: 0 1px;
+  }
+
+  a[data-variant~="button"][aria-disabled="true"] {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  ::file-selector-button {
+    color: var(--color-text);
+    margin-inline-end: var(--space-3);
+  }
+
+  /* A file picker that is one button, for an action that happens on
+     choosing (open, upload): <label data-variant="button"><input
+     type="file"> Open a DXF file</label>. The label looks like a button;
+     the input inside it stays in the page, focusable but visually hidden,
+     so Tab reaches it, Enter or Space opens the picker, a click on the
+     label opens it, and a screen reader names it by the label's text. The
+     label draws the input's focus ring. It shows no file name, so for a
+     form sent later keep the native input, which does. */
+  label[data-variant~="button"] {
+    display: inline-block;
+    position: relative;
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius);
+    padding: var(--pad-block) var(--space-4);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  label[data-variant~="button"] > input[type="file"] {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  label[data-variant~="button"]:not(:has(> :disabled)):hover {
+    background: var(--color-border);
+    transition: background-color var(--duration-fast) var(--ease);
+  }
+
+  label[data-variant~="button"]:not(:has(> :disabled)):active {
+    translate: 0 1px;
+  }
+
+  label[data-variant~="button"]:has(> :focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-width);
+  }
+
+  label[data-variant~="button"]:has(> :disabled) {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  /* A bare button, data-variant="bare": for an icon or a one-word action
+     (close, remove, clear all) beside content. No fill, and an edge that is
+     transparent but keeps its place, so the box is a button's size and
+     forced colours can draw it. Muted at rest, the text colour on hover. */
+  button[data-variant~="bare"] {
+    background: transparent;
+    border-color: transparent;
+    padding-inline: var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  button[data-variant~="bare"]:enabled:hover:not([aria-pressed="true"]) {
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  /* A toggle button that is on, aria-pressed="true": the selected fill, the
+     text colour and a doubled edge in the accent, the second line drawn
+     inside the border so nothing changes size. The focus ring replaces the
+     inner line while focused. A bare button takes it too. */
+  button[aria-pressed="true"] {
+    background: var(--color-selected);
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  button[aria-pressed="true"]:not(:focus-visible) {
+    outline: var(--border-width) solid var(--color-accent);
+    outline-offset: calc(var(--border-width) * -2);
+  }
+
+  /* Hover darkens the selected fill a step rather than swapping it for a
+     resting button's hover grey, so a tinted fill still reads as pressed. */
+  button[aria-pressed="true"]:enabled:hover {
+    background: color-mix(in oklab, var(--color-text) 8%, var(--color-selected));
+  }
+
+  /* A disclosure button that is open, aria-expanded="true" (it shows a
+     popover, a list or a panel): the hover fill held and an accent edge,
+     one line, so it is not taken for pressed, whose edge is doubled. */
+  button[aria-expanded="true"] {
+    background: var(--color-border);
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  /* The current item of a set of buttons, aria-current (the chapter now
+     playing, the step or page shown): a bar in the accent along its foot,
+     as wide as the focus ring, its extra width taken from the padding so
+     the box doesn't change. Not a toggle, so not pressed's look; not bold,
+     as a current link is, since bold would widen it and move its
+     neighbours. A button-styled link takes it too. */
+  :is(button, a[data-variant~="button"])[aria-current]:not([aria-current="false"]) {
+    border-block-end: var(--focus-width) solid var(--color-accent);
+    padding-block-end: calc(var(--pad-block) - var(--focus-width) + var(--border-width));
+  }
+
+  /* A press, not a color, so it works on any button and adds no contrast pairs. */
+  button:enabled:active,
+  input:is([type="submit"], [type="reset"], [type="button"]):enabled:active,
+  input:enabled::file-selector-button:active {
+    translate: 0 1px;
+  }
+
+  /* Hover rules above are limited to :enabled, so only submit needs beating here. */
+  :is(button, input, select, textarea):disabled,
+  input:disabled::file-selector-button {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  /* A bare button stays bare when disabled. Muted is its resting colour, so
+     disabled goes a step lighter, to the strong border's grey; disabled
+     text needs no contrast minimum. */
+  button[data-variant~="bare"]:disabled {
+    background: transparent;
+    border-color: transparent;
+    color: var(--color-border-strong);
+  }
+
+  /* Only its button looks disabled, not the file name beside it. */
+  input[type="file"]:disabled {
+    background: none;
+    border: 0;
+  }
+
+  /* Customizable select: Chromium and Safari 27 (September 2026); Firefox keeps
+     the native control. The closed select hides an option's [data-desc] and
+     its [data-visually-hidden] separator, so it shows only the name; both still
+     show in the open list. */
+  @supports (appearance: base-select) {
+    /* :not() matches the arrow rule's specificity, so this wins over its
+       appearance: none. */
+    select:not([multiple], [size]):has(> button),
+    select:has(> button)::picker(select) {
+      appearance: base-select;
+    }
+
+    select:has(> button) > button {
+      all: unset;
+    }
+
+    /* The arrow is the one drawn for every select above. */
+    select:has(> button)::picker-icon {
+      display: none;
+    }
+
+    select:has(> button) selectedcontent :is([data-desc], [data-visually-hidden]) {
+      display: none;
+    }
+
+    select:has(> button)::picker(select) {
+      background: var(--color-raised);
+      border: var(--border-width) solid var(--color-border);
+      border-radius: var(--radius);
+    }
+  }
+
+  /* Forced colours */
+  /* The browser swaps author colours for system ones and drops backgrounds drawn
+     from mixed or themed colours. Borders and outlines are kept, so the rules
+     here turn a state that is only a fill or a hue into one with an edge. */
+  @media (forced-colors: active) {
+    /* The main action is a fill otherwise, and its light-on-dark label would
+       sit on the browser's plain backplate. It takes button colours and a
+       Highlight border instead, and the other submit buttons keep a plain one. */
+    :is(button, input)[type="submit"],
+    :is(button, input)[type="submit"]:enabled:hover {
+      background: var(--sys-button);
+      border-color: var(--sys-highlight);
+      color: var(--sys-button-text);
+    }
+
+    :is(button, input)[type="submit"] ~ :is(button, input)[type="submit"],
+    :is(button, input)[type="submit"] ~ :is(button, input)[type="submit"]:enabled:hover,
+    :where(form:not(:has(input:not([type="hidden"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select, textarea))) :is(button, input)[type="submit"]:where(:not([data-variant~="main"])),
+    :where(form:not(:has(input:not([type="hidden"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select, textarea))) :is(button, input)[type="submit"]:where(:not([data-variant~="main"])):enabled:hover {
+      border-color: var(--sys-border);
+    }
+
+    /* A button-styled link takes the same button colours, not LinkText, and
+       its main variant the same Highlight border. */
+    a[data-variant~="button"],
+    a[data-variant~="button"][data-variant~="main"],
+    a[data-variant~="button"]:any-link:hover {
+      background: var(--sys-button);
+      border-color: var(--sys-border);
+      color: var(--sys-button-text);
+    }
+
+    a[data-variant~="button"][data-variant~="main"],
+    a[data-variant~="button"][data-variant~="main"]:any-link:hover {
+      border-color: var(--sys-highlight);
+    }
+
+    a[data-variant~="button"][aria-disabled="true"] {
+      border-color: var(--sys-disabled);
+      color: var(--sys-disabled);
+    }
+
+    /* A file picker's label is drawn as a button too, its focus ring in
+       Highlight. */
+    label[data-variant~="button"],
+    label[data-variant~="button"]:not(:has(> :disabled)):hover {
+      background: var(--sys-button);
+      border-color: var(--sys-border);
+      color: var(--sys-button-text);
+    }
+
+    label[data-variant~="button"]:has(> :focus-visible) {
+      outline-color: var(--sys-highlight);
+    }
+
+    label[data-variant~="button"]:has(> :disabled) {
+      border-color: var(--sys-disabled);
+      color: var(--sys-disabled);
+    }
+
+    :is(button, input, select, textarea):disabled,
+    input:disabled::file-selector-button {
+      border-color: var(--sys-disabled);
+      color: var(--sys-disabled);
+    }
+
+    /* A bare button's edge is drawn as a button's, and disabled is the
+       system's grey. */
+    button[data-variant~="bare"] {
+      border-color: var(--sys-border);
+    }
+
+    button[data-variant~="bare"]:disabled {
+      border-color: var(--sys-disabled);
+      color: var(--sys-disabled);
+    }
+
+    /* Pressed is a fill otherwise, which forced colours drop. Both lines of
+       its edge are Highlight, a bare button's too. */
+    button[aria-pressed="true"] {
+      border-color: var(--sys-highlight);
+    }
+
+    button[aria-pressed="true"]:not(:focus-visible) {
+      outline-color: var(--sys-highlight);
+    }
+
+    /* Open is a fill too: its one line is Highlight. */
+    button[aria-expanded="true"] {
+      border-color: var(--sys-highlight);
+    }
+
+    /* Current's bar is drawn, in Highlight. */
+    :is(button, a[data-variant~="button"])[aria-current]:not([aria-current="false"]) {
+      border-block-end-color: var(--sys-highlight);
+    }
+
+    /* Invalid is a red border, which becomes the text colour. A dashed border
+       keeps its width and says it without colour, beside the message text. */
+    [aria-invalid="true"] {
+      border-style: dashed;
+    }
+  }
+}

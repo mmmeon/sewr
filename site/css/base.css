@@ -1,0 +1,227 @@
+/* The base layer: what a page wants from the starter whatever it looks like.
+   The theme's colours and fonts, links, focus, the skip link, text for
+   assistive technology, reduced motion, and what keeps a long line from
+   pushing the page sideways. It puts no spacing, leading, borders or sizes
+   on elements beyond the root's size and body text at --text-md: that is
+   look.css, which a site with its own look leaves out.
+
+   The file puts itself in its layer: link it, or @import it without
+   layer(). */
+@layer base {
+  /* Document. Inherited colors and fonts resolve once, so a themed element
+     sets its own. */
+  :root,
+  [data-theme],
+  [data-brand] {
+    accent-color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  body,
+  [data-theme],
+  [data-brand] {
+    background: var(--color-bg);
+  }
+
+  [data-brand] {
+    font-family: var(--font-sans);
+  }
+
+  /* The root's size: the reader's, unless a theme sets --scale-root. */
+  html {
+    font-size: var(--scale-root-size);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+  }
+
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-width);
+  }
+
+  /* A skip link, the first thing in the body, shows only while focused, and
+     then lies over the page so nothing moves. */
+  body > a:first-child {
+    position: absolute;
+    z-index: var(--z-dropdown);
+    padding: var(--space-2) var(--gutter);
+    background: var(--color-bg);
+  }
+
+  body > a:first-child:not(:focus) {
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Text for assistive technology only, such as the name of a column that holds
+     just buttons: <th scope="col"><span data-visually-hidden>Actions</span></th>.
+     Out of flow and fixed to the viewport, so it adds no width and, placed last
+     in a scroller, no scroll. */
+  [data-visually-hidden] {
+    position: fixed;
+    inset: 0 auto auto 0;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Headings */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    text-wrap: balance;
+  }
+
+  /* Inline text */
+  a:any-link {
+    color: var(--color-link);
+    text-underline-offset: 0.15em;
+  }
+
+  /* Navigation links are left out: there, visited is noise. */
+  a:visited:not(nav a) {
+    color: var(--color-link-visited);
+  }
+
+  a:any-link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  a:any-link:active {
+    color: var(--color-text);
+  }
+
+  a[aria-disabled="true"] {
+    color: var(--color-text-muted);
+  }
+
+  abbr[title] {
+    text-decoration: underline dotted;
+    cursor: help;
+  }
+
+  sub,
+  sup {
+    line-height: 0;
+  }
+
+  mark {
+    background: var(--color-warning-surface);
+    color: var(--color-text);
+  }
+
+  /* ins and del are not announced: a screen reader says nothing, or
+     "insertion" and "deletion", and never what changed. Red and green alone
+     fail readers who can't tell them apart. Put the meaning in words beside
+     them ("Was", "Removed", "Added"); the colour only adds to it. A price
+     is the price component, with <s> and "Was". */
+  ins {
+    color: var(--color-success);
+  }
+
+  del {
+    color: var(--color-danger);
+  }
+
+  /* Code */
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+  }
+
+  /* A long line scrolls inside the block, not the page. */
+  pre {
+    overflow-x: auto;
+  }
+
+  /* A long unbroken token, such as min(--item-size, 100%), may break in a cell:
+     otherwise it sets the table's minimum width and the page scrolls sideways
+     on a phone. */
+  :is(td, th) :is(code, kbd, samp) {
+    overflow-wrap: anywhere;
+  }
+
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
+  /* Disclosure */
+  summary {
+    cursor: pointer;
+  }
+
+  summary:hover {
+    text-decoration: underline;
+  }
+
+  ::backdrop {
+    background: var(--color-backdrop);
+  }
+
+  /* Embedded */
+  iframe,
+  embed {
+    max-inline-size: 100%;
+  }
+
+  /* Preferences */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    /* Motion goes through the duration tokens, so only what reads them is
+       shortened: colour and fade transitions stay as near-instant changes. A
+       blanket animation-duration reset would also freeze a progress fill and a
+       loading indicator, which show state and must keep running. A component
+       whose animation is movement replaces it here (see spinner.css).
+
+       This sits in the base layer, after tokens, so it beats a theme's
+       durations (a theme file is in the tokens layer) whatever the selector.
+       It is declared on [data-brand] too, because a theme scoped to a wrapper
+       sets durations there. 0.01ms rather than 0, so transitionend and
+       animationend still fire. */
+    :root,
+    [data-brand] {
+      --duration-fast: 0.01ms;
+      --duration-normal: 0.01ms;
+    }
+  }
+
+  /* Forced colours */
+  @media (forced-colors: active) {
+    a[aria-disabled="true"] {
+      border-color: var(--sys-disabled);
+      color: var(--sys-disabled);
+    }
+  }
+
+  @media print {
+    :root {
+      color-scheme: light;
+    }
+
+    pre {
+      white-space: pre-wrap;
+    }
+  }
+}

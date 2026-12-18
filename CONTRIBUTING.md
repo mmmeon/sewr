@@ -99,6 +99,19 @@ as root (the plugins run inside rpcd). Changing it means every router
 adds the new `sewr.pem`. The SDK's release is `SDK_URL` and `SDK_SHA256`
 in the workflow.
 
+### The website
+
+The same workflow publishes `site/` as the site's root: a page in the
+CSS starter's classless look (`site/index.html`, `site/css/`), the asciinema
+player (`site/vendor/`), the terminal client's recording
+(`site/casts/tui-demo.cast`, made by `site/casts/record.py`: re-run it when
+the terminal client changes) and the web UI's demo. The demo is the web
+UI with core's demo router in the page (the recordings `sewr --demo` uses,
+nothing sent anywhere): `pnpm -C ui build:demo` builds it into `site/demo/`
+(not committed; `ui/web/vite.demo.config.ts` and `ui/web/dev/demo-app.tsx`).
+To look at the site: `pnpm -C ui build:demo`, then serve `site/` with any
+static server.
+
 ## A package in another feed
 
 [docs/packages.md](docs/packages.md) is the guide to writing one, with

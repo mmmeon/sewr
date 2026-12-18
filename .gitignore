@@ -5,3 +5,7 @@ ui/tui/dist/
 # built by ui/ (pnpm build:web, pnpm build:themes)
 packages/sewr-web/htdocs/
 packages/sewr-theme-*/htdocs/
+
+# the website: the web UI demo is built into it
+/site/demo/
+__pycache__/

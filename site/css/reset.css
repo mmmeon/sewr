@@ -1,0 +1,78 @@
+/* What every page wants, whatever it looks like. The browser's margins and
+   padding on headings, paragraphs and lists stay until look.css takes them
+   away. The file puts itself in its layer: link it, or @import it without
+   layer(). */
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    text-size-adjust: none;
+    -webkit-text-size-adjust: none;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  /* A fieldset would otherwise grow to its widest content and push the page
+     sideways. */
+  fieldset {
+    min-inline-size: 0;
+  }
+
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
+    max-inline-size: 100%;
+  }
+
+  img,
+  video {
+    block-size: auto;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  /* Only while enabled: a disabled control keeps the browser's dimmed text,
+     so it still reads as disabled where look.css is left out. */
+  :where(button, input, select, textarea):enabled {
+    color: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  li,
+  dt,
+  dd,
+  figcaption,
+  blockquote,
+  td,
+  th {
+    overflow-wrap: break-word;
+  }
+
+  [hidden]:not([hidden="until-found"]) {
+    display: none !important;
+  }
+}

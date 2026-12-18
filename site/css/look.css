@@ -1,0 +1,1055 @@
+/* The look layer: the starter's own look for bare elements. Spacing and
+   leading, heading and code sizes, the page gutter and measure, the app
+   shell, lists, tables, form layout, details and dialogs. It comes after
+   base. A site with its own look leaves this file out and keeps the
+   browser's spacing, leading and controls; the components assume it.
+
+   The controls (buttons, text fields, selects, their states, kbd) are in
+   controls.css, imported here into the same layer, so an app with its own
+   layout can load them alone.
+
+   The file puts itself in its layer: link it, or @import it without
+   layer(). */
+@import url("controls.css");
+
+/* The measure as a length worked out where it is set (main, in the text's
+   font), so an element in another font inherits that length rather than
+   its own ch. */
+@property --measure-text {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@layer look {
+  /* The browser's margins go, so spacing comes only from the rules below. A
+     list, not *: dialog and popover rely on their auto margins to center.
+     :where keeps it at no specificity, so every rule after it wins. */
+  :where(h1, h2, h3, h4, h5, h6, p, ul, ol, menu, dl, dd, figure, blockquote, pre, address, hr, fieldset, legend) {
+    margin: 0;
+  }
+
+  /* Stays inline so images and icons can sit in a line of text. */
+  :where(img, picture, video, canvas, svg) {
+    vertical-align: middle;
+  }
+
+  body {
+    line-height: var(--leading-normal);
+  }
+
+  /* It takes no room, so what follows it starts the page. */
+  body > a:first-child + * {
+    margin-block-start: 0;
+  }
+
+  /* Page gutter. It is a margin on what the landmarks hold, not padding on the
+     landmarks, so a table or rule placed straight in one reaches both edges
+     while every line of text starts at the gutter. :where keeps it easy to
+     override. A framework app's mount element (body > div#root) with
+     data-shell or data-bar stands in for body, here and in the shell. */
+  :where(:is(body, body > :is([data-shell], [data-bar])) > :is(header, main, footer)) {
+    padding-block: var(--gutter);
+    container-type: inline-size;
+  }
+
+  :where(:is(body, body > :is([data-shell], [data-bar])) > :is(header, main, footer)) > :where(:not(table, hr)) {
+    margin-inline: var(--gutter);
+  }
+
+  :where(:is(body, body > :is([data-shell], [data-bar])) > :is(header, main, footer)) > table {
+    --table-edge: var(--gutter);
+  }
+
+  /* Running text keeps to the measure. Everything else in main, such as a
+     form or figure, fills the width; so do a table, pre and details in an
+     app shell. On a document page (no data-shell) those three take the
+     measure as a minimum width instead, and grow past it with their content
+     (see Tables below). A list or p with a class is
+     a layout or an object (cards, a feed, swatches, a caption placed in a
+     grid cell) and fills it too. Headings aren't held: a measure in their
+     own larger ch is wider than the text's anyway, and a heading with a rule
+     beside it has to reach the edge. */
+  main :where(:is(p, ul, ol, dl):not([class]), blockquote, address) {
+    max-inline-size: var(--measure);
+  }
+
+  /* App shell, opted into with <body data-shell>. The header and footer stay
+     put and only main scrolls. Without it a page scrolls as a whole.
+     <body data-bar> gives a page that scrolls as a whole the shell's header bar
+     and nothing else: for a page with no scrolling main to focus. Either
+     attribute may go on a child of body instead, the element a framework
+     mounts its app in (<div id="root" data-shell>), whose children are
+     then the header, main and footer. :is() keeps body's specificity. */
+  :is(body, body > *)[data-shell] {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    block-size: 100dvb;
+  }
+
+  :is(body, body > *):is([data-shell], [data-bar]) > header {
+    grid-row: 1;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--gutter);
+    padding: var(--space-2) var(--gutter);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+
+  :is(body, body > *):is([data-shell], [data-bar]) > header > * {
+    margin: 0;
+  }
+
+  :is(body, body > *):is([data-shell], [data-bar]) > header menu {
+    gap: var(--space-1) var(--gutter);
+  }
+
+  /* Live text in the bar, an output straight in the header (a selection,
+     a player's time, a save state): one line, cut with an ellipsis, on a
+     fixed flex basis, so the bar wraps the same whatever the text and its
+     height never follows it. Set title to the whole text as it changes;
+     an output is a live region, so a screen reader hears all of it. */
+  :is(body, body > *):is([data-shell], [data-bar]) > header > output {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Its block padding moves to its first and last child, since a sticky table
+     header would otherwise stop short of the top and show rows above itself. */
+  :is(body, body > *)[data-shell] > main {
+    grid-row: 2;
+    min-block-size: 0;
+    overflow: auto;
+    padding-block: 0;
+  }
+
+  :is(body, body > *)[data-shell] > main > :first-child {
+    margin-block-start: var(--gutter);
+  }
+
+  :is(body, body > *)[data-shell] > main > :last-child {
+    margin-block-end: var(--gutter);
+  }
+
+  :is(body, body > *)[data-shell] > footer {
+    grid-row: 3;
+    margin: 0;
+    padding-block: var(--space-2);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  /* Side navigation, <body data-shell="side">: the nav is a direct child of body
+     (or of the mount element) and becomes a column beside main that scrolls on its own. Narrower than
+     48rem it becomes a row under the header that scrolls on the inline axis. */
+  :is(body, body > *)[data-shell="side"] {
+    grid-template-columns: var(--nav-size) minmax(0, 1fr);
+  }
+
+  :is(body, body > *)[data-shell="side"] > :is(header, footer) {
+    grid-column: 1 / -1;
+  }
+
+  :is(body, body > *)[data-shell="side"] > nav {
+    grid-row: 2;
+    grid-column: 1;
+    margin: 0;
+    min-block-size: 0;
+    overflow: auto;
+    padding: var(--gutter);
+    border-inline-end: var(--border-width) solid var(--color-border);
+  }
+
+  :is(body, body > *)[data-shell="side"] > nav > * {
+    margin: 0;
+  }
+
+  :is(body, body > *)[data-shell="side"] > nav > :is(h1, h2, h3, h4, h5, h6) {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+    color: var(--color-text-muted);
+  }
+
+  :is(body, body > *)[data-shell="side"] > nav > menu:not(:last-child) {
+    margin-block-end: var(--space-5);
+  }
+
+  :is(body, body > *)[data-shell="side"] > nav menu {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  :is(body, body > *)[data-shell="side"] > main {
+    grid-column: 2;
+  }
+
+  @media (width < 48rem) {
+    :is(body, body > *)[data-shell="side"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr auto;
+    }
+
+    :is(body, body > *)[data-shell="side"] > nav {
+      grid-column: 1;
+      padding-block: var(--space-2);
+      border-inline-end: 0;
+      border-block-end: var(--border-width) solid var(--color-border);
+    }
+
+    :is(body, body > *)[data-shell="side"] > nav {
+      display: flex;
+      align-items: baseline;
+      gap: var(--gutter);
+      white-space: nowrap;
+    }
+
+    :is(body, body > *)[data-shell="side"] > nav > menu:not(:last-child) {
+      margin-block-end: 0;
+    }
+
+    :is(body, body > *)[data-shell="side"] > nav menu {
+      flex-direction: row;
+      gap: var(--gutter);
+    }
+
+    :is(body, body > *)[data-shell="side"] > main {
+      grid-row: 3;
+      grid-column: 1;
+    }
+
+    :is(body, body > *)[data-shell="side"] > footer {
+      grid-row: 4;
+    }
+  }
+
+  /* Tool panel beside a full-bleed media area, <body data-shell="tool">: an
+     aside of controls (--panel-size wide) that scrolls on its own, and a main
+     that a canvas, map or video fills, edge to edge. The aside sits on the
+     side it comes in the markup: before main at the start, after main at the
+     end. The header and footer are optional. Narrower than 48rem main is on
+     top and the panel scrolls under it. */
+  :is(body, body > *)[data-shell="tool"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > :is(header, footer) {
+    grid-column: 1 / -1;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > aside {
+    grid-row: 2;
+    grid-column: 1;
+    inline-size: var(--panel-size);
+    min-block-size: 0;
+    /* An aside after main would take the flow step and start below the
+       header's rule, or below main where they stack. */
+    margin-block: 0;
+    overflow: auto;
+    border-inline-end: var(--border-width) solid var(--color-border);
+  }
+
+  /* Its block padding moves to its first and last child, as main's does,
+     so a sticky table header meets the panel's top edge once it scrolls. */
+  :is(body, body > *)[data-shell="tool"] > aside > :first-child {
+    margin-block-start: var(--gutter);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > aside > :last-child {
+    margin-block-end: var(--gutter);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main + aside {
+    grid-column: 3;
+    border-inline-end: 0;
+    border-inline-start: var(--border-width) solid var(--color-border);
+  }
+
+  /* The gutter is a margin on what the panel holds, as in the landmarks, so
+     a section's rule and a table reach both edges. A details straight in
+     the panel is a section that folds: ruled the same, its summary the
+     label. */
+  :where(:is(body, body > *)[data-shell="tool"] > aside > :not(table, hr, section, details)),
+  :where(:is(body, body > *)[data-shell="tool"] > aside > :is(section, details) > :not(table, hr)) {
+    margin-inline: var(--gutter);
+  }
+
+  :where(:is(body, body > *)[data-shell="tool"] > aside) table {
+    --table-edge: var(--gutter);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > aside > details {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > aside > * + :is(section, details) {
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-4);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  /* A table that ends a section, or comes just before one, loses its last
+     row's rule: the next section's rule a step below would double it. */
+  :is(body, body > *)[data-shell="tool"] > aside > :is(section, details) > table:last-child > :is(thead, tbody):last-child > tr:last-child > :is(th, td),
+  :is(body, body > *)[data-shell="tool"] > aside > table:has(+ :is(section, details)) > :is(thead, tbody):last-child > tr:last-child > :is(th, td) {
+    border-block-end: 0;
+  }
+
+  /* A section's heading is a label, as a side nav's group heading is, and
+     so is a folding section's summary. */
+  :is(body, body > *)[data-shell="tool"] > aside > section > :is(h2, h3):first-child,
+  :is(body, body > *)[data-shell="tool"] > aside > details > summary {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+    color: var(--color-text-muted);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > aside > details > summary:hover {
+    color: var(--color-text);
+  }
+
+  /* main is one grid cell: its first child (the canvas, the map's mount)
+     fills it, and anything after it is an overlay laid over it in the same
+     cell, at its start corner a step in, moved with place-self. An overlay
+     is raised a step, so a library that positions its map or canvas (an
+     OpenLayers viewport, a Leaflet container) can't paint over it; a grid
+     item takes z-index with no position of its own. It takes no gutter,
+     measure or media cap, and doesn't scroll. :nth-child keeps the shell's
+     :first-child and :last-child margins from reaching it. */
+  :is(body, body > *)[data-shell="tool"] > main {
+    grid-row: 2;
+    grid-column: 2;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    position: relative;
+    overflow: hidden;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main > :nth-child(n) {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main > :first-child {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    object-fit: cover;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main > :nth-child(n + 2) {
+    z-index: var(--z-sticky);
+    place-self: start;
+    margin: var(--space-3);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main :is(canvas, img, video, svg) {
+    max-inline-size: none;
+  }
+
+  /* A canvas of its own size in a box that scrolls (a board, a drawing) has
+     an edge: an outline, so it adds no size, and shows only where the canvas
+     ends inside the view. One that is main's first child fills main and has
+     none. */
+  :is(body, body > *)[data-shell="tool"] > main > :first-child > :is(canvas, svg) {
+    outline: var(--border-width) solid var(--color-border-strong);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main :is(p, ul, ol, dl, blockquote, address) {
+    max-inline-size: none;
+  }
+
+  /* The separator js/components/panelsize.js puts in main, beside an
+     aside with data-panelsize: a strip on main's edge next to the panel,
+     unseen at rest beside the panel's own rule, the focus colour under the
+     pointer or the keyboard. It takes the pointer a step further into main
+     than it shows; the overlays after it paint over it where they meet. */
+  :is(body, body > *)[data-shell="tool"] > :is(aside[data-panelsize] + main, main:has(+ aside[data-panelsize])) > [role="separator"] {
+    place-self: stretch start;
+    position: relative;
+    margin: 0;
+    inline-size: var(--space-2);
+    touch-action: none;
+    cursor: col-resize;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main:has(+ aside[data-panelsize]) > [role="separator"] {
+    justify-self: end;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > :is(aside[data-panelsize] + main, main:has(+ aside[data-panelsize])) > [role="separator"]::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: calc(var(--space-2) * 2);
+  }
+
+  :is(body, body > *)[data-shell="tool"] > main:has(+ aside[data-panelsize]) > [role="separator"]::after {
+    inset-inline: auto 0;
+  }
+
+  :is(body, body > *)[data-shell="tool"] > :is(aside[data-panelsize] + main, main:has(+ aside[data-panelsize])) > [role="separator"]:is(:hover, :focus-visible) {
+    background: var(--color-focus);
+  }
+
+  /* Drawn outside, the ring would fall on the panel's text. */
+  :is(body, body > *)[data-shell="tool"] > :is(aside[data-panelsize] + main, main:has(+ aside[data-panelsize])) > [role="separator"]:focus-visible {
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  @media (width < 48rem) {
+    :is(body, body > *)[data-shell="tool"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 55fr) minmax(0, 45fr) auto;
+    }
+
+    /* With no panel, main takes the whole height, not the 55% the panel
+       leaves it. */
+    :is(body, body > *)[data-shell="tool"]:not(:has(> aside)) {
+      grid-template-rows: auto minmax(0, 1fr) 0 auto;
+    }
+
+    :is(body, body > *)[data-shell="tool"] > main {
+      grid-column: 1;
+    }
+
+    :is(body, body > *)[data-shell="tool"] > :is(aside, main + aside) {
+      grid-row: 3;
+      grid-column: 1;
+      inline-size: auto;
+      border-inline: 0;
+      border-block-start: var(--border-width) solid var(--color-border);
+    }
+
+    /* Stacked, the panel takes the width, so nothing to resize. */
+    :is(body, body > *)[data-shell="tool"] > :is(aside[data-panelsize] + main, main:has(+ aside[data-panelsize])) > [role="separator"] {
+      display: none;
+    }
+
+    :is(body, body > *)[data-shell="tool"] > footer {
+      grid-row: 4;
+    }
+  }
+
+  /* Headings */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: var(--weight-bold);
+    line-height: var(--leading-tight);
+    margin-block: var(--space-6) var(--space-3);
+  }
+
+  h1 {
+    font-size: var(--text-3xl);
+  }
+
+  h2 {
+    font-size: var(--text-2xl);
+  }
+
+  h3 {
+    font-size: var(--text-xl);
+  }
+
+  h4 {
+    font-size: var(--text-lg);
+  }
+
+  h5 {
+    font-size: var(--text-md);
+  }
+
+  h6 {
+    font-size: var(--text-sm);
+  }
+
+  /* Blocks. Spacing goes between siblings, so wrappers never eat it. An empty
+     element gets none: it would add height to a fixed-height layout. */
+  * + :where(p, ul, ol, menu, dl, pre, blockquote, figure, address, table, fieldset, details:not([data-variant~="plain"]), hgroup, article, section, aside, header, footer, form, nav, search):where(:not(:empty)) {
+    margin-block-start: var(--space-4);
+  }
+
+  /* A details after a paragraph of actions (button links or buttons) is
+     set apart from them: on an error page, the technical details after
+     "Go to the home page" read as a group of their own. */
+  p:has(> :is(a[data-variant~="button"], button)) + details:where(:not([data-variant~="plain"])) {
+    margin-block-start: var(--space-6);
+  }
+
+  :is(h1, h2, h3, h4, h5, h6):first-child {
+    margin-block-start: 0;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol, menu, dl, pre, blockquote, figure, address, table, fieldset, details) {
+    margin-block-start: 0;
+  }
+
+  hr {
+    border: 0;
+    border-block-start: var(--border-width) solid var(--color-border);
+    margin-block: var(--space-6);
+  }
+
+  /* Its text starts one indent in, level with list text. */
+  blockquote {
+    border-inline-start: var(--border-width) solid var(--color-border);
+    padding-inline-start: calc(var(--indent) - var(--border-width));
+    color: var(--color-text-muted);
+  }
+
+  address {
+    font-style: normal;
+  }
+
+  figcaption {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  figcaption:first-child {
+    margin-block: 0 var(--space-2);
+  }
+
+  /* Lists */
+  /* One indent: wide enough for a one-digit marker; from 10 the marker
+     hangs a little into the space before the text's edge. */
+  ul,
+  ol,
+  menu {
+    padding-inline-start: var(--indent);
+  }
+
+  li > :is(ul, ol) {
+    margin-block-end: 0;
+  }
+
+  dt {
+    font-weight: var(--weight-bold);
+  }
+
+  dd {
+    margin-inline-start: var(--indent);
+  }
+
+  dd + dt,
+  div + div > dt {
+    margin-block-start: var(--space-2);
+  }
+
+  /* Opt in with data-variant="pairs": a dl read as label and value, for totals
+     and specs. Two columns, values end-aligned with tabular figures. A div may
+     wrap each pair. The value column takes at most 60% and wraps inside it, so
+     a long value never overlaps its label. Mark the last pair (Total) with
+     data-total, on its div or on both dt and dd; a rule sets it off. The list
+     is as wide as its pairs need, at least 16rem, so a short value (an
+     opening time) stays near its label rather than at the far end of the
+     measure. */
+  dl[data-variant="pairs"] {
+    inline-size: fit-content;
+    min-inline-size: min(16rem, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+    gap: var(--space-2) 0;
+  }
+
+  dl[data-variant="pairs"] > div {
+    display: contents;
+  }
+
+  dl[data-variant="pairs"] :is(dt, dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dl[data-variant="pairs"] dd {
+    padding-inline-start: var(--space-4);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  dl[data-variant="pairs"] :is(dt, dd)[data-total],
+  dl[data-variant="pairs"] [data-total] > :is(dt, dd) {
+    padding-block-start: var(--space-2);
+    border-block-start: var(--border-width) solid var(--color-border-strong);
+    font-weight: var(--weight-bold);
+  }
+
+  menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-inline-start: 0;
+    list-style: none;
+  }
+
+  /* Inline text */
+  /* A button-styled link keeps its own weight (controls.css). */
+  a[aria-current]:where(:not([data-variant~="button"])) {
+    font-weight: var(--weight-bold);
+  }
+
+  small {
+    font-size: var(--text-sm);
+  }
+
+  /* A note, <p data-variant="note">: a hint outside a field, such as under
+     a group of controls. It matches a field's hint: muted small print, at
+     its own size's leading, so a wrapped line stays close. A small inside
+     it keeps the same size. */
+  p[data-variant~="note"] {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* Code */
+  code,
+  kbd,
+  samp,
+  pre {
+    font-size: 0.875em;
+  }
+
+  :is(code, kbd, samp, pre) :is(code, kbd, samp) {
+    font-size: inherit;
+  }
+
+  pre {
+    background: var(--color-surface);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    line-height: var(--leading-tight);
+  }
+
+  /* Tables */
+  /* Separate borders with no spacing look collapsed, and unlike collapsed ones
+     they travel with a sticky cell. */
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  /* A table fills the width (on a document page, at least the measure: see
+     below), unless its width attribute says otherwise
+     (generated markup, such as a bar drawn as a table width="40%"). Any
+     layered rule beats the attribute, so this one leaves it alone. */
+  table:where(:not([width])) {
+    inline-size: 100%;
+  }
+
+  /* A document page (no data-shell) holds pre, details and tables to the
+     measure as a minimum, not the full width: each starts where the text
+     does and grows with its content up to main's width, where a pre
+     scrolls and a table stacks or scrolls as it would anyway. Only those
+     straight in main, or in an article, section or figure straight in it;
+     one inside a table cell or a component keeps its own size. The measure is taken in
+     main's font, through --measure-text (registered at the top of this
+     file), so a pre's edge meets the p beside it rather than following its
+     own smaller monospace ch; without @property it is the pre's own ch.
+     fit-content with a max of the width available keeps a table whose
+     content is wider than that from scrolling the page sideways: an auto
+     table squeezes its columns down to their min-content, a fixed one
+     (tune.html's contrast table) to the max. A table of unbreakable words
+     wider than main still overflows, as it did before.
+     100cqi less two gutters is main's width less the margins on its
+     children. A table opts back into full bleed with data-variant="bleed"
+     (a space-separated value, so "stack bleed" does both), or keeps its
+     width attribute. An app shell's tables still fill main. #167 */
+  :where(body:not([data-shell]), body > [data-bar]) > main {
+    --measure-text: var(--measure);
+  }
+
+  /* Straight in main they carry the gutter as a margin, so 100% would run
+     one gutter past main's edge: the cap takes both gutters off. */
+  :where(body:not([data-shell]), body > [data-bar]) > main > :where(pre, details:not([data-variant~="plain"]), table:not([width], [data-variant~="bleed"])) {
+    inline-size: fit-content;
+    min-inline-size: min(var(--measure-text), 100cqi - 2 * var(--gutter));
+    max-inline-size: calc(100cqi - 2 * var(--gutter));
+  }
+
+  :where(body:not([data-shell]), body > [data-bar]) > main > :is(article, section, figure) > :where(pre, details:not([data-variant~="plain"]), table:not([width], [data-variant~="bleed"])) {
+    inline-size: fit-content;
+    min-inline-size: min(var(--measure-text), 100%);
+    max-inline-size: 100%;
+  }
+
+  /* Straight in main, such a table takes the gutter as a margin, as the text
+     does, and its cells no longer pad by --table-edge (reset to the
+     guaranteed-invalid value, so its var() fallback --table-inset applies):
+     the first cell's text starts at the paragraphs' edge, and the row rules
+     hang --table-inset out into the gutter on both sides, so the text
+     lines up and the rules still stop short of the window. It follows the
+     gutter rule at the top of this file with the same specificity, so it
+     wins. */
+  :where(body:not([data-shell]), body > [data-bar]) > main > :where(table:not([width], [data-variant~="bleed"])) {
+    margin-inline: calc(var(--gutter) - var(--table-inset));
+    --table-edge: initial;
+    /* The margin is --table-inset short of the gutter, so the width limits
+       above, which count both gutters, give it that much back. */
+    min-inline-size: min(calc(var(--measure-text) + 2 * var(--table-inset)), 100cqi - 2 * (var(--gutter) - var(--table-inset)));
+    max-inline-size: calc(100cqi - 2 * (var(--gutter) - var(--table-inset)));
+  }
+
+  /* The same in an article, section or figure of main, whose own margin is
+     the gutter (in an app shell too): the table hangs out of it by
+     --table-inset, and where it takes the measure as a minimum, so do its
+     limits. */
+  :where(body, body > [data-bar]) > main > :is(article, section, figure) > :where(table:not([width], [data-variant~="bleed"])) {
+    margin-inline: calc(-1 * var(--table-inset));
+    inline-size: calc(100% + 2 * var(--table-inset));
+    --table-edge: initial;
+  }
+
+  :where(body:not([data-shell]), body > [data-bar]) > main > :is(article, section, figure) > :where(table:not([width], [data-variant~="bleed"])) {
+    inline-size: fit-content;
+    min-inline-size: min(calc(var(--measure-text) + 2 * var(--table-inset)), 100% + 2 * var(--table-inset));
+    max-inline-size: calc(100% + 2 * var(--table-inset));
+  }
+
+  caption {
+    caption-side: top;
+    padding-block-end: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-align: start;
+  }
+
+  /* Padding trails each cell, so the first column starts where the text around
+     the table does and the gap between columns is one gutter. */
+  th,
+  td {
+    padding: var(--pad-block) var(--gutter) var(--pad-block) 0;
+    border-block-end: var(--border-width) solid var(--color-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    font-weight: var(--weight-bold);
+  }
+
+  /* The header row stays in view while its table scrolls. It needs a
+     background to cover the rows under it: --table-bg, the ground the
+     table sits on. It is bg unless a box with a ground of its own sets it
+     (a dialog, a popover and a card do, to --color-raised); a project's
+     own box with a surface sets --table-bg: var(--color-surface) on itself.
+     The thead sticks and paints it, not each cell, so no seams show between
+     cells at fractional zoom. */
+  thead {
+    position: sticky;
+    z-index: var(--z-sticky);
+    inset-block-start: 0;
+    background: var(--table-bg, var(--color-bg));
+  }
+
+  thead th {
+    border-block-end-color: var(--color-border-strong);
+  }
+
+  /* Generated markup often has no thead, its header row the first of the
+     body (cgit's lists). With no thead, a first row of only th cells is the
+     header row, and sticks the same way; a row that starts with a th is a
+     row header and stays as it is. */
+  table:not(:has(> thead)) > tbody:first-of-type > tr:first-child:not(:has(> td)) {
+    position: sticky;
+    z-index: var(--z-sticky);
+    inset-block-start: 0;
+    background: var(--table-bg, var(--color-bg));
+  }
+
+  table:not(:has(> thead)) > tbody:first-of-type > tr:first-child:not(:has(> td)) > th {
+    border-block-end-color: var(--color-border-strong);
+  }
+
+  /* A second line in a cell. */
+  td > small {
+    display: block;
+    color: var(--color-text-muted);
+  }
+
+  /* The row's ends: the first cell's text starts, and the last cell's text
+     ends, --table-edge in from the row's edge (the gutter in a landmark,
+     --table-inset where the table is not in one or its rules run to the
+     text's edge). */
+  :is(th, td):first-child {
+    padding-inline-start: var(--table-edge, var(--table-inset));
+  }
+
+  :is(th, td):last-child {
+    padding-inline-end: var(--table-edge, var(--table-inset));
+  }
+
+  /* A number column, opted into with data-variant="number" on its th and
+     each td: values line up on their last digit, in tabular figures, with
+     the heading over them. In the last column they end at the table's edge,
+     not a gutter short of it. Stacked, they start-align after their label. */
+  :is(th, td)[data-variant~="number"] {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Expandable rows. A <details> in the first cell toggles the row after it,
+     marked data-detail, whose cells sit under the columns they describe.
+     A dotted underline marks the row as expandable. While closed the summary
+     is stretched over the row so all of it is the click target. Once open only
+     the summary toggles, so the rest of the row can be selected. An open row
+     and its detail row are tinted. Without :has() the detail rows stay
+     visible. */
+  tr:has(> td:first-child > details) {
+    position: relative;
+  }
+
+  td:first-child > details {
+    padding: 0;
+    border: 0;
+  }
+
+  td:first-child > details > summary {
+    display: block;
+    font-weight: inherit;
+    text-decoration: underline dotted;
+  }
+
+  td:first-child > details > summary:hover,
+  td:first-child > details[open] > summary {
+    text-decoration: underline;
+  }
+
+  td:first-child > details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  td:first-child > details:not([open]) > summary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  tr:has(> td:first-child > details[open]),
+  tr:has(> td:first-child > details[open]) + tr[data-detail] {
+    background: var(--color-surface);
+  }
+
+  tr[data-detail] > td {
+    padding-block-start: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* Collapsed rather than not displayed, so closed rows still count towards
+     the column widths and opening one doesn't resize the columns. */
+  @supports selector(:has(*)) {
+    tr[data-detail] {
+      visibility: collapse;
+    }
+
+    tr:has(> td:first-child > details[open]) + tr[data-detail] {
+      visibility: visible;
+    }
+
+    tr:has(> td:first-child > details[open]) > td {
+      border-block-end-color: transparent;
+    }
+  }
+
+  /* Opt in with data-variant="stack": in a narrow container each row becomes a
+     block of labelled lines. Each cell names its column in data-label. */
+  @container (inline-size < 40rem) {
+    table[data-variant~="stack"] thead {
+      display: none;
+    }
+
+    /* Its own rule: a browser without :has() would drop the one above too. */
+    table[data-variant~="stack"]:not(:has(> thead)) > tbody:first-of-type > tr:first-child:not(:has(> td)) {
+      display: none;
+    }
+
+    table[data-variant~="stack"] :is(tbody, tr, td) {
+      display: block;
+    }
+
+    table[data-variant~="stack"] tr {
+      padding-block: var(--pad-block);
+      border-block-end: var(--border-width) solid var(--color-border);
+    }
+
+    table[data-variant~="stack"] td {
+      position: relative;
+      padding: 0 var(--table-edge, var(--table-inset)) 0 calc(var(--table-edge, var(--table-inset)) + var(--stack-label, 7rem));
+      border: 0;
+    }
+
+    table[data-variant~="stack"] td[data-variant~="number"] {
+      text-align: start;
+    }
+
+    /* An empty cell has no height, so its label would print over the next
+       line's: its line goes, label and all. A cell holding only white space
+       is not :empty, so write it with nothing between the tags. */
+    table[data-variant~="stack"] td:empty {
+      display: none;
+    }
+
+    table[data-variant~="stack"] td::before {
+      content: attr(data-label);
+      position: absolute;
+      inset-inline-start: var(--table-edge, var(--table-inset));
+      inline-size: calc(var(--stack-label, 7rem) - var(--space-2));
+      color: var(--color-text-muted);
+    }
+
+    table[data-variant~="stack"] tr[data-detail] {
+      padding-block-start: 0;
+    }
+
+    @supports selector(:has(*)) {
+      table[data-variant~="stack"] tr[data-detail] {
+        display: none;
+      }
+
+      table[data-variant~="stack"] tr:has(> td:first-child > details[open]) {
+        border-block-end-color: transparent;
+      }
+
+      table[data-variant~="stack"] tr:has(> td:first-child > details[open]) + tr[data-detail] {
+        display: block;
+      }
+    }
+  }
+
+  tfoot :is(th, td) {
+    border-block-start: var(--border-width) solid var(--color-border-strong);
+    border-block-end: 0;
+  }
+
+  /* Fieldsets */
+  /* A group, not a box: its fields line up with the fields around it and the
+     legend reads as a heading. */
+  fieldset {
+    border: 0;
+    padding: 0;
+  }
+
+  /* Floated, it stops being drawn in the border and becomes an ordinary child,
+     so a fieldset laid out as a .stack spaces it like the fields below it. */
+  legend {
+    float: inline-start;
+    inline-size: 100%;
+    padding: 0;
+    font-weight: var(--weight-bold);
+  }
+
+  legend + * {
+    clear: both;
+  }
+
+  /* A checkbox or radio sits flush with the text edge, its label beside it. */
+  input:is([type="checkbox"], [type="radio"]) {
+    margin: 0;
+  }
+
+  label:has(> input:is([type="checkbox"], [type="radio"])) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  /* A label before its field sits above it, and the field fills the width. */
+  :where(label:has(+ :is(input, select, textarea))) {
+    display: block;
+    margin-block-end: var(--space-1);
+    font-weight: var(--weight-medium);
+  }
+
+  :where(label) + :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    inline-size: 100%;
+  }
+
+  /* Disclosure. A box with its summary in medium weight. data-variant="plain"
+     keeps the browser's details, with no box, weight or spacing, for one
+     used as structure (each row of a long list or table). */
+  details:where(:not([data-variant~="plain"])) {
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  details:where(:not([data-variant~="plain"])) > :not(summary) {
+    margin-block-start: var(--space-3);
+  }
+
+  :where(details:not([data-variant~="plain"])) > summary {
+    font-weight: var(--weight-medium);
+  }
+
+  /* Overlays */
+  dialog,
+  [popover] {
+    background: var(--color-raised);
+    color: var(--color-text);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-5);
+    max-inline-size: min(36rem, 100% - var(--space-5));
+    --table-bg: var(--color-raised);
+  }
+
+  /* A wide one, data-variant="wide", for code, a table or a preview: it
+     takes 56rem, and on a narrow screen the same margin as any dialog. */
+  :is(dialog, [popover])[data-variant~="wide"] {
+    inline-size: 56rem;
+    max-inline-size: calc(100% - var(--space-5));
+  }
+
+  /* Entry transition, an enhancement: a dialog fades and rises into place as it
+     opens, and its backdrop fades in. @starting-style is Baseline newly
+     available (2024-08-06), so where it is missing the dialog appears at once.
+     Entry only: an exit needs overlay and discrete display transitions, which
+     are not Baseline. The duration tokens carry reduced motion (base.css
+     shortens them to 0.01ms), so no media query here. */
+  dialog[open] {
+    transition:
+      opacity var(--duration-normal) var(--ease),
+      translate var(--duration-normal) var(--ease);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 var(--space-2);
+    }
+  }
+
+  dialog[open]::backdrop {
+    transition: background-color var(--duration-normal) var(--ease);
+
+    @starting-style {
+      background-color: transparent;
+    }
+  }
+
+  /* Embedded */
+  iframe {
+    border: var(--border-width) solid var(--color-border);
+  }
+
+  /* Forced colours */
+  /* A panel's separator is a fill under the pointer or the keyboard, which
+     forced colours drop; system colours are kept, so it is Highlight. */
+  @media (forced-colors: active) {
+    :is(body, body > *)[data-shell="tool"] > :is(aside[data-panelsize] + main, main:has(+ aside[data-panelsize])) > [role="separator"]:is(:hover, :focus-visible) {
+      background: var(--sys-highlight);
+    }
+  }
+}

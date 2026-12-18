@@ -1,6 +1,7 @@
 # Builds every package with an OpenWrt SDK, signs the index with the
 # maintainer's key and publishes the result to GitHub Pages as an apk
-# repository (docs/install.md). Run by hand: Actions, "apk repository".
+# repository (docs/install.md), with the website (site/, and the web UI's
+# demo built into site/demo). Run by hand: Actions, "apk repository".
 #
 # One-time setup (CONTRIBUTING.md, "Publishing the apk repository"): the
 # secret APK_SIGNING_KEY holds the PEM private key, and Pages' source is
@@ -39,11 +40,12 @@ jobs:
         with:
           version: 12
 
-      - name: Build the web UI and the themes
+      - name: Build the web UI, the themes and the website's demo
         run: |
           pnpm -C ui install --frozen-lockfile
           pnpm -C ui build:web
           pnpm -C ui build:themes
+          pnpm -C ui build:demo
 
       - name: Get the SDK
         run: |
@@ -77,25 +79,18 @@ jobs:
           done
           make package/index
 
-      - name: Collect the repository
+      - name: Collect the site and the repository
         run: |
-          mkdir site
-          cp sdk/bin/packages/*/sewr/*.apk sdk/bin/packages/*/sewr/packages.adb site/
-          cp sdk/public-key.pem site/sewr.pem
-          ls -l site
-          [ -s site/packages.adb ]
-          cat > site/index.html <<'H'
-          <!doctype html>
-          <meta charset="utf-8">
-          <title>sewr apk repository</title>
-          <p>sewr's apk repository for OpenWrt: <a href="packages.adb">packages.adb</a>,
-          its key <a href="sewr.pem">sewr.pem</a>. How to add it:
-          <a href="https://github.com/mmmeon/sewr/blob/main/docs/install.md">docs/install.md</a>.
-          H
+          mkdir public
+          cp -r site/. public/
+          cp sdk/bin/packages/*/sewr/*.apk sdk/bin/packages/*/sewr/packages.adb public/
+          cp sdk/public-key.pem public/sewr.pem
+          ls -l public
+          [ -s public/packages.adb ] && [ -s public/index.html ] && [ -s public/demo/index.html ]
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: public
 
   deploy:
     needs: build

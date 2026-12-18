@@ -1,0 +1,10 @@
+/* Tier 1: styles bare HTML with no classes. Load this alone for a classless
+   page, or theme.css for the layouts and components as well. Each file puts
+   itself in its layer, so these imports take no layer(). A site with its own
+   look leaves out look.css. */
+@layer reset, tokens, base, look, layout, brand, components, utilities;
+
+@import url("reset.css");
+@import url("tokens.css");
+@import url("base.css");
+@import url("look.css");

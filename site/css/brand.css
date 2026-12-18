@@ -1,0 +1,16 @@
+/* Tier 3: the brand. A project sets its identity here and nowhere else.
+   Left as it is, the theme keeps its grayscale default.
+
+   Settings (colours, fonts, shape, motion) are tokens and live in a theme
+   file, css/themes/<name>.css. Start from themes/example.css. Pick the
+   project's theme by uncommenting its import; it then applies to the whole
+   page through :root. Element overrides go in the brand layer below. */
+/* no theme: the starter's grayscale */
+
+/* Element overrides: plain selectors for what no setting covers, such as
+   heading letter-spacing or button case. Components build on these, so they
+   follow. A component that sets the same property itself still wins. They
+   apply under every theme. */
+@layer brand {
+  /* h1, h2 { letter-spacing: -0.02em; } */
+}

@@ -8,6 +8,7 @@
 		"dev": "pnpm -C web dev",
 		"build": "pnpm -C web build && pnpm -C tui build",
 		"build:web": "pnpm -C web build",
+		"build:demo": "pnpm -C web exec vite build --config vite.demo.config.ts",
 		"build:client": "pnpm -C client build",
 		"build:themes": "node web/dev/themes.ts",
 		"build:api": "node tools/ext-schema.ts && node tools/theme-contract.ts && node tools/client-api.ts && node tools/api-reference.ts",
