@@ -14,7 +14,7 @@ Two things go with it:
 - [api-reference.md](api-reference.md): every method, made from the
   contract files.
 
-In TypeScript or JavaScript, [@sewr/client](../ui/client/README.md) is
+In TypeScript or JavaScript, [@sewr/api](../ui/client/README.md) is
 the protocol layer of sewr's own clients, with the procedures below
 built in.
 
@@ -251,7 +251,7 @@ every change is applied with rollback.
   the staged configs before applying (what the changes bring).
 
 What to do when. `StagedChanges` in
-[ui/client/src/changes.ts](../ui/client/src/changes.ts) (`@sewr/client`)
+[ui/client/src/changes.ts](../ui/client/src/changes.ts) (`@sewr/api`)
 does all of this and is the reference; the example client does it too.
 
 | You get | It means | Do |

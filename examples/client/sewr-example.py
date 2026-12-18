@@ -270,7 +270,7 @@ def alive(r):
 
 def finish(r, token, how, deadline, section, name):
     """confirm or rollback with the token until the plugin says how it ended
-    (as @sewr/client's StagedChanges does): confirmed, rolled-back,
+    (as @sewr/api's StagedChanges does): confirmed, rolled-back,
     timed-out, not_own, kept (it stays), or unknown"""
     sid = r.sid
     while True:

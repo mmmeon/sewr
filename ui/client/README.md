@@ -1,4 +1,4 @@
-# @sewr/client
+# @sewr/api
 
 A client for [sewr](https://github.com/mmmeon/sewr/blob/main/README.md)'s rpcd objects on OpenWrt, for anyone
 building their own client (an app, a dashboard, a script) against a router
@@ -19,7 +19,7 @@ No dependencies. ES modules, for browsers and Node 22.18 or later.
 ## Install
 
 ```sh
-npm install @sewr/client
+npm install @sewr/api
 ```
 
 TypeScript finds the declarations through `exports` (`dist/index.d.ts`,
@@ -36,7 +36,7 @@ cd client && npm pack      # sewr-client-0.1.0.tgz, to npm install in your proje
 ## Quick start
 
 ```ts
-import { isSessionGone, isUncertain, sewrApi, StagedChanges, Ubus, UbusError, Uci } from '@sewr/client';
+import { isSessionGone, isUncertain, sewrApi, StagedChanges, Ubus, UbusError, Uci } from '@sewr/api';
 
 const ubus = new Ubus({ url: 'https://192.168.1.1/ubus' });
 await ubus.login('root', 'secret');            // throws UbusError: wrong password, no answer, …

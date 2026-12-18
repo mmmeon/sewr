@@ -23,7 +23,7 @@ object, and what a package gives the clients. Steps 2 and 4 of
 recorded from a dev container against them. The recordings cover 25 of
 the 87 methods, reads only (what the pages load when they open); the
 other methods' result schemas are checked against the code by reading
-it, not by a test. `ui/tools/client-api.ts` makes `@sewr/client`'s
+it, not by a test. `ui/tools/client-api.ts` makes `@sewr/api`'s
 types from these files (`ui/client/src/contract.ts`, kept current by
 `ui/client/test/api.test.ts`).
 

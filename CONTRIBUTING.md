@@ -195,7 +195,7 @@ commands, and a setting changed with rollback through every outcome
 as written (a test checks the script still has the guide's commands).
 Run both after changing `docs/api.md`, the example or the `sewr` object.
 `ui/e2e/client.ts` does the same for the built TypeScript client,
-`@sewr/client` ([ui/README.md](ui/README.md#testing)).
+`@sewr/api` ([ui/README.md](ui/README.md#testing)).
 
 The terminal client has two: `pnpm e2e:tui` goes through every page in
 a real terminal (tmux) and compares the screens with reference

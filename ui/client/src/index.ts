@@ -1,4 +1,4 @@
-// @sewr/client: talking to sewr's rpcd objects over uhttpd's /ubus, from a
+// @sewr/api: talking to sewr's rpcd objects over uhttpd's /ubus, from a
 // browser or Node. The contract is ../../../api (api/README.md).
 export * from './ubus.ts';
 export * from './errors.ts';

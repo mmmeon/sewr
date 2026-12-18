@@ -689,7 +689,7 @@ sewr-app-owut, sewr-def-bonding, sewr-def-macvlan and sewr-def-veth
   (from 115,000), the router notices needing `external.ts` and
   `unconfirmed.ts` from sign-in.
 
-### @sewr/client
+### @sewr/api
 
 - `UbusError` has `reason` (`timeout`, `failed`, `not_json`,
   `not_jsonrpc`, `no_reply`, `malformed`, `login`, `queue`) and `detail`
@@ -984,7 +984,7 @@ brought is listed here too: it had no section of its own.
 - Uses `--rule` for its lines and rounds `.dialog`, `.confirm` and
   `.diag-output`; needs sewr-web 0.1.5.
 
-### @sewr/client
+### @sewr/api
 
 - `Uci.apply` answers `{ status: 'external', tool? }` when the router
   refuses it for an outside tool's rollback (`{ refused: 'pending',
@@ -1214,7 +1214,7 @@ brought is listed here too: it had no section of its own.
   warnings"), from one request after its own data, a System fact
   linking to the page (`h` in the terminal).
 
-### @sewr/client
+### @sewr/api
 
 - Ready for npm (no longer `private`), version 0.1.0 (api 1): `files`
   are the built `dist/` (ESM and `.d.ts` with declaration maps), `src/`,
@@ -1232,9 +1232,9 @@ brought is listed here too: it had no section of its own.
   and Windows on x64 and arm64, from the official Node v26.6.0 binaries
   (checked against pinned SHA-256s and SHASUMS256.txt), with a
   `SHA256SUMS`. Unsigned; macOS needs `codesign --sign -` on a Mac.
-- `pnpm -C ui pack:check` packs `sewr` and `@sewr/client`, installs each
+- `pnpm -C ui pack:check` packs `sewr` and `@sewr/api`, installs each
   tarball into an empty directory, runs `sewr --help` and imports and
-  typechecks `@sewr/client` from a consumer file.
+  typechecks `@sewr/api` from a consumer file.
 - ASCII mode, for a terminal without UTF-8: on where the locale (the
   first of `LC_ALL`, `LC_CTYPE` and `LANG` that's set and not empty; none
   set: ASCII) isn't UTF-8 or `TERM` is `linux` or `dumb`; `--ascii` and
@@ -1365,7 +1365,7 @@ hardware yet, firmware flashing and backup restore among them.
   forms, charts in braille, files as local paths. Built from source
   (`pnpm -C ui/tui build`).
 
-### @sewr/client (ui/client, not published yet)
+### @sewr/api (ui/client, not published yet)
 
 - The protocol layer of both clients as a package of its own, for other
   clients: ubus calls and batches, sessions, UCI staging, apply with

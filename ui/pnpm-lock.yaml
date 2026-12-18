@@ -26,7 +26,7 @@ importers:
 
   core:
     dependencies:
-      '@sewr/client':
+      '@sewr/api':
         specifier: workspace:*
         version: link:../client
 

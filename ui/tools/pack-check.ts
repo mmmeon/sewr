@@ -5,7 +5,7 @@
 // - @sewr/tui (ui/tui): only the bundle (its start, the bundle and undici),
 //   README and LICENSE in it, no dependencies, and `sewr --help` runs from
 //   node_modules/.bin
-// - @sewr/client (ui/client): a consumer file imports it and runs, and
+// - @sewr/api (ui/client): a consumer file imports it and runs, and
 //   typechecks against the shipped .d.ts (strict, NodeNext)
 //
 //   node tools/pack-check.ts [--keep]     (pnpm pack:check)
@@ -76,14 +76,14 @@ try {
 		console.log('@sewr/tui: installed, --help runs, undici.mjs loads');
 	}
 
-	// @sewr/client
+	// @sewr/api
 	{
 		const p = pack('client');
 		const dir = install('client', p.filename);
-		const meta = JSON.parse(readFileSync(join(dir, 'node_modules/@sewr/client/package.json'), 'utf8'));
-		if (meta.dependencies || meta.private) fail('@sewr/client has dependencies or is private');
+		const meta = JSON.parse(readFileSync(join(dir, 'node_modules/@sewr/api/package.json'), 'utf8'));
+		if (meta.dependencies || meta.private) fail('@sewr/api has dependencies or is private');
 		writeFileSync(join(dir, 'consumer.ts'), `\
-import { API, UbusError, Ubus, Uci, sewrApi, isSessionGone, type Reply } from '@sewr/client';
+import { API, UbusError, Ubus, Uci, sewrApi, isSessionGone, type Reply } from '@sewr/api';
 
 const ubus = new Ubus({ url: 'https://192.0.2.1/ubus' });
 const api = sewrApi(ubus);
@@ -103,7 +103,7 @@ console.log('client ok, api', API);
 		run(process.execPath, [join(ui, 'node_modules/typescript/bin/tsc'), '-p', dir], dir);
 		const out = run(process.execPath, ['consumer.ts'], dir).trim();
 		if (!out.startsWith('client ok')) fail(`consumer printed: ${out}`);
-		console.log(`@sewr/client: installed, typechecks, imports (${out})`);
+		console.log(`@sewr/api: installed, typechecks, imports (${out})`);
 	}
 	console.log('pack-check: ok');
 } finally {

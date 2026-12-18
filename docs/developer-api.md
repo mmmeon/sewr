@@ -72,7 +72,7 @@ It has two layers:
 - **the app layer**: form state, edit lock, views, themes, page access,
   and the definition checker (`ext-check.ts`)
 
-Since step 5 the protocol layer is `ui/client` (`@sewr/client`,
+Since step 5 the protocol layer is `ui/client` (`@sewr/api`,
 [its README](../ui/client/README.md)), which core imports and re-exports.
 
 ## Gaps
@@ -218,7 +218,7 @@ The e2e tests, recorded replies and plugin tests all run against it.
   `sewr*` is root-equivalent" warning and the CORS option
 - the per-method reference, generated from the schemas
 
-**`@sewr/client`**:
+**`@sewr/api`**:
 
 - Split core's protocol layer into `ui/client`: no dependencies, browser
   and Node, with typed wrappers per object generated from the schemas.
@@ -282,7 +282,7 @@ Steps that need the dev container run one at a time.
    sewr-web's floor raised.
 4. **Package tooling.** The definition schema, `sewr-ext-check`, an
    includable `sewr.mk`, the standalone theme build and `api/theme.json`.
-5. **`@sewr/client`.** Extract it, move core onto it, generate types.
+5. **`@sewr/api`.** Extract it, move core onto it, generate types.
    Full tests, e2e and the first-load budget.
 6. **Guides.** `docs/api.md` and `docs/packages.md`, with the curl quick
    start and walkthroughs run against the dev container.
@@ -292,7 +292,7 @@ Steps that need the dev container run one at a time.
    include, checked and installed in the dev container. Both run as part
    of the e2e tests.
 8. **Release** (maintainer's decision): sewr version bumps, pushing the
-   repository, publishing `@sewr/client`.
+   repository, publishing `@sewr/api`.
 
 Later, as separate plans:
 

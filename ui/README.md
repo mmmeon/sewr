@@ -5,7 +5,7 @@ uhttpd's `/ubus` JSON-RPC endpoint and rpcd's ACLs. The router renders no
 pages; only uhttpd and rpcd run there.
 
 ```
-client/  @sewr/client: ubus client, sessions, UCI staging, apply/rollback, uploads,
+client/  @sewr/api: ubus client, sessions, UCI staging, apply/rollback, uploads,
          jobs, typed calls from ../api/ubus (no deps; for other clients too)
 core/    loaders, forms, controllers, view models, sewr's words (no deps but client/)
 web/     Preact single-page app → ../packages/sewr-web/htdocs/ui (the sewr-web OpenWrt package)
@@ -42,7 +42,7 @@ dev container (`../dev.sh up`) links them in place; link again after
 
 Both clients share everything but layout.
 
-- **The protocol** is `client/` (`@sewr/client`, its own
+- **The protocol** is `client/` (`@sewr/api`, its own
   [README](client/README.md)): what any client needs to talk to sewr
   correctly, with nothing of sewr's UI. Core imports it by path
   (`core/src/client.ts`, so `tools/sewr-ext-check.ts` runs with nothing
@@ -406,7 +406,7 @@ applies changes: dev container or test router only).
 
 ## The terminal client
 
-Published on npm as `sewr` (`ui/tui`), with `@sewr/client` (`ui/client`);
+Published on npm as `sewr` (`ui/tui`), with `@sewr/api` (`ui/client`);
 `@sewr/core` stays private and goes in the bundle. `tui/build.ts` makes
 one minified file with every dependency in it, `dist/sewr-main.mjs`, and
 undici (only `-k` uses it) as `dist/undici.mjs` beside it, imported then.
@@ -884,7 +884,7 @@ arriving while Apply has focus, the lock held; the status region's
 words, axe where `/www/axe/axe.min.js` is there, screenshots into
 `SEWR_SHOTS`. Dev container only.
 
-`node e2e/client.ts` checks the built `@sewr/client` (it builds
+`node e2e/client.ts` checks the built `@sewr/api` (it builds
 `client/dist` first and imports it from there) with no browser: sign-in
 and `sewr info`, an apply confirmed and one undone through
 `StagedChanges` (the router's `uci get` agrees), a second apply refused

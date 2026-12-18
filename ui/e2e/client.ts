@@ -1,4 +1,4 @@
-// End-to-end test of the built @sewr/client (ui/client/dist, which it
+// End-to-end test of the built @sewr/api (ui/client/dist, which it
 // builds first) against the dev container, with no browser:
 //
 //   SEWR_URL=http://127.0.0.1:8188 ROUTER_SH='podman exec -i sewr-dev sh -c' node e2e/client.ts

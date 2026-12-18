@@ -182,7 +182,7 @@ Extension packages (ddns, vnstat2, nlbwmon, pbr):
 - [ ] Links out to LuCI, shown only when LuCI is installed
 - [x] Package split: `sewr` (rpcd side) and `sewr-web` (web files)
 - [ ] Optional add-on packages for firmware, backup, packages and extension pages
-- [ ] Publish a client package (`@sewr/client`) with a stable public API: plan in `docs/developer-api.md`
+- [ ] Publish a client package (`@sewr/api`) with a stable public API: plan in `docs/developer-api.md`
 - [ ] An API reference for outside clients and a guide for package authors before 1.0.0: `docs/developer-api.md`
 - [ ] Long-lived scoped tokens for automation
 - [ ] Maybe: Attended Sysupgrade through `attendedsysupgrade-common` (server URL, release), feeding the built image into the firmware page's check and flash
@@ -219,7 +219,7 @@ The audit, the conventions, LuCI's system and the wording to cut are in `docs/i1
 
 - [x] (a) Conventions and a short style note (`docs/i18n.md`, Conventions): whole sentences, named placeholders, no em dashes, unit spacing as the wording fix decided
 - [x] (b) Terseness rewrites: the to-do list in `docs/i18n.md`, Terseness (ddns note, CRITICAL kill warning, Connections flow note, migrated pages' notes, `listed_text`, "Not shown", pbr resolver help, `UPGRADES_NOTE`, ACL descriptions as summary plus disclosure)
-- [x] (c) Errors as codes plus arguments worded once by the client (convert wireguard-sewr and `@sewr/client`'s fragments), one `Intl.PluralRules` helper instead of three and the 45 `=== 1 ?`, no English in adapters' row data, tab and search ids not from English
+- [x] (c) Errors as codes plus arguments worded once by the client (convert wireguard-sewr and `@sewr/api`'s fragments), one `Intl.PluralRules` helper instead of three and the 45 `=== 1 ?`, no English in adapters' row data, tab and search ids not from English
 - [x] (d) Keep `{text,key}` keys through `ext-check.ts` `text()`, let choice and `map` labels take them, give the built-in definitions keys, `sewr-ext-check` warns on prose without one
 - [x] (e) `t(id, params)` catalogue in core with ICU-style placeholders and plurals, each `UPPER_CASE` constant and `*Text` function behind an id, `Intl` for numbers, dates and lists in the UI locale, `{key} {action}` terminal hints, `lang` set on the page
 - [ ] (f) `.po` tooling (an extractor that also reads ext.d prose), Weblate, `sewr-i18n-<lang>` packages with JSON catalogues, seeding from LuCI's translations by exact English match at build time, per-package `ext.d/<id>.<lang>.json`

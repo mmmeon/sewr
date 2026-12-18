@@ -1,5 +1,5 @@
 {
-	"name": "@sewr/client",
+	"name": "@sewr/api",
 	"version": "0.1.0",
 	"description": "Client for sewr's ubus objects on OpenWrt: sessions, UCI staging, apply with rollback, uploads, jobs, typed calls",
 	"keywords": [

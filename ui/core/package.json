@@ -9,6 +9,6 @@
 		"./demo": "./src/demo/index.ts"
 	},
 	"dependencies": {
-		"@sewr/client": "workspace:*"
+		"@sewr/api": "workspace:*"
 	}
 }

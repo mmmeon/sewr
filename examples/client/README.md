@@ -34,7 +34,7 @@ What it shows:
   lists `sewr-monitor` and `session access` says this login may call it.
 - **Busy** (`call_busy`): called again after a pause; nothing was done.
 - **The apply procedure** (`set_hostname`, `stage_and_apply`, `finish`),
-  as `@sewr/client`'s `StagedChanges` does it: it won't touch an apply
+  as `@sewr/api`'s `StagedChanges` does it: it won't touch an apply
   that waits or changes staged by another client of the login, checked
   before staging and again after every new sign-in (`may_apply`); stages,
   applies with rollback, waits out the holdoff, checks the router answers
