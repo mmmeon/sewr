@@ -2,8 +2,8 @@
 // shell's notices and the Overview, at sign-in), nothing kept past it: a
 // load under way that another caller joins. By the ubus asked: another
 // session's, or another client's options (Ubus.with), never shares. In
-// the web's first load (the Overview's upgrades); batch-soon.ts is the
-// same tick's calls in one request.
+// the web's first load (the Overview's upgrades); the client's merge
+// (UbusOptions.merge) puts the same moment's calls in one request.
 
 import type { Ubus } from './client.ts';
 

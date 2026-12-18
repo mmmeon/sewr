@@ -31,6 +31,7 @@ import { healthAccess } from './page-access.ts';
 import type { StagedSnapshots } from './snapshot.ts';
 import { errorText } from './errors.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // a service not running is read again this much later: one restarting
 // (an apply, a reload) is back by then
@@ -149,7 +150,7 @@ const dropbearOrUnknown = (p: Process) => {
 export function fixWithheld(f: HealthFinding, facts: HealthFacts, x: FixFacts): string | undefined {
 	if (!f.fix) return undefined;
 	if (!x.staged) return t('sewr.core.health-page.sewr_cant_read_the', 'sewr can\'t read the staged changes.');
-	if (x.staged[f.fix.config]?.length) return t('sewr.core.common.config_has_staged', '{config} has changes staged: apply or revert them first.', { config: f.fix.config });
+	if (x.staged[f.fix.config]?.length) return protect('error', t('sewr.core.common.config_has_staged', '{config} has changes staged: apply or revert them first.', { config: f.fix.config }));
 	if (f.id.startsWith('ssh-password:')) return sshWithheld(facts, x);
 	return undefined;
 }

@@ -4,14 +4,38 @@
 import { type Column, LOADING, leaseColumns, type LeaseRow, loadErrorText, NO_LEASES, NONE, type Section, sectionNote, t, type Tone } from '@sewr/core';
 import { type ComponentChildren, Fragment } from 'preact';
 
-export function Card<T>({ title, section, children }: { title: string; section: Section<T>; children: (data: T) => ComponentChildren }) {
+// a view model's section as a card; frame: what's drawn above "Loading…"
+// while its reply is on its way (a table's head)
+export function Card<T>({ title, section, frame, children }: { title: string; section: Section<T>; frame?: ComponentChildren; children: (data: T) => ComponentChildren }) {
+	const loading = section.status === 'loading';
 	return (
-		<section class="card">
+		<section class="card" aria-busy={loading || undefined}>
 			<h2>{title}</h2>
-			{section.status === 'ok' ? children(section.data) : <p class="muted">{sectionNote(section)}</p>}
+			{section.status === 'ok' ? children(section.data) : <>{loading && frame}<p class="muted">{sectionNote(section)}</p></>}
 		</section>
 	);
 }
+
+// A part laid out before its reply: its heading and frame (a table's
+// head), "Loading…", busy until the screen draws it filled.
+export function Pending({ title, children }: { title?: string; children?: ComponentChildren }) {
+	return (
+		<section class="card" aria-busy="true">
+			{title && <h2>{title}</h2>}
+			{children}
+			<Loading />
+		</section>
+	);
+}
+
+// a page laid out before its data, or before its code: its first card's
+// heading (the page's title, most pages' first card's), filled in place
+export function PagePending({ title, children }: { title?: string; children?: ComponentChildren }) {
+	return <main class="page"><Pending title={title} />{children}</main>;
+}
+
+// a table with no rows yet: its head, as the frame of a pending part
+export const TableFrame = ({ columns }: { columns: Column<any>[] }) => <table class="stack"><Heads columns={columns} /></table>;
 
 // a tone as the stylesheet's dot states
 const dotState = { good: 'up', warn: 'warn', bad: 'bad', off: 'down' } as const;
@@ -47,7 +71,7 @@ export function LoadError({ error }: { error?: string }) {
 
 // a page's data on its way
 export function Loading() {
-	return <p class="muted">{LOADING()}</p>;
+	return <p class="muted" data-loading>{LOADING()}</p>;
 }
 
 // DHCP leases; action: a last column, e.g. "make static"

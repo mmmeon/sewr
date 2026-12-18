@@ -17,6 +17,7 @@
 import type { Json } from './client.ts';
 import { formatClock, formatWhen } from './format.ts';
 import { t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
 import { formatList } from './intl.ts';
 import { CONFIG_NAME, plainName } from './format-value.ts';
 import type { Notices } from './notices.ts';
@@ -67,14 +68,14 @@ export function unconfirmedText(u: UnconfirmedApply, at: number | undefined, now
 	// (a client's name as History says it)
 	const who = u.login && u.client ? 'both' : u.login ? 'login' : u.client ? 'client' : '';
 	const detail = [
-		u.configs.length ? t('sewr.core.unconfirmed.check_them', 'Check them, and change them back if they\'re wrong.') : t('sewr.core.unconfirmed.check_settings', 'Check the router\'s settings, and change back what\'s wrong.'),
-		u.changed.length ? t('sewr.core.unconfirmed.changed_since', '{count, plural, one {{configs} has changed since.} other {{configs} have changed since.}}', { count: u.changed.length, configs: formatList(few(u.changed)) }) : '',
-		who ? t('sewr.core.unconfirmed.made_by', '{who, select, both {It was made by {login} with {client, select, web {the web page} terminal {the terminal} other {{client}}}.} login {It was made by {login}.} other {It was made with {client, select, web {the web page} terminal {the terminal} other {{client}}}.}}', { who, login: u.login, client: u.client }) : '',
+		u.configs.length ? protect('warning', t('sewr.core.unconfirmed.check_them', 'Check them, and change them back if they\'re wrong.')) : protect('warning', t('sewr.core.unconfirmed.check_settings', 'Check the router\'s settings, and change back what\'s wrong.')),
+		u.changed.length ? protect('warning', t('sewr.core.unconfirmed.changed_since', '{count, plural, one {{configs} has changed since.} other {{configs} have changed since.}}', { count: u.changed.length, configs: formatList(few(u.changed)) })) : '',
+		who ? protect('state', t('sewr.core.unconfirmed.made_by', '{who, select, both {It was made by {login} with {client, select, web {the web page} terminal {the terminal} other {{client}}}.} login {It was made by {login}.} other {It was made with {client, select, web {the web page} terminal {the terminal} other {{client}}}.}}', { who, login: u.login, client: u.client })) : '',
 		// (no hedge after an rpcd restart: rpcd's snapshot showed the apply still waiting)
-		u.cause === 'reboot' ? t('sewr.core.unconfirmed.ignore_if_ended', 'If it was confirmed or undone in the last seconds before the restart (in sewr, LuCI or another tool, or by its own countdown running out), ignore this.') : '',
+		u.cause === 'reboot' ? aside('advice', t('sewr.core.unconfirmed.advice.ignore_if_ended', 'If it was confirmed or undone in the last seconds before the restart (in sewr, LuCI or another tool, or by its own countdown running out), ignore this.')) : '',
 	].filter(Boolean).join(' ');
 	return {
-		title: t('sewr.core.unconfirmed.title', '{cause, select, reboot {The router restarted while an apply made with sewr{shown, select, both { ({configs}, {time})} configs { ({configs})} time { ({time})} other {}} was waiting for its confirm. Its changes were kept.} other {rpcd restarted while an apply made with sewr{shown, select, both { ({configs}, {time})} configs { ({configs})} time { ({time})} other {}} was waiting for its confirm. Nothing rolls it back now: its changes stay.}}', apply),
+		title: protect('warning', t('sewr.core.unconfirmed.title', '{cause, select, reboot {The router restarted while an apply made with sewr{shown, select, both { ({configs}, {time})} configs { ({configs})} time { ({time})} other {}} was waiting for its confirm. Its changes were kept.} other {rpcd restarted while an apply made with sewr{shown, select, both { ({configs}, {time})} configs { ({configs})} time { ({time})} other {}} was waiting for its confirm. Nothing rolls it back now: its changes stay.}}', apply)),
 		detail,
 	};
 }

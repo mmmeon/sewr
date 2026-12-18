@@ -19,7 +19,8 @@
 // The catalogue's ids are compiled away as the web's build does
 // (web/dev/i18n.ts, whose catalogue and compile this uses): each
 // t('id', 'English', { … }) of core and the terminal whose English one id
-// has is t`English${…}`, looked up by its English. The table of each
+// has is t`English${…}`, looked up by its English, and each
+// protect(kind, text) is (text). The table of each
 // compiled English's id is virtual:sewr-i18n-ids, imported only by
 // another language (src/locale.ts's setLanguage). The build fails for
 // what the web's fails for (an id with two Englishes, and the rest).

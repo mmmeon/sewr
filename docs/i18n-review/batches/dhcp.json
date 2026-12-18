@@ -1,0 +1,1328 @@
+{
+ "batch": "dhcp",
+ "changes": [
+  {
+   "id": "sewr.core.dhcp.not_a_lease_time_e",
+   "en": "Not a lease time (e.g. 12h, 30m, 7d or infinite)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.at_least_2_minutes_2m",
+   "en": "At least 2 minutes (2m)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.duid_one_percent",
+   "en": "At most one %, before the IAID",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_duid",
+   "en": "Not a DUID: an even number of hex digits, 20 to 260 (e.g. 000100012c4f7a1b3c22fb112233)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_an_iaid",
+   "en": "Not an IAID: 1 to 8 hex digits after the %",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_token",
+   "en": "Not an IPv6 token: an even number of hex digits, at most 16 (e.g. 01a3)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.token_too_large",
+   "en": "At most 7fffffffffffffff: dnsmasq's start script can't read a larger token",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_server_e_g",
+   "en": "Not a server (e.g. 1.1.1.1, 9.9.9.9#53 or /example.com/10.0.0.1)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_domain_list",
+   "en": "Not a domain list: {domains}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_server_address_e",
+   "en": "Not a server address (e.g. 1.1.1.1 or 9.9.9.9#53)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_port",
+   "en": "Not a port: {port}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_an_ipv6_prefix_e",
+   "en": "Not an IPv6 prefix (e.g. 64:ff9b::/96)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.pref64_lengths",
+   "en": "PREF64 takes a /32, /40, /48, /56, /64 or /96",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.svcb_needs_priority",
+   "en": "Starts with a priority, 1–65535 (e.g. 100 dns.example.com)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.a_priority_then_the_server",
+   "en": "A priority, then the server's name (e.g. 100 dns.example.com)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_parameter_e_g",
+   "en": "Not a parameter: {parameter} (e.g. alpn=dot)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_an_address_list_e",
+   "en": "Not an address list: {list} (e.g. 2001:db8::53,192.168.1.53)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_tag",
+   "en": "Not a tag: no spaces, commas or !",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.option_no_spaces",
+   "en": "No spaces: the start script splits options there",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.relay_no_ipv6",
+   "en": "IPv4 only: OpenWrt's dnsmasq has no DHCPv6, and doesn't start with an IPv6 relay",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_an_ipv4_address",
+   "en": "Not an IPv4 address (e.g. 192.168.1.1)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_relay_to",
+   "en": "Not a server: an IPv4 address with an optional #port (e.g. 192.168.10.1#535)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_dhcp_boot",
+   "en": "Not a boot file: a file name, then optionally the server's name and address (e.g. pxelinux.0,nas,192.168.1.2)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.option_1_to_254",
+   "en": "Not an option: a number from 1 to 254, or option:name",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.option_unknown",
+   "en": "Not an option dnsmasq knows: {name} (e.g. option:dns-server, option:router or option:ntp-server)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.option6_refused",
+   "en": "OpenWrt's dnsmasq has no DHCPv6 and won't start with an option6: option. DHCPv6 is odhcpd's: see the IPv6 settings below",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.vendor_or_encap",
+   "en": "vendor: or encap:, not both",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_a_dhcp_option",
+   "en": "Not a DHCP option: a number or option:name, then its values (e.g. 6,192.168.1.53 or option:dns-server,192.168.1.53)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.option_takes_addresses",
+   "en": "Not an IPv4 address: “{value}”. This option takes addresses (e.g. 192.168.1.53, or 0.0.0.0 for the router)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.option_too_long",
+   "en": "Too long: an option has at most 255 bytes",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator`",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.the_designated_master_doesn_t",
+   "en": "The designated master doesn't serve: hybrid or relay",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.the_designated_master_doesnt",
+   "en": "The designated master doesn't serve: set RA and DHCPv6 to hybrid or relay",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.is_an_uplink_no_server",
+   "en": "{iface} is an uplink ({proto}): no server there, hybrid or relay",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.v6only_range",
+   "en": "0, or 300 to 86400 seconds",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.is_the_designated_master_already",
+   "en": "{interface} is the designated master already",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.give_a_mac_duid_or_name",
+   "en": "Give a MAC address, a DUID or a host name to know the host by",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.already_has_a_static_lease",
+   "en": "{taken} already has a static lease",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.is_already_another_host_s",
+   "en": "{ip} is already another host's static lease",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.not_in_a_subnet_with",
+   "en": "Not in a subnet with a DHCP server ({subnets})",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.wildcard_with_others",
+   "en": "With more than one instance, each binds only its own addresses: off, the second doesn't start",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.both_listen_everywhere",
+   "en": "{other} listens on every interface too: dnsmasq doesn't start the second. Give each its own interfaces",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.both_listen_on",
+   "en": "{other} listens on {on} too: dnsmasq doesn't start the second. With interfaces given, dnsmasq adds the loopback unless excluded",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.boot_needs_name",
+   "en": "Give the server's name too: without it the start script leaves this entry out",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.odhcpd_no_dhcpv4",
+   "en": "This router's odhcpd has no DHCPv4 (odhcpd-ipv6only): with this on, no device gets an IPv4 address",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.without_the_wan_s_dns",
+   "en": "Without the WAN's DNS servers, add a forwarder for every domain (an address without /domain/ in front)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*`",
+   "why": "a FormSection check (checkServer/checkHost/checkInstance/checkBoot/checkOdhcpd/checkResolver): blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.relaying_needs_a_designated_master",
+   "en": "Relaying needs a designated master interface (the uplink, e.g. wan6): there's none",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.without_m_or_o_devices",
+   "en": "Without M or O, devices don't ask the DHCPv6 server",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.m_sends_devices_to_a",
+   "en": "M sends devices to a DHCPv6 server, and it's off here",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.m_sends_devices_to_ask_dhcpv6",
+   "en": "M sends devices to ask DHCPv6 for addresses, which it won't give here",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.with_dhcpv6_off_too_devices",
+   "en": "With DHCPv6 off too, devices get no IPv6 address here",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.between_4_and_1800_seconds",
+   "en": "Between 4 and 1800 seconds: odhcpd keeps it in there",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.between_3_seconds_and",
+   "en": "Between 3 seconds and 3/4 of the max interval ({seconds}): odhcpd keeps it in there",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.shorter_than_the_max_interval",
+   "en": "Shorter than the max interval ({max} s): devices may drop the router between advertisements",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.longer_than_the_valid_lifetime",
+   "en": "Longer than the valid lifetime: an address stays preferred only while it's valid",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.needs_the_dhcpv6_server_with",
+   "en": "Needs the DHCPv6 server with prefix delegation on",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.with_dhcpv6_off_too_no_dns",
+   "en": "With DHCPv6 off too, devices learn of no DNS server here",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.devices_learn_of_the_dhcpv6",
+   "en": "Devices learn of the DHCPv6 server from router advertisements, which are off: most won't ask",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.with_slaac_off_too_devices",
+   "en": "With SLAAC off too, devices get no IPv6 address here",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.server_served_twice",
+   "en": "More than one dnsmasq instance serves DHCP here ({instances}): pick one",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.server_served_by_none",
+   "en": "No dnsmasq instance listens on this interface: no device here gets an address",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.name_on_another_lease",
+   "en": "Another static lease has this name: only one of the hosts gets it at a time",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.served_twice",
+   "en": "More than one instance serves DHCP on {interfaces}: set their servers' instance",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.served_by_none",
+   "en": "No instance listens on {interfaces}, which have DHCP on",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.lease_file_shared",
+   "en": "Another instance writes this lease file too: each overwrites the other's leases",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.lease_file_unread",
+   "en": "sewr's list of active leases reads /tmp/dhcp.leases only",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.tftp_needs_root",
+   "en": "Without a root, the start script doesn't turn TFTP on",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.relay_not_router",
+   "en": "Not in any of the router's subnets: dnsmasq relays from an address the router has",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.boot6_arch_twice",
+   "en": "A later entry has this architecture: odhcpd uses that one",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.boot6_default_twice",
+   "en": "A later entry has no architecture either: odhcpd uses that one as the default",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.maindhcp_unserved",
+   "en": "dnsmasq stops serving DHCP, and odhcpd serves only interfaces with DHCPv4 service on: {interfaces} get no IPv4 address then. Set theirs after saving this",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.maindhcp_on",
+   "en": "dnsmasq stops serving DHCP; odhcpd serves each interface whose DHCPv4 service is on",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.maindhcp_unknown",
+   "en": "Needs odhcpd with DHCPv4 (the odhcpd package, not odhcpd-ipv6only), which isn't running to ask. dnsmasq stops serving DHCP",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.hostsdir_elsewhere",
+   "en": "dnsmasq reads host names from /tmp/hosts: elsewhere, the names of odhcpd's devices don't resolve",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.hostsdir_empty",
+   "en": "odhcpd has no default: without a directory it writes no host names, and the names of its devices don't resolve",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.leasetrigger_elsewhere",
+   "en": "odhcpd-update is what tells dnsmasq of new names",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.leasetrigger_empty",
+   "en": "odhcpd has no default: without a script nothing tells dnsmasq of new names",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "a FormSection hint (hintServer/hintHost/hintInstance/hintRelay/hintBoot6/hintOdhcpd): form.ts says it as the field's warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.ignore_under_odhcpd",
+   "en": "odhcpd serves DHCPv4 here: its DHCPv4 service below says whether",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*`",
+   "why": "in hintServer, said in the warning slot; its wording is a state (odhcpd serves here) more than a risk",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.dhcp.last_instance",
+   "en": "The router needs one dnsmasq instance for DNS and DHCP",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `checkRemove` (FormSection.checkRemove: an inline arrow, not a named check*) → error",
+   "why": "why the instance cannot be removed; form-state.ts makes it removeError and Save refuses",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.server_remove_note_family",
+   "en": "Once applied, the router hands out no addresses on this interface and sends no router advertisements there. {lost, select, both {Devices on it lose IPv6 at once and IPv4 as their leases run out.} ipv4 {Devices on it lose IPv4 as their leases run out.} ipv6 {Devices on it lose IPv6 at once.} other {It serves nothing now, so devices lose nothing.}} If this device reaches the router through it, that comes after the apply is kept, so nothing undoes it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a property `removeNote`, or a function named `removeNote` (interfaces.ts:637) → warning",
+   "why": "what removing the server cuts off (devices lose addresses, nothing undoes it); web/src/form.tsx:229 shows it data-state=\"warn\"",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.instance_remove_note",
+   "en": "What names this instance applies to none then: its servers, static leases and boot entries.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a property `removeNote`, or a function named `removeNote` (interfaces.ts:637) → warning",
+   "why": "what a removal leaves behind (servers, leases, boot entries that name it apply to none); shown as the removed row's warning (form.tsx:229)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.name_is_another_section",
+   "en": "The DHCP settings have a {type} section named {name} already: rename it in LuCI first",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect('error') at nameTaken's return (dhcp-daemons.ts:122), or type nameTaken as a named validator `(name, ctx) => string | undefined` the extractor knows",
+   "why": "nameTaken is passed as named.validate (dhcp.ts:430, dhcp-daemons.ts:284,335): a refused name, but the t() is in its own function, not under validate:",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.no_vendor_classes",
+   "en": "No vendor classes.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "call site: classSection's `empty` parameter (dhcp-daemons.ts:203,356) puts the t() in a call's arguments, not a property `empty`; pass the sections' texts as an object ({ empty: t(…) }) or wrap it in protect('state')",
+   "why": "the empty-list text of the vendor classes section, as no_tags / no_matches are already state",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.no_user_classes",
+   "en": "No user classes.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "call site: as no_vendor_classes (dhcp-daemons.ts:358)",
+   "why": "the empty-list text of the user classes section",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.dhcp_option_unreadable_stops",
+   "en": "An option dnsmasq can't read stops it, and DNS and DHCP with it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect('warning') as the protected half of sentences(aside('explain'), aside('example'), t(…)) at dhcp.ts:477",
+   "why": "a risk: a bad option stops dnsmasq, DNS and DHCP with it; currently text only because core has no protected wrapper",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.dhcp.duid_dnsmasq_never_matches",
+   "en": "dnsmasq-full serving DHCPv6 instead reads a DUID written so as text and never matches it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect('warning') as the protected half of sentences(aside('explain'), t(…)) at dhcp.ts:620",
+   "why": "a pitfall (the lease never matches under dnsmasq-full); could equally be a caveat the explanation owns, but it was kept apart from the aside on purpose",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.dhcp.boot_instance_help",
+   "en": "The instance that sends it",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.dhcp.explain.boot_instance_help, wrapped aside('explain', …) at dhcp-daemons.ts:374",
+   "why": "a field help passed to instanceField() unwrapped, unlike the servers' and static leases' (dhcp.ts:457,634)",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/dhcp.ts:464",
+   "en": "e.g. 12h, 30m, 7d or infinite",
+   "now": "none",
+   "to": "example",
+   "action": "leak",
+   "how": "put through t() inside aside('example', …)",
+   "why": "the lease time field's help, plain English; an e.g. sample outside aside()",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/dhcp.ts:530",
+   "en": "0: unspecified",
+   "now": "none",
+   "to": "explain",
+   "action": "leak",
+   "how": "put through t() inside aside('explain', …)",
+   "why": "the hop limit field's help, plain English (as explain.retransmission_timer_help words it)",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/dhcp.ts:197",
+   "en": "relay / hybrid (odhcpd's raw mode values in ipv6On)",
+   "now": "none",
+   "to": "text",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "UCI values shown as words in the servers' IPv6 column and summary (\"RA relay\", \"DHCPv6 hybrid\")",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/dhcp.ts:205",
+   "en": "master",
+   "now": "none",
+   "to": "text",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "word in the servers' IPv6 column (serverV6); serverSummary says t('sewr.core.dhcp.ipv6_master') for the same thing",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/dhcp.ts:216",
+   "en": "IPv6: {modes}",
+   "now": "none",
+   "to": "text",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "label and colon assembled in a template in the row summary; a language can't place them",
+   "confidence": "low"
+  },
+  {
+   "id": "ui/core/src/dhcp-daemons.ts:400",
+   "en": "{arch}: {label}",
+   "now": "none",
+   "to": "text",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "suggestion label assembled in a template; the colon's spacing differs by language",
+   "confidence": "low"
+  }
+ ],
+ "rules": [
+  {
+   "pattern": "t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.dhcp.not_a_lease_time_e",
+    "sewr.core.dhcp.at_least_2_minutes_2m",
+    "sewr.core.dhcp.duid_one_percent",
+    "sewr.core.dhcp.not_a_duid",
+    "sewr.core.dhcp.not_an_iaid",
+    "sewr.core.dhcp.not_a_token",
+    "sewr.core.dhcp.token_too_large",
+    "sewr.core.dhcp.not_a_server_e_g",
+    "sewr.core.dhcp.not_a_domain_list",
+    "sewr.core.dhcp.not_a_server_address_e",
+    "sewr.core.dhcp.not_a_port",
+    "sewr.core.dhcp.not_an_ipv6_prefix_e",
+    "sewr.core.dhcp.pref64_lengths",
+    "sewr.core.dhcp.svcb_needs_priority",
+    "sewr.core.dhcp.a_priority_then_the_server",
+    "sewr.core.dhcp.not_a_parameter_e_g",
+    "sewr.core.dhcp.not_an_address_list_e",
+    "sewr.core.dhcp.not_a_tag",
+    "sewr.core.dhcp.option_no_spaces",
+    "sewr.core.dhcp.relay_no_ipv6",
+    "sewr.core.dhcp.not_an_ipv4_address",
+    "sewr.core.dhcp.not_relay_to",
+    "sewr.core.dhcp.not_dhcp_boot",
+    "sewr.core.dhcp.option_1_to_254",
+    "sewr.core.dhcp.option_unknown",
+    "sewr.core.dhcp.option6_refused",
+    "sewr.core.dhcp.vendor_or_encap",
+    "sewr.core.dhcp.not_a_dhcp_option",
+    "sewr.core.dhcp.option_takes_addresses",
+    "sewr.core.dhcp.option_too_long"
+   ],
+   "where": "existing; core/src/dhcp.ts:28-117, core/src/dhcp-daemons.ts:30-71, core/src/dhcp-options.ts:45-77"
+  },
+  {
+   "pattern": "t(…) inside a function named `check*` (existing, firewall)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.dhcp.the_designated_master_doesn_t",
+    "sewr.core.dhcp.the_designated_master_doesnt",
+    "sewr.core.dhcp.is_an_uplink_no_server",
+    "sewr.core.dhcp.v6only_range",
+    "sewr.core.dhcp.is_the_designated_master_already",
+    "sewr.core.dhcp.give_a_mac_duid_or_name",
+    "sewr.core.dhcp.already_has_a_static_lease",
+    "sewr.core.dhcp.is_already_another_host_s",
+    "sewr.core.dhcp.not_in_a_subnet_with",
+    "sewr.core.dhcp.wildcard_with_others",
+    "sewr.core.dhcp.both_listen_everywhere",
+    "sewr.core.dhcp.both_listen_on",
+    "sewr.core.dhcp.boot_needs_name",
+    "sewr.core.dhcp.odhcpd_no_dhcpv4",
+    "sewr.core.dhcp.without_the_wan_s_dns"
+   ],
+   "where": "existing; core/src/dhcp.ts:232,369,717; core/src/dhcp-daemons.ts:130,212,234"
+  },
+  {
+   "pattern": "t(…) inside a function named `hint*` (existing, firewall)",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.dhcp.relaying_needs_a_designated_master",
+    "sewr.core.dhcp.without_m_or_o_devices",
+    "sewr.core.dhcp.m_sends_devices_to_a",
+    "sewr.core.dhcp.m_sends_devices_to_ask_dhcpv6",
+    "sewr.core.dhcp.with_dhcpv6_off_too_devices",
+    "sewr.core.dhcp.between_4_and_1800_seconds",
+    "sewr.core.dhcp.between_3_seconds_and",
+    "sewr.core.dhcp.shorter_than_the_max_interval",
+    "sewr.core.dhcp.longer_than_the_valid_lifetime",
+    "sewr.core.dhcp.needs_the_dhcpv6_server_with",
+    "sewr.core.dhcp.with_dhcpv6_off_too_no_dns",
+    "sewr.core.dhcp.devices_learn_of_the_dhcpv6",
+    "sewr.core.dhcp.with_slaac_off_too_devices",
+    "sewr.core.dhcp.server_served_twice",
+    "sewr.core.dhcp.server_served_by_none",
+    "sewr.core.dhcp.name_on_another_lease",
+    "sewr.core.dhcp.served_twice",
+    "sewr.core.dhcp.served_by_none",
+    "sewr.core.dhcp.lease_file_shared",
+    "sewr.core.dhcp.lease_file_unread",
+    "sewr.core.dhcp.tftp_needs_root",
+    "sewr.core.dhcp.relay_not_router",
+    "sewr.core.dhcp.boot6_arch_twice",
+    "sewr.core.dhcp.boot6_default_twice",
+    "sewr.core.dhcp.maindhcp_unserved",
+    "sewr.core.dhcp.maindhcp_on",
+    "sewr.core.dhcp.maindhcp_unknown",
+    "sewr.core.dhcp.hostsdir_elsewhere",
+    "sewr.core.dhcp.hostsdir_empty",
+    "sewr.core.dhcp.leasetrigger_elsewhere",
+    "sewr.core.dhcp.leasetrigger_empty",
+    "sewr.core.dhcp.ignore_under_odhcpd"
+   ],
+   "where": "existing; core/src/dhcp.ts:259,362; core/src/dhcp-daemons.ts:155,219,226,238"
+  },
+  {
+   "pattern": "a property `checkRemove` (FormSection.checkRemove, when an inline arrow rather than a named check* function) → error, alongside the `check` property rule",
+   "kind": "error",
+   "ids": [
+    "sewr.core.dhcp.last_instance"
+   ],
+   "where": "ui/web/dev/i18n.ts ERROR_PROPS; core/src/dhcp-daemons.ts:286; form.ts:321 (Save refuses)"
+  },
+  {
+   "pattern": "a property `removeNote`, or a function named `removeNote` (FormSection.removeNote: form-state.ts:177 makes it the removed row's note, web/src/form.tsx:229 shows it data-state=\"warn\") → warning",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.dhcp.server_remove_note_family",
+    "sewr.core.dhcp.instance_remove_note"
+   ],
+   "where": "ui/web/dev/i18n.ts WARN_PROPS + placeOf (FunctionDeclaration name); core/src/dhcp.ts:434, core/src/dhcp-daemons.ts:287, core/src/interfaces.ts:637,1119"
+  },
+  {
+   "pattern": "protect(kind, t(…)) marker (existing, admin-system)",
+   "kind": "warning | error | state",
+   "ids": [
+    "sewr.core.dhcp.dhcp_option_unreadable_stops",
+    "sewr.core.dhcp.duid_dnsmasq_never_matches",
+    "sewr.core.dhcp.name_is_another_section"
+   ],
+   "where": "existing; core/src/dhcp.ts:477,620; core/src/dhcp-daemons.ts:122"
+  }
+ ],
+ "words": [
+  {
+   "word": "dnsmasq, dnsmasq-full",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.relay_no_ipv6",
+    "sewr.core.dhcp.duid_dnsmasq_never_matches",
+    "sewr.core.dhcp.dnsmasq_instances"
+   ]
+  },
+  {
+   "word": "odhcpd, odhcpd-ipv6only, odhcpd-update",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.odhcpd_title",
+    "sewr.core.dhcp.odhcpd_no_dhcpv4",
+    "sewr.core.dhcp.leasetrigger_elsewhere"
+   ]
+  },
+  {
+   "word": "DHCP, DHCPv4, DHCPv6, DHCPv6-PD, RA, SLAAC, NDP, DUID, IAID, IA_NA, NAT64, PREF64, DNR, RDNSS, DNSSL, TFTP, PXE, URL, UEFI, BIOS, RFC numbers (8925, 9463, 8781 …)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.explain.asks_devices_to_take_a",
+    "sewr.core.dhcp.explain.ra_dns_help",
+    "sewr.core.dhcp.hand_out_addresses_ia_na"
+   ]
+  },
+  {
+   "word": "flag letters M, O, H, P, L, R (RA flags)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.m_addresses_from_dhcpv6",
+    "sewr.core.dhcp.without_m_or_o_devices",
+    "sewr.core.dhcp.prefer_delegated_prefixes_p_flag"
+   ]
+  },
+  {
+   "word": "architecture names: x86, x64, IA32, ARM, RISC-V, LoongArch, rpiboot",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.arch_x86_uefi",
+    "sewr.core.dhcp.arch_rv64_uefi",
+    "sewr.core.dhcp.arch_rpiboot"
+   ]
+  },
+  {
+   "word": "dnsmasq option syntax: option:name, option6:, vendor:, encap:, vi-encap:, known / !known, ! (without), * (any byte), #port, @source, /domain/, #",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.not_a_dhcp_option",
+    "sewr.core.dhcp.vendor_or_encap",
+    "sewr.core.dhcp.not_a_match_tag"
+   ]
+  },
+  {
+   "word": "literal values typed: ignore (“ignore”), infinite, 12h / 30m / 7d / 2m, 0.0.0.0, DAEMON, LOCAL0, - (stderr), alpn=dot, port=853, _lifetime=0, laptop.lan, wan6, lan",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.not_lease_ip",
+    "sewr.core.dhcp.not_a_lease_time_e",
+    "sewr.core.dhcp.not_a_log_facility"
+   ]
+  },
+  {
+   "word": "paths: /tmp/dhcp.leases, /etc/ethers, /tmp/hosts, /usr/sbin/odhcpd-update, /tmp/odhcpd.leases, /tmp/odhcpd-piodir",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.lease_file_unread",
+    "sewr.core.dhcp.readethers",
+    "sewr.core.dhcp.hostsdir_elsewhere"
+   ]
+  },
+  {
+   "word": "uci option names in text: ndproxy_slave, maindhcp",
+   "class": "keep",
+   "ids": [
+    "sewr.core.dhcp.explain.odhcpd_s_ndproxy_slave_the"
+   ]
+  },
+  {
+   "word": "lease / lease time",
+   "class": "term",
+   "meaning": "an address a DHCP server has handed a device for a time; lease time is that time (dnsmasq's leasetime)",
+   "ids": [
+    "sewr.core.dhcp.lease_time",
+    "sewr.core.dhcp.leases",
+    "sewr.core.dhcp.lease_file_shared"
+   ]
+  },
+  {
+   "word": "static lease",
+   "class": "term",
+   "meaning": "a dhcp host section: a fixed address and/or name for a host known by MAC, DUID or the name it asks for; also gives an IPv6 token. Not a lease that's active",
+   "ids": [
+    "sewr.core.dhcp.static_leases",
+    "sewr.core.dhcp.already_has_a_static_lease",
+    "sewr.core.dhcp.name_on_another_lease"
+   ]
+  },
+  {
+   "word": "DHCP server",
+   "class": "term",
+   "meaning": "in sewr, a dhcp section for one interface: dnsmasq's IPv4 pool plus odhcpd's RA/DHCPv6/NDP modes there (LuCI calls it the interface's DHCP settings)",
+   "ids": [
+    "sewr.core.dhcp.dhcp_servers",
+    "sewr.core.dhcp.server_remove_note_family",
+    "sewr.core.dhcp.explain.set_up_help"
+   ]
+  },
+  {
+   "word": "instance (dnsmasq instance)",
+   "class": "term",
+   "meaning": "one running dnsmasq (a dnsmasq section); servers, static leases and boot entries can name one",
+   "ids": [
+    "sewr.core.dhcp.dnsmasq_instance",
+    "sewr.core.dhcp.every_instance",
+    "sewr.core.dhcp.explain.instances_help"
+   ]
+  },
+  {
+   "word": "relay",
+   "class": "term",
+   "meaning": "two meanings: a DHCP relay (a dnsmasq relay section forwarding requests to another server) and odhcpd's relay mode (RA/DHCPv6/NDP passed on from the designated master). Keep them apart in translation",
+   "ids": [
+    "sewr.core.dhcp.dhcp_relays",
+    "sewr.core.dhcp.relay_from_the_designated_master",
+    "sewr.core.dhcp.relaying_needs_a_designated_master"
+   ]
+  },
+  {
+   "word": "server / relay / hybrid (modes)",
+   "class": "term",
+   "meaning": "odhcpd's modes for RA, DHCPv6 and NDP proxy; choice labels",
+   "ids": [
+    "sewr.core.dhcp.server",
+    "sewr.core.dhcp.hybrid_relay_if_the_master",
+    "sewr.core.dhcp.hybrid_relay_if_an_upstream"
+   ]
+  },
+  {
+   "word": "designated master; uplink",
+   "class": "term",
+   "meaning": "odhcpd's master interface (usually wan6) that relay and hybrid modes relay from; uplink = an interface with an upstream protocol",
+   "ids": [
+    "sewr.core.dhcp.designated_master_the_uplink_to",
+    "sewr.core.dhcp.is_an_uplink_no_server",
+    "sewr.core.dhcp.ipv6_master"
+   ]
+  },
+  {
+   "word": "NDP proxy; proxy slave",
+   "class": "term",
+   "meaning": "odhcpd relaying neighbour discovery for a /64; slave is odhcpd's own word (ndproxy_slave)",
+   "ids": [
+    "sewr.core.dhcp.ndp_proxy",
+    "sewr.core.dhcp.external_ndp_proxy_slave"
+   ]
+  },
+  {
+   "word": "router advertisement (RA)",
+   "class": "term",
+   "meaning": "the IPv6 messages that tell devices the router and prefix; odhcpd sends them",
+   "ids": [
+    "sewr.core.dhcp.ipv6_router_advertisements",
+    "sewr.core.dhcp.group_ra",
+    "sewr.core.dhcp.devices_learn_of_the_dhcpv6"
+   ]
+  },
+  {
+   "word": "prefix delegation / delegated prefix",
+   "class": "term",
+   "meaning": "handing a part of the IPv6 prefix to a downstream router by DHCPv6-PD",
+   "ids": [
+    "sewr.core.dhcp.delegate_prefixes_to_routers_behind",
+    "sewr.core.dhcp.smallest_delegated_prefix_length",
+    "sewr.core.dhcp.needs_the_dhcpv6_server_with"
+   ]
+  },
+  {
+   "word": "preferred / valid lifetime",
+   "class": "term",
+   "meaning": "the two IPv6 address lifetimes (RFC 4862); preferred ends first",
+   "ids": [
+    "sewr.core.dhcp.prefix_preferred_lifetime_at_most",
+    "sewr.core.dhcp.longer_than_the_valid_lifetime"
+   ]
+  },
+  {
+   "word": "IPv6 token",
+   "class": "term",
+   "meaning": "a static lease's hostid: the end of its DHCPv6 addresses, in hex",
+   "ids": [
+    "sewr.core.dhcp.ipv6_token",
+    "sewr.core.dhcp.not_a_token",
+    "sewr.core.dhcp.token_too_large"
+   ]
+  },
+  {
+   "word": "tag; match; vendor class; user class",
+   "class": "term",
+   "meaning": "dnsmasq's tags (set:/tag:): labels set on a request (by static leases, matches, classes, interface names) that select DHCP options; match/class sections set them",
+   "ids": [
+    "sewr.core.dhcp.tags",
+    "sewr.core.dhcp.matches",
+    "sewr.core.dhcp.vendor_classes"
+   ]
+  },
+  {
+   "word": "unasked (send options unasked)",
+   "class": "term",
+   "meaning": "dnsmasq's force: options sent to devices that didn't request them",
+   "ids": [
+    "sewr.core.dhcp.send_options_unasked",
+    "sewr.core.dhcp.dhcp_options_force",
+    "sewr.core.dhcp.send_unasked"
+   ]
+  },
+  {
+   "word": "boot entry; network boot",
+   "class": "term",
+   "meaning": "a dnsmasq boot section (PXE) or odhcpd boot6 entry: the boot file and server sent to devices",
+   "ids": [
+    "sewr.core.dhcp.boot_entries",
+    "sewr.core.dhcp.new_boot_entry",
+    "sewr.core.dhcp.boot6"
+   ]
+  },
+  {
+   "word": "start script",
+   "class": "term",
+   "meaning": "dnsmasq's OpenWrt init script that turns uci into dnsmasq options; what it drops or splits is meant",
+   "ids": [
+    "sewr.core.dhcp.option_no_spaces",
+    "sewr.core.dhcp.boot_needs_name",
+    "sewr.core.dhcp.tftp_needs_root"
+   ]
+  },
+  {
+   "word": "forwarder; rebind protection; local domain",
+   "class": "term",
+   "meaning": "DNS page: forwarder = upstream server dnsmasq asks; rebind protection = dropping upstream answers with private addresses; local domain = suffix added to DHCP clients' names",
+   "ids": [
+    "sewr.core.dhcp.dns_forwarders",
+    "sewr.core.dhcp.rebind_protection",
+    "sewr.core.dhcp.local_domain"
+   ]
+  },
+  {
+   "word": "stock (stock: {value})",
+   "class": "term",
+   "meaning": "what OpenWrt's shipped config sets, as opposed to a default the daemon uses when unset (odhcpd has none)",
+   "ids": [
+    "sewr.core.dhcp.stock_value"
+   ]
+  },
+  {
+   "word": "main DHCPv4 server / DHCPv4 service",
+   "class": "term",
+   "meaning": "odhcpd's maindhcp: odhcpd rather than dnsmasq hands out IPv4; each server's dhcpv4 option then says where",
+   "ids": [
+    "sewr.core.dhcp.maindhcp",
+    "sewr.core.dhcp.dhcpv4_service",
+    "sewr.core.dhcp.maindhcp_on"
+   ]
+  }
+ ],
+ "notes": [
+  "removeNote is a new pattern (FormSection.removeNote, said data-state=\"warn\" by web/src/form.tsx:229): proposed a property/function-name rule. Also add.note (form.ts:299) is the same kind of slot and likely wants the same treatment in other batches.",
+  "checkRemove as an inline arrow (dhcp-daemons.ts:286) escapes the check* name rule: proposed a `checkRemove` property rule. Firewall's checkRemove* are named functions and already covered.",
+  "No check*/hint* function in this batch is a non-form one: the name rules catch exactly the FormSection checks and hints.",
+  "Texts passed as a helper's positional arguments (classSection's empty, instanceField's help) lose their place: the `empty` property rule can't see them. Either the helpers take an object, or protect(). The rubric doesn't say which is preferred.",
+  "ignore_under_odhcpd and maindhcp_on sit in the hint (warning) slot but read as states (what serves where). Kept warning by place, low; the rubric doesn't say whether the slot or the wording wins for a hint.",
+  "Fragments in params (another_interface in is_the_designated_master_already) left out, as settled.",
+  "Not split, low: explain.dhcpv4_service_help ends 'Off also stops dnsmasq's.', explain.nonwildcard_help 'no other instance can run', explain.dynamicdhcp_help_mac 'only devices with a static lease get an address'. Each is what the option does; the risky case is caught by a check or hint, so kept explain."
+ ]
+}

@@ -12,6 +12,7 @@ import { uciText as text } from '../client.ts';
 import { type Field, NAME, TYPE } from '../form.ts';
 import { nothingTaken, Panels, ROW_GONE, SAVE_FIRST, type Said } from './panels.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 // --- which buttons a row has
 
@@ -124,15 +125,15 @@ function addChildren(form: FormState<InterfacesContext>, proto: Protocol, name: 
 	const c = proto.children;
 	if (!children.length || !c) return [];
 	const n = children.length;
-	if (name === undefined) return [t('sewr.core.views.proto-actions.left_out_a_new_interface', '{title}: {count} left out: a new interface takes them once it\'s saved (as {label}). Save, then do this again.', { title: c.title, count: n, label })];
+	if (name === undefined) return [protect('warning', t('sewr.core.views.proto-actions.left_out_a_new_interface', '{title}: {count} left out: a new interface takes them once it\'s saved (as {label}). Save, then do this again.', { title: c.title, count: n, label }))];
 	const i = sectionOf(form, 'children');
 	const type = childType(proto.proto, name);
 	const had = form.state.sections[i].rows.filter(x => !x.removed && text(x.values[TYPE]) === type).length;
 	const added = children.map(v => form.add(i, { [TYPE]: type, ...c.add?.values, ...v })).filter(j => j >= 0);
 	const flagged = added.filter(j => form.state.sections[i].rows[j]?.blocking).length;
 	return [
-		t('sewr.core.views.proto-actions.added_alongside_the_there_was', '{count, plural, one {{title}: {added} added, alongside the # there was.} other {{title}: {added} added, alongside the # there were.}}', { count: had, title: c.title, added: added.length }),
-		...(flagged ? [t('sewr.core.views.proto-actions.of_them_has_a_value', '{count, plural, one {# of them has a value another row has, or the interface\'s own: see its errors before saving.} other {# of them have a value another row has, or the interface\'s own: see their errors before saving.}}', { count: flagged })] : []),
+		protect('state', t('sewr.core.views.proto-actions.added_alongside_the_there_was', '{count, plural, one {{title}: {added} added, alongside the # there was.} other {{title}: {added} added, alongside the # there were.}}', { count: had, title: c.title, added: added.length })),
+		...(flagged ? [protect('warning', t('sewr.core.views.proto-actions.of_them_has_a_value', '{count, plural, one {# of them has a value another row has, or the interface\'s own: see its errors before saving.} other {# of them have a value another row has, or the interface\'s own: see their errors before saving.}}', { count: flagged }))] : []),
 	];
 }
 
@@ -140,7 +141,7 @@ function addChildren(form: FormState<InterfacesContext>, proto: Protocol, name: 
 function fillChild(form: FormState<InterfacesContext>, i: number, row: number, fields: Field<InterfacesContext>[], fill: Fill): string[] {
 	const set = fields.filter(f => f.option in fill.values);
 	for (const f of set) form.change(i, f.option, fill.values[f.option], row);
-	return [...set.length ? [t('sewr.core.views.proto-actions.set', 'Set: {fields}.', { fields: set.map(f => f.label).join(', ') })] : [], ...fill.notes, t('sewr.core.common.nothing_staged_until_save', 'Nothing is staged until you save.')];
+	return [...set.length ? [protect('state', t('sewr.core.views.proto-actions.set', 'Set: {fields}.', { fields: set.map(f => f.label).join(', ') }))] : [], ...fill.notes, protect('state', t('sewr.core.common.nothing_staged_until_save', 'Nothing is staged until you save.'))];
 }
 
 // An interface switched to the protocol, its fields set from the fill, the
@@ -151,20 +152,20 @@ function fillInterface(form: FormState<InterfacesContext>, row: number, proto: P
 	const lines: string[] = [];
 	if (text(r.values.proto) !== proto.proto) {
 		form.change(ifaces, 'proto', proto.proto, row);
-		lines.push(t('sewr.core.views.proto-actions.switched_to_the_other', 'Switched to {label} (the other protocol\'s settings go on Save).', { label: proto.label }));
+		lines.push(protect('state', t('sewr.core.views.proto-actions.switched_to_the_other', 'Switched to {label} (the other protocol\'s settings go on Save).', { label: proto.label })));
 	}
 	const set = proto.fields.filter(f => f.option in fill.values);
 	for (const f of set) form.change(ifaces, f.option, fill.values[f.option], row);
 	// (a field the other values leave hidden has its value, unused until it shows)
 	const seen = new Set(form.state.sections[ifaces].rows[row]?.fields.map(f => f.option));
 	const hidden = set.filter(f => !seen.has(f.option));
-	if (set.length > hidden.length) lines.push(t('sewr.core.views.proto-actions.set', 'Set: {fields}.', { fields: set.filter(f => seen.has(f.option)).map(f => f.label).join(', ') }));
-	if (hidden.length) lines.push(t('sewr.core.views.proto-actions.set_though_not_shown_with', 'Set, though not shown with these settings: {fields}.', { fields: hidden.map(f => f.label).join(', ') }));
+	if (set.length > hidden.length) lines.push(protect('state', t('sewr.core.views.proto-actions.set', 'Set: {fields}.', { fields: set.filter(f => seen.has(f.option)).map(f => f.label).join(', ') })));
+	if (hidden.length) lines.push(protect('state', t('sewr.core.views.proto-actions.set_though_not_shown_with', 'Set, though not shown with these settings: {fields}.', { fields: hidden.map(f => f.label).join(', ') })));
 	// the protocol's own fields it didn't set stay as they were (as the switch left them)
 	const now = form.state.sections[ifaces].rows[row]?.values ?? {};
 	const kept = proto.fields.filter(f => !(f.option in fill.values) && !f.option.startsWith('.') && !f.hidden && seen.has(f.option) && hasValue(f, now[f.option]));
-	if (kept.length) lines.push(t('sewr.core.views.proto-actions.kept_as_they_were', 'Kept as they were: {fields}.', { fields: kept.map(f => filledText(f, now[f.option])).join(', ') }));
+	if (kept.length) lines.push(protect('state', t('sewr.core.views.proto-actions.kept_as_they_were', 'Kept as they were: {fields}.', { fields: kept.map(f => filledText(f, now[f.option])).join(', ') })));
 	lines.push(...addChildren(form, proto, r.name, r.name ?? (text(r.values[NAME]) || t('sewr.core.views.proto-actions.its_name', 'its name')), fill.children));
-	lines.push(...fill.notes, t('sewr.core.common.nothing_staged_until_save', 'Nothing is staged until you save.'));
+	lines.push(...fill.notes, protect('state', t('sewr.core.common.nothing_staged_until_save', 'Nothing is staged until you save.')));
 	return lines;
 }

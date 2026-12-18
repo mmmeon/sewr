@@ -8,18 +8,21 @@
 
 import { validators } from '../form.ts';
 import type { Action, CallSpec, PanelField } from '../plugin-page.ts';
-import { bareHost, byteLength, CALL_MAX, callWith, type CallValues, execOutcome, messages, notSent, panelText, readShow, type Show, splitList } from '../reply.ts';
+import { bareHost, byteLength, CALL_MAX, closed, callWith, type CallValues, execOutcome, messages, notSent, panelText, readShow, type Show, splitList } from '../reply.ts';
 import { isObj, own, shownText } from '../format-value.ts';
 import { isSessionGone, Store, uciList, type Ubus, UbusError, type UciValue } from '../client.ts';
 import { demoText, errorText } from '../errors.ts';
 import { t } from '../i18n.ts';
-import { inSentence } from '../locale.ts';
+import { inSentence, protect } from '../locale.ts';
 import { aside } from '../locale.ts';
+import { sentences } from '../sentences.ts';
 
-export const SAVE_FIRST = () => t('sewr.core.views.panels.save_first', 'Save first: it reads the settings as saved');
-export const LIST_HELP = () => aside('hint', t('sewr.core.views.panels.hint.list_help', 'Entries between commas or spaces'));
-export const ASKING = () => t('sewr.core.common.asking_router', 'Asking the router…');
-export const ROW_GONE = () => t('sewr.core.views.panels.row_gone', 'The row isn\'t there any more.');
+export const SAVE_FIRST = () => protect('state', t('sewr.core.views.panels.save_first', 'Save first: it reads the settings as saved'));
+export const LIST_HELP = () => aside('hint', t('sewr.core.views.panels.hint.list_help', 'Entries between commas or spaces.'));
+// a panel field's help, a list's with how to type its entries after it
+export const panelFieldHelp = (f: Pick<PanelField, 'type' | 'help'>) => (f.type === 'list' ? sentences(closed(f.help ?? ''), LIST_HELP()) : f.help);
+export const ASKING = () => protect('state', t('sewr.core.common.asking_router', 'Asking the router…'));
+export const ROW_GONE = () => protect('error', t('sewr.core.views.panels.row_gone', 'The row isn\'t there any more.'));
 // what a fill took nothing from says
 export const nothingTaken = (lines: string[]): Said[] => [{ text: t('sewr.core.views.panels.nothing_was_taken_from_it', 'Nothing was taken from it:'), error: true }, ...lines.map(text => ({ text, error: true }))];
 

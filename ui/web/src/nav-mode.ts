@@ -78,10 +78,15 @@ export function useNavMode(layout: RefObject<HTMLElement | null>) {
 		if (!header) return;
 		// (printing: the file's head says what paper is)
 		let printing = false;
+		// (the first: index.html's frame had it, which the app's first render
+		// took off; focus in its menu stays where it is)
+		let first = true;
 		const decide = () => {
 			if (!el.isConnected) return;
 			const was = el.dataset.nav;
 			const measured = mode(el, header);
+			const firstTime = first;
+			first = false;
 			const nav = printing && measured ? 'bar' : measured;
 			if (nav === was) return;
 			// where focus is, before anything hides it
@@ -94,7 +99,7 @@ export function useNavMode(layout: RefObject<HTMLElement | null>) {
 			// otherwise, so it isn't open when the bar comes back; focus in a
 			// menu that's now shut goes to the toggle that opens it
 			if (nav !== 'bar') toggle.checked = false;
-			else if (inMenu) toggle.focus({ preventScroll: true });
+			else if (inMenu && !firstTime) toggle.focus({ preventScroll: true });
 		};
 		decide();
 		const beforePrint = () => { printing = true; decide(); };

@@ -12,8 +12,8 @@
 
 import {
 	BACKUP_ELSEWHERE, backupAccess, lanWatch, loadUpgradeStatus, startedFromStatus, backupFirstText, CANT_KEEP, configButtonText, configCheckedText, configFileHelp, configNotes, DONT_POWER_OFF, earlierConfigText, earlierUploadText,
-	FIRMWARE_INTRO, FIRMWARE_READ_ONLY, FIRMWARE_WORDS, firmwareAccess, firmwareChoice, firmwareError, firmwareFacts, type FirmwareInfo, FirmwareUpgrade, flashAsked, flashQuestion, FORCE_OFFER, FORCE_ON,
-	forceQuestion, hashNote, imageHelp, imageNameHint, keepHelp, LOADING, loadFirmwareBoard, loadFirmwareInfo, mmss, nameTyped, NO_SYSUPGRADE, noPageAccessText, OTHER_ROUTER_NOTE, otherConfigText,
+	FIRMWARE_INTRO, FIRMWARE_READ_ONLY, FIRMWARE_WORDS, firmwareAccess, firmwareChoice, firmwareError, firmwareFacts, firmwareLoadErrorText, firmwareRefreshErrorText, type FirmwareInfo, FirmwareUpgrade, flashAsked, flashQuestion, FORCE_OFFER, FORCE_ON,
+	forceQuestion, hashNote, imageHelp, imageNameHint, keepHelp, loadFirmwareBoard, loadFirmwareInfo, mmss, nameTyped, NO_SYSUPGRADE, noPageAccessText, OTHER_ROUTER_NOTE, otherConfigText,
 	otherUploadText, PACKAGES_HELP, pastedNote, type Started, testText, UNCHANGED_HELP, upgradeBack, upgradeNotes, upgradeSeenText, UpgradeWatch, UPGRADING_TITLE, uploadButtonText,
 	uploadImageErrorText, USE_CONFIG_HELP, verdictText, waitingText, owutAccess, owutNeeds, OwutUpgrade, packagesAccess, errorText,
 } from '@sewr/core';
@@ -26,10 +26,11 @@ import { backupFile, imageFile, localPath } from './files.ts';
 import { useAccess, useController, usePageLoad, useReloadWhenLive, useStore, useUnderWay } from './hooks.ts';
 import { type Entry, ItemsView } from './items.tsx';
 import { askAbout, keyHint, useKeys, usePageInput } from './keys.ts';
-import { LoadFailed, toneColor, type ViewProps } from './parts.tsx';
+import { LoadFailed, retryText, toneColor, type ViewProps } from './parts.tsx';
 import { G } from './glyphs.ts';
 import { useOwutEntries, useOwutWatch } from './firmware-owut.tsx';
-import { t } from '@sewr/core';
+import { aside, t } from '@sewr/core';
+import { Loading } from './held.tsx';
 
 const CHECKS = [...Object.values(firmwareAccess), backupAccess.backup, backupAccess.read, ...owutNeeds];
 
@@ -72,12 +73,12 @@ export function FirmwareView(props: ViewProps) {
 	// (the list from the start, while it loads too: its keys are taken from the first one)
 	if (!i) {
 		const status = known && !may(firmwareAccess.info) ? <Text wrap="wrap">{noPageAccessText({ acl: 'sewr-firmware' })}</Text>
-			: info.error ? <LoadFailed text={t('sewr.tui.firmware.can_t_load_the_firmware', 'Can\'t load the firmware page: {error}', { error: info.error })} /> : <Text dimColor>{LOADING()}</Text>;
+			: info.error ? <LoadFailed text={firmwareLoadErrorText(info.error)} /> : <Loading />;
 		return <ImageLines {...props} f={f} version={version} facts={[]} mayBackup={false} mayUpgrade={false} status={status} />;
 	}
 	if (s.started || os.started || i.upgrading) {
 		// (the router's word first, where it can be had: what was kept, where it comes back)
-		if (!s.started && !os.started && !upgradeStatus.data && !upgradeStatus.error) return <Text dimColor>{LOADING()}</Text>;
+		if (!s.started && !os.started && !upgradeStatus.data && !upgradeStatus.error) return <Loading />;
 		return <Upgrading {...props} started={s.started ?? os.started ?? startedFromStatus(upgradeStatus.data, version)} onFailed={why => (!s.started && os.started ? o.gaveUp(why) : f.upgradeFailed(why))}
 			onBack={m => {
 				f.restarted();
@@ -215,7 +216,7 @@ function ImageLines({ ubus, onExpired, changes, host, f, info, version, facts, r
 		})),
 		{ key: 'intro', note: { text: FIRMWARE_INTRO(), dim: true } },
 	];
-	if (refreshError) entries.push({ key: 'refresh', note: { text: t('sewr.tui.firmware.can_t_refresh_the_page', 'Can\'t refresh the page: {error} (r to retry)', { error: refreshError }), color: 'red' } });
+	if (refreshError) entries.push({ key: 'refresh', note: { text: retryText(firmwareRefreshErrorText(refreshError)), color: 'red' } });
 	if (s.failure) entries.push({ key: 'failure', note: { text: t('sewr.core.common.upgrade_didnt_happen', 'The upgrade didn\'t happen: {failure}', { failure: s.failure }), color: 'red' } });
 	entries.push(...owut);
 	if (!info.supported) {
@@ -233,7 +234,7 @@ function ImageLines({ ubus, onExpired, changes, host, f, info, version, facts, r
 		{ key: 'up-head', heading: FIRMWARE_WORDS.heading },
 		{
 			key: 'up-file', field: {
-				field: { option: 'image', label: FIRMWARE_WORDS.image, type: 'text', placeholder: `~/openwrt-${G.ellipsis}-sysupgrade.bin`, help: imageHelp(info.max) },
+				field: { option: 'image', label: FIRMWARE_WORDS.image, type: 'text', placeholder: aside('example', t('sewr.tui.firmware.example.image_placeholder', '~/openwrt-{ellipsis}-sysupgrade.bin', { ellipsis: G.ellipsis })), help: imageHelp(info.max) },
 				value: path, busy, hint, set: v => {
 					setPath(String(v));
 					// another file: the one checked (and its Upgrade) goes

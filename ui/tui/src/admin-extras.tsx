@@ -9,9 +9,9 @@
 // controllers (views/logins.ts, views/admin.ts), as on the web.
 
 import {
-	aclDescription, type Client, AUTH_NOTE, AUTH_TITLE, AUTH_WORDS, authEntryNotes, authFileText, authLoadErrorText, authOtherText, authPage, authRowText, type AuthorizedKeysList,
+	aclDescription, asideShown, type Client, AUTH_NOTE, AUTH_TITLE, AUTH_WORDS, authEntryNotes, authFileText, authLoadErrorText, authOtherText, authPage, authRowText, type AuthorizedKeysList,
 	type CertificateActions, environmentIgnoredText, type FormState, grantsText, httpauthText, keptOptionsText, KEY_HELP, KEY_LABEL, KEY_PLACEHOLDER, KEY_WORDS, keyOptionsText,
-	keysLoadErrorText, keysNote, keysTitle, keyTypeLabel, lockUserQuestion, LOGIN_HELP, LOGIN_LABELS, LOGIN_WORDS, type LoginsList, LOGINS_NOTE, LOGINS_TITLE, loginSummary, LOADING,
+	keysLoadErrorText, keysNote, keysTitle, optionsOfKeyText, keyTypeLabel, lockUserQuestion, LOGIN_HELP, LOGIN_LABELS, LOGIN_WORDS, type LoginsList, LOGINS_NOTE, LOGINS_TITLE, loginSummary, LOADING,
 	modeChoices, NEW_CERT_NOTE, NEW_CERT_TITLE, NEW_CERT_WORDS, NO_AUTH, NO_COMMENT, NO_LOGINS, NO_USERS, noKeysText, OPTIONS_WORDS, optionsNote, otherKeyLinesText, panelText,
 	PASSWORD_LABELS, type PasswordMode, removeKeyQuestion, removeLoginQuestion, SAVING, type SettingsForm, type ShownField, type SystemUsersList, unknownOptionsText, USER_WORDS,
 	otherUsersText, userLockable, usersLoadErrorText, USERS_NOTE, USERS_TITLE, usersSplit, userSummary, type WebAuthEditor, type WebContext, errorText, t,
@@ -19,7 +19,7 @@ import {
 import { Text } from './ink-text.tsx';
 import type { FormLine } from './form.tsx';
 import { panelFile } from './files.ts';
-import { askAbout, type useKeys } from './keys.ts';
+import { asAction, askAbout, keyHint, type useKeys } from './keys.ts';
 import { G, SEP } from './glyphs.ts';
 import { columnsOf, noteLines } from './cursor.tsx';
 import { ROW_MARK } from './items.tsx';
@@ -94,7 +94,7 @@ export function keysLines(c: AuthorizedKeysList, k: State<AuthorizedKeysList>, c
 					<Text color={on ? 'cyan' : undefined}>{on ? G.next : ' '} </Text>
 					<Text inverse={on} bold={!!key.comment} dimColor={!key.comment}>{key.comment || NO_COMMENT()}</Text>
 					<Text dimColor>{SEP}{keyTypeLabel(key)}{SEP}{key.fingerprint}{key.options ? `${SEP}${keyOptionsText(key.options, server)}` : ''}</Text>
-					{on && can.remove && !k.busy && <Text dimColor>  (enter: {KEY_WORDS.remove.toLowerCase()}{G.ellipsis})</Text>}
+					{on && can.remove && !k.busy && asideShown('hint') && <Text dimColor>  ({keyHint('enter', `${asAction(KEY_WORDS.remove)}${G.ellipsis}`)})</Text>}
 				</Text>
 			),
 			select: true,
@@ -105,7 +105,7 @@ export function keysLines(c: AuthorizedKeysList, k: State<AuthorizedKeysList>, c
 		});
 		if (can.options) {
 			if (k.options?.key === key.key) out.push(...keyOptionsLines(c, k).map(l => ({ ...l, key: `${p}${l.key}-${key.line}` })));
-			else out.push({ key: `${p}key-opt-${key.line}-${key.fingerprint}`, action: { label: t('sewr.tui.admin.options_of_key', '{edit} of {key}{ellipsis}', { edit: OPTIONS_WORDS.edit, key: key.comment || key.fingerprint, ellipsis: G.ellipsis }), disabled: k.busy, run: () => c.editOptions(key) } });
+			else out.push({ key: `${p}key-opt-${key.line}-${key.fingerprint}`, action: { label: `${optionsOfKeyText(key.comment || key.fingerprint)}${G.ellipsis}`, disabled: k.busy, run: () => c.editOptions(key) } });
 		}
 	}
 	const other = k.keys && otherKeyLinesText(k.keys);
@@ -349,7 +349,7 @@ export function loginLines(c: LoginsList, s: State<LoginsList>, ask: Ask, canCha
 // --- a new certificate
 
 export function newCertLines(c: CertificateActions, s: State<CertificateActions>, web: SettingsForm<WebContext>, canMake: boolean, canUpload: boolean): FormLine[] {
-	if (!web.view.loaded || (!canMake && !canUpload)) return [];
+	if (!web.view.loaded || web.view.stale || (!canMake && !canUpload)) return [];
 	const e = c.errors();
 	const pem = (which: 'cert' | 'key', value: string, set: (v: string) => void): FormLine => ({
 		key: `newcert-${which}`, field: {

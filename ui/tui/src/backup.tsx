@@ -13,23 +13,23 @@
 import {
 	type ArchiveInfo, BACKUP_READ_ONLY, BACKUP_WORDS, backupAccess, backupError, BackupDownload, backupFileName, BackupRestore, checkButtonText, checkedText,
 	confirmNameText, DOWNLOAD_INTRO, downloadButtonText, entryText, filesText, KEEP_INTRO, KeepEditor, keepLineCheck, keepLoadErrorText, keepTooLongText, keepView,
-	LOADING, loadResetInfo, makeBackupErrorText, type NameFailed, nameTyped, keptText, downloadNotice, RESET_INTRO, RESET_SIGN_IN, RESET_UNSUPPORTED, ResetAction, resetFollowText, resetInfoErrorText, resetQuestion, resetStateText,
+	LOADING, loadResetInfo, makeBackupErrorText, type NameFailed, nameTyped, keptText, downloadNotice, protect, RESET_INTRO, RESET_SIGN_IN, RESET_UNSUPPORTED, ResetAction, resetFollowText, resetInfoErrorText, resetQuestion, resetStateText,
 	RESETTING_TEXT, RESTORE_FILE_HELP, RESTORE_INTRO, restartingTitle, restoreAsked, restoreFollowText, restoreQuestion, RESTORED_SIGN_IN, restoringText, savedText, STILL_UP_TEXT,
 	type Ubus, errorText, outsideListText, outsideRows, PACKAGE_LIST_NOTE, packageListText, packagesAccess,
 } from '@sewr/core';
 import { Box } from 'ink';
 import { Text, useGlyphs } from './ink-text.tsx';
 import { useEffect, useRef, useState } from 'react';
-import { backupFile, localPath, pathKind, saveFile } from './files.ts';
+import { backupFile, LOCAL_PATH_SAVED, localPath, pathKind, saveFile } from './files.ts';
 import { useAccess, useController, usePageLoad, useReloadWhenLive, useRestartWatch, useStore, useUnderWay } from './hooks.ts';
 import { type Entry, ItemsView } from './items.tsx';
 import { askAbout, keyHint, useKeys, usePageInput } from './keys.ts';
-import type { ViewProps } from './parts.tsx';
+import { retryText, type ViewProps } from './parts.tsx';
 import { G } from './glyphs.ts';
 import { useFlashLines, useReinstallLines } from './backup-extras.tsx';
 import { JobOutputLines } from './job-output.tsx';
 import { t } from '@sewr/core';
-import { aside } from '@sewr/core';
+import { Loading } from './held.tsx';
 
 const CHECKS = [...Object.values(backupAccess), packagesAccess.start, packagesAccess.job, packagesAccess.stop];
 
@@ -59,11 +59,11 @@ export function archiveLines(key: string, info: ArchiveInfo): Entry[] {
 // than the ones to type).
 export function nameLines(key: string, hostname: string | undefined, typed: string, set: (v: string) => void, o: { failed?: NameFailed; busy?: boolean; ascii?: boolean } = {}): Entry[] {
 	const said = confirmNameText(hostname, o.failed);
-	const unreadable = o.ascii && hostname && /[^\x20-\x7e]/.test(hostname) ? t('sewr.tui.backup.its_name_has_characters_this', 'Its name has characters this terminal shows as others: start sewr with --unicode to read it.') : '';
-	if (said.error) return [{ key: `${key}-error`, note: { text: o.failed && !o.failed.denied ? t('sewr.tui.backup.r_to_retry', '{error} (r to retry)', { error: said.error }) : said.error, color: 'red' } }];
+	const unreadable = o.ascii && hostname && /[^\x20-\x7e]/.test(hostname) ? protect('warning', t('sewr.tui.backup.its_name_has_characters_this', 'Its name has characters this terminal shows as others: start sewr with --unicode to read it.')) : '';
+	if (said.error) return [{ key: `${key}-error`, note: { text: o.failed && !o.failed.denied ? retryText(said.error) : said.error, color: 'red' } }];
 	return [{
 		key, field: {
-			field: { option: key, label: t('sewr.tui.backup.router_s_name', 'Router\'s name'), type: 'text', placeholder: t('sewr.tui.backup.type_name_placeholder', 'type {name} to confirm', { name: hostname ?? G.ellipsis }), help: [said.label, unreadable].filter(Boolean).join(' ') || undefined }, value: typed, busy: o.busy,
+			field: { option: key, label: t('sewr.tui.backup.router_s_name', 'Router\'s name'), type: 'text', placeholder: protect('confirm', t('sewr.tui.backup.type_name_placeholder', 'type {name} to confirm', { name: hostname ?? G.ellipsis })), help: [said.label, unreadable].filter(Boolean).join(' ') || undefined }, value: typed, busy: o.busy,
 			set: v => set(String(v)), hint: typed && !nameTyped(hostname, typed) ? t('sewr.tui.backup.not_the_router_s_name', 'Not the router\'s name') : undefined,
 		},
 	}];
@@ -126,7 +126,7 @@ export function useDownloadLines({ ubus, onExpired, hostname, host, title = BACK
 		{ key: 'dl-intro', note: { text: intro, dim: true } },
 		{
 			key: 'dl-path', field: {
-				field: { option: 'path', label: t('sewr.tui.common.save_to', 'Save to'), type: 'text', help: aside('explain', t('sewr.tui.backup.explain.a_local_path_for_your', 'A local path (~ for your home directory); the file is readable by you only.')) },
+				field: { option: 'path', label: t('sewr.tui.common.save_to', 'Save to'), type: 'text', help: LOCAL_PATH_SAVED() },
 				value: path, busy, set: v => {
 					setTyped(String(v));
 					setProblem(undefined);
@@ -218,7 +218,7 @@ export function BackupView(props: ViewProps) {
 			</Box>
 		);
 	}
-	if (!known) return <ItemsView entries={[]} width={width} height={height} status={<Text dimColor>{LOADING()}</Text>} />;
+	if (!known) return <ItemsView entries={[]} width={width} height={height} status={<Loading />} />;
 
 	const entries: Entry[] = [];
 	if (may(backupAccess.backup, backupAccess.read)) entries.push(...download);
@@ -269,7 +269,7 @@ export function BackupView(props: ViewProps) {
 	if (mayKeep) {
 		const canWrite = may(backupAccess.setKeep);
 		entries.push({ key: 'k-head', heading: BACKUP_WORDS.keep }, { key: 'k-intro', note: { text: KEEP_INTRO(), dim: true } });
-		if (ks.loadError) entries.push({ key: 'k-error', note: { text: t('sewr.tui.backup.r_to_retry', '{error} (r to retry)', { error: keepLoadErrorText(ks.loadError) }), color: 'red' } });
+		if (ks.loadError) entries.push({ key: 'k-error', note: { text: retryText(keepLoadErrorText(ks.loadError)), color: 'red' } });
 		else if (!ks.list) entries.push({ key: 'k-loading', note: { text: LOADING(), dim: true } });
 		else {
 			const v = keepView(ks);
@@ -297,7 +297,7 @@ export function BackupView(props: ViewProps) {
 	if (may(backupAccess.reset)) {
 		entries.push({ key: 'x-head', heading: BACKUP_WORDS.reset });
 		if (!reset) {
-			if (failed) entries.push({ key: 'x-failed', note: { text: failed.denied ? confirmNameText(undefined, failed).error! : t('sewr.tui.backup.r_to_retry', '{error} (r to retry)', { error: resetInfoErrorText(failed.error) }), color: 'red' } });
+			if (failed) entries.push({ key: 'x-failed', note: { text: failed.denied ? confirmNameText(undefined, failed).error! : retryText(resetInfoErrorText(failed.error)), color: 'red' } });
 			else entries.push({ key: 'x-loading', note: { text: LOADING(), dim: true } });
 		} else if (!reset.supported) entries.push({ key: 'x-no', note: { text: RESET_UNSUPPORTED(), dim: true } });
 		else {

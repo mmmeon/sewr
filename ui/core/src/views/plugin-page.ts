@@ -35,6 +35,7 @@ import { ACTION_BUSY, actionState, buttonOff, byteLength, CALL_MAX, callWith, ex
 import { PollChains, pollWhileVisible, realTimers, type Timers } from '../poll-chains.ts';
 import { qrMatrix } from '../qr.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 // what a call's failure says, and the same for what a source's says: the
 // router's or a tool's words, so held to plain text
@@ -43,15 +44,15 @@ export const pluginCallError = (e: unknown) => plain(callError(e, t('sewr.core.c
 export const NOTHING_TO_SHOW = () => t('sewr.core.views.plugin-page.nothing_to_show', 'Nothing to show.');
 export const NOTHING_TO_CHART = () => t('sewr.core.views.plugin-page.nothing_to_chart', 'Nothing to chart in this period.');
 export const NOTHING_KEPT_YET = () => t('sewr.core.views.plugin-page.nothing_kept_yet', 'Nothing to chart yet: the line is drawn from each poll while this is open.');
-export const RATES_NEXT_POLL = () => t('sewr.core.views.plugin-page.rates_next_poll', 'Shown from the next poll: a rate takes two.');
-export const RATES_NONE = () => t('sewr.core.views.plugin-page.rates_none', 'No row has a rate since the poll before.');
+export const RATES_NEXT_POLL = () => protect('state', t('sewr.core.views.plugin-page.rates_next_poll', 'Shown from the next poll: a rate takes two.'));
+export const RATES_NONE = () => protect('state', t('sewr.core.views.plugin-page.rates_none', 'No row has a rate since the poll before.'));
 export const sourceErrorText = (error: string) => t('sewr.core.views.plugin-page.can_t_load_this', 'Can\'t load this: {plain}', { plain: plain(error) });
 // a source the router hasn't got (Unavailable), as a section's reason is said
-export const unavailableText = (reason: string) => t('sewr.core.views.plugin-page.not_shown', 'Not shown: {plain}.', { plain: plain(reason) });
+export const unavailableText = (reason: string) => protect('state', t('sewr.core.views.plugin-page.not_shown', 'Not shown: {plain}.', { plain: plain(reason) }));
 // a failed source's other blocks with nothing to draw: the first block shown that draws it said why
-export const SAID_ABOVE = () => t('sewr.core.views.plugin-page.said_above', 'Not loaded: see above.');
+export const SAID_ABOVE = () => protect('state', t('sewr.core.views.plugin-page.said_above', 'Not loaded: see above.'));
 export const staleText = (seconds: number) =>
-	t('sewr.core.views.plugin-page.what_s_shown_as_running', 'What\'s shown as running started {minutes} min ago and may have stopped without clearing up: you can start again.', { minutes: Math.round(seconds / 60) });
+	protect('warning', t('sewr.core.views.plugin-page.what_s_shown_as_running', 'What\'s shown as running started {minutes} min ago and may have stopped without clearing up: you can start again.', { minutes: Math.round(seconds / 60) }));
 
 // --- a page's data
 
@@ -123,20 +124,20 @@ interface State {
 }
 
 export const LOG_KEEP = 256 * 1024; // a job's output held, its end, in bytes
-export const LOG_CUT = () => t('sewr.core.views.plugin-page.log_cut', 'Its start is no longer shown.');
+export const LOG_CUT = () => protect('state', t('sewr.core.views.plugin-page.log_cut', 'Its start is no longer shown.'));
 export const FILE_DROP = () => t('sewr.core.views.plugin-page.file_drop', 'Drop the edits');
 export const FILE_AGAIN = () => t('sewr.core.views.plugin-page.file_again', 'Load it again');
-export const FILE_MARK = () => t('sewr.core.views.plugin-page.file_mark', 'The text has a replacement character (�): take it out to save.');
-export const FILE_SAVES_NOW = () => t('sewr.core.views.plugin-page.file_saves_now', 'Saving writes the file on the router at once. It isn\'t staged with the settings, and there\'s no rollback.');
-export const FILE_CHANGED = () => t('sewr.core.views.plugin-page.file_changed', 'The file changed on the router since it was loaded. Your text is still here: load the file again to see it, which drops your text.');
-export const FILE_NOT_YOURS = () => t('sewr.core.views.plugin-page.file_not_yours', 'This account may read the file, not write it.');
+export const FILE_MARK = () => protect('error', t('sewr.core.views.plugin-page.file_mark', 'The text has a replacement character (�): take it out to save.'));
+export const FILE_SAVES_NOW = () => protect('warning', t('sewr.core.views.plugin-page.file_saves_now', 'Saving writes the file on the router at once. It isn\'t staged with the settings, and there\'s no rollback.'));
+export const FILE_CHANGED = () => protect('error', t('sewr.core.views.plugin-page.file_changed', 'The file changed on the router since it was loaded. Your text is still here: load the file again to see it, which drops your text.'));
+export const FILE_NOT_YOURS = () => protect('state', t('sewr.core.views.plugin-page.file_not_yours', 'This account may read the file, not write it.'));
 export const JOB_RUNNING = () => t('sewr.core.common.running', 'Running…');
-export const logNone = () => t('sewr.core.views.plugin-page.log_none', 'Nothing has run yet.');
+export const logNone = () => protect('state', t('sewr.core.views.plugin-page.log_none', 'Nothing has run yet.'));
 export { logText };
-export const logOutcome = (j: LogJob) => (j.running ? JOB_RUNNING() : j.code === undefined ? 'Ended.' : j.code === 0 ? 'Finished.' : t('sewr.core.views.plugin-page.ended_with_exit_status', 'Ended with exit status {code}.', { code: j.code }));
+export const logOutcome = (j: LogJob) => (j.running ? JOB_RUNNING() : j.code === undefined ? protect('state', t('sewr.core.views.plugin-page.ended', 'Ended.')) : j.code === 0 ? protect('state', t('sewr.core.views.plugin-page.finished', 'Finished.')) : protect('state', t('sewr.core.views.plugin-page.ended_with_exit_status', 'Ended with exit status {code}.', { code: j.code })));
 // a text input's text is taken once it has stayed unchanged this long (as a computed field's)
 export const INPUT_SETTLE_MS = 500;
-export const inputWaiting = (label: string) => t('sewr.core.views.plugin-page.type_to_see_this', 'Type {label} to see this.', { label });
+export const inputWaiting = (label: string) => protect('state', t('sewr.core.views.plugin-page.type_to_see_this', 'Type {label} to see this.', { label }));
 
 // the text input a source takes, if it takes one with no usable text (its text: as `text` has it)
 const textWanted = (page: PluginPage, s: Source, text: (id: string) => string): [string, Input] | undefined => {
@@ -149,7 +150,7 @@ export const downloadKey = (b: Extract<Block, { type: 'download' }>) => b.action
 
 // rows of a table or a list whose values are asked, at most (the rest say so)
 export const ROW_CALLS = 32;
-export const ROW_CALLS_PAST = () => t('sewr.core.views.plugin-page.row_calls_past', 'Values per row are shown for the first {count} rows.', { count: ROW_CALLS });
+export const ROW_CALLS_PAST = () => protect('state', t('sewr.core.views.plugin-page.row_calls_past', 'Values per row are shown for the first {count} rows.', { count: ROW_CALLS }));
 const ROW_VALUE_MAX = 256;
 
 // A row's call: the spec with the row's values put in, or undefined when
@@ -747,7 +748,7 @@ export class PluginPageData extends PageActions<State> {
 		try {
 			const reply = await this.ubus.call<Json>(call.object, call.method, call.params);
 			const out = a.outcome?.({ reply }) ?? execOutcome(a, reply);
-			this.set({ running: undefined, rowRunning: undefined, ...(out.message || !out.ok ? said(out.ok, out.message ?? t('sewr.core.common.failed', 'Failed')) : {}) });
+			this.set({ running: undefined, rowRunning: undefined, ...(out.message || !out.ok ? said(out.ok, out.message ?? protect('error', t('sewr.core.common.failed', 'Failed'))) : {}) });
 		} catch (e) {
 			this.set({ running: undefined, rowRunning: undefined });
 			if (isSessionGone(e)) return this.expired();
@@ -831,7 +832,7 @@ export class PluginPageData extends PageActions<State> {
 		try {
 			const reply = await this.ubus.call<Json>(a.call.object, a.call.method, concreteCall(a.call, {}, this.#host, this.upload?.ready()).params);
 			const out = execOutcome(a, reply);
-			this.set({ running: undefined, ...(out.message || !out.ok ? { result: { action: id, ok: out.ok, message: out.message ?? t('sewr.core.common.failed', 'Failed') } } : {}) });
+			this.set({ running: undefined, ...(out.message || !out.ok ? { result: { action: id, ok: out.ok, message: out.message ?? protect('error', t('sewr.core.common.failed', 'Failed')) } } : {}) });
 		} catch (e) {
 			this.set({ running: undefined });
 			if (isSessionGone(e)) return this.expired();
@@ -958,7 +959,7 @@ export class PluginPageData extends PageActions<State> {
 			const now = this.state.files[b.read]?.edit;
 			this.#file(b.read, {
 				text: tv.value, edit: now === f.edit ? undefined : now, version: v ?? f.version,
-				said: [{ text: a.done ?? t('sewr.core.views.plugin-page.saved_on_the_router', 'Saved on the router.') }, ...notes.map(text => ({ text }))],
+				said: [{ text: a.done ?? protect('state', t('sewr.core.views.plugin-page.saved_on_the_router', 'Saved on the router.')) }, ...notes.map(text => ({ text }))],
 			});
 		} catch (e) {
 			this.set({ running: undefined });
@@ -1136,7 +1137,7 @@ function fillForm(form: FormState<any> | undefined, reply: unknown): { said: Sai
 		form.change(s.i, option, value);
 		set.push(s.fields.find(f => f.option === option)!.label);
 	}
-	return { said: [...set.length ? [{ text: t('sewr.core.views.plugin-page.set', 'Set: {set}.', { set: set.join(', ') }) }] : [], ...got.fill.notes.map(text => ({ text })), { text: t('sewr.core.common.nothing_staged_until_save', 'Nothing is staged until you save.') }], took: true };
+	return { said: [...set.length ? [{ text: protect('state', t('sewr.core.views.plugin-page.set', 'Set: {set}.', { set: set.join(', ') })) }] : [], ...got.fill.notes.map(text => ({ text })), { text: protect('state', t('sewr.core.common.nothing_staged_until_save', 'Nothing is staged until you save.')) }], took: true };
 }
 
 // visible while both say so (on screen, and the router answering)
@@ -1285,7 +1286,7 @@ export function qrOf(b: Extract<Block, { type: 'qr' }>, rows: Row[]): { matrix: 
 	if (!v) return { say: b.empty ?? NOTHING_TO_SHOW() };
 	if (!shownChars(v)) return { say: NOT_PLAIN() };
 	// (a row's value is cut there: never a code of part of it)
-	if (v.length >= CELL_MAX) return { say: t('sewr.core.views.plugin-page.too_long_for_a_qr', 'Too long for a QR code (at least {cell_max} characters).', { cell_max: CELL_MAX }) };
+	if (v.length >= CELL_MAX) return { say: protect('state', t('sewr.core.views.plugin-page.too_long_for_a_qr', 'Too long for a QR code (at least {cell_max} characters).', { cell_max: CELL_MAX })) };
 	return qrMatrix(v);
 }
 

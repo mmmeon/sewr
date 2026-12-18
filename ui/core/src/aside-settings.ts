@@ -4,7 +4,7 @@
 // account's where the router keeps its preferences: prefs.ts's
 // accountAsides).
 import type { AsideKind } from './locale.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
 
 export const ASIDE_SETTING_WORDS = perLocale(() => ({
 	title: t('sewr.core.aside-settings.title', 'Extra text'),
@@ -13,7 +13,7 @@ export const ASIDE_SETTING_WORDS = perLocale(() => ({
 	about: t('sewr.core.aside-settings.about', 'Text you can do without once you know your way around. Warnings, errors, questions and what something is doing are always shown.'),
 }));
 
-export const ASIDE_SETTINGS = perLocale((): { kind: AsideKind; label: string }[] => [
+export const ASIDE_SETTINGS = perLocaleList((): { kind: AsideKind; label: string }[] => [
 	{ kind: 'explain', label: t('sewr.core.aside-settings.explanations', 'Explanations') },
 	{ kind: 'hint', label: t('sewr.core.aside-settings.hints', 'Hints') },
 	{ kind: 'example', label: t('sewr.core.aside-settings.examples', 'Examples') },

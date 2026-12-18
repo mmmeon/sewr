@@ -1,11 +1,11 @@
 import {
-	allowed as mayCall, call, driftAccess, type Fact, inFlight, type Json, type InterfaceRow, interfaceColumns, loadOverviewUpgrades, NO_INTERFACES, NO_WIRELESS, OVERVIEW_POLL_MS, overviewCardsHook, OverviewLoader,
-	overviewView, type Result, type Seeded, type Ubus, upgradesFact, wifiColumns, type WifiRow,
+	allowed as mayCall, call, driftAccess, type Fact, inFlight, type Json, type InterfaceRow, interfaceColumns, leaseColumns, PENDING, loadOverviewUpgrades, NO_INTERFACES, NO_WIRELESS, OVERVIEW_POLL_MS, overviewCardsHook, OverviewLoader,
+	overviewView, type Result, SSID_MISSING, type Seeded, type Ubus, upgradesFact, wifiColumns, type WifiRow,
 } from '@sewr/core';
 import { type ComponentChildren, Fragment } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { base, Reachable, useLoad, usePoll, useStore } from '../hooks.ts';
-import { Card, Dot, Footer, Heads, LeaseTable, LoadError, Loading, None } from '../parts.tsx';
+import { Card, Dot, Footer, Heads, LeaseTable, LoadError, None, Pending, TableFrame } from '../parts.tsx';
 import { type ScreenProps, staticLeaseLink } from '../pages.ts';
 import { t } from '@sewr/core';
 
@@ -13,7 +13,9 @@ const { useOverviewCheck, useOverviewCards } = overviewCardsHook(base);
 
 export default function OverviewScreen({ ubus, onExpired, allowed, ext, changes }: ScreenProps) {
 	const { slots, list } = useOverviewCheck(ubus, ext);
-	const { data, prev, error } = usePoll(() => new OverviewLoader(ubus, { extra: slots, history: ringSeed(ubus) }), [ubus], onExpired, OVERVIEW_POLL_MS);
+	// (opened again this session: its last data at once, stale, then this poll's)
+	const { data, prev, error, stale } = usePoll(() => new OverviewLoader(ubus, { extra: slots, history: ringSeed(ubus) }), [ubus], onExpired, OVERVIEW_POLL_MS,
+		{ session: ubus, key: 'overview' });
 	// packages' cards, in a chunk of their own, after the page's own have answered
 	const reachable = useContext(Reachable);
 	const more = useOverviewCards(list, !!data && data.wireless.status !== 'loading', ext, () => import('../overview-cards.tsx'), m => m.makeCards(ubus, reachable));
@@ -29,35 +31,36 @@ export default function OverviewScreen({ ubus, onExpired, allowed, ext, changes 
 
 	useEffect(() => {
 		// for timing page loads: first data on screen, then all of it
-		if (data && !prev) performance.mark('sewr:overview');
+		if (data && !prev && !stale) performance.mark('sewr:overview');
 		if (data && data.wireless.status !== 'loading' && !performance.getEntriesByName('sewr:overview-complete').length)
 			performance.mark('sewr:overview-complete');
-	}, [data, prev]);
+	}, [data, prev, stale]);
 
 	const v = data && overviewView(data, prev);
 	return (
-		<main class="page">
+		<main class="page" aria-busy={stale || undefined}>
 			<LoadError error={error} />
-			{!v ? <Loading /> : <>
-				{more && <more.mod.Cards cards={more.cards} at="before" />}
-				<SystemCard facts={v.facts} upgrades={allowed('/packages', 'read') ? <Upgrades ubus={ubus} onExpired={onExpired} /> : undefined}
-					health={health && <health.HealthFact ubus={ubus} access={ext.access} onExpired={onExpired} waiting={waiting} />} />
-				{tiles && data.stats && <tiles.Tiles ubus={ubus} seed={() => takeSeed(ubus)} stats={data.stats} load={data} interfaces={data.interfaces.status === 'ok' ? data.interfaces.data : []} />}
-				{/* (after the System card: it loads later, and moves nothing above it) */}
-				{drift && <drift.DriftCard ubus={ubus} onExpired={onExpired} maySee={mayCall(ext.access, [driftAccess.seen]) === true} waiting={waiting} />}
-				<Card title={t('sewr.core.common.interfaces', 'Interfaces')} section={v.interfaces}>
-					{rows => <Interfaces rows={rows} />}
-				</Card>
-				<Card title={t('sewr.core.pages.title.wireless', 'Wireless')} section={v.wireless}>
-					{rows => <Wireless rows={rows} />}
-				</Card>
-				<Card title={t('sewr.core.common.dhcp_leases', 'DHCP leases')} section={v.leases}>
-					{leases => <LeaseTable rows={leases} action={allowed('/dhcp', 'write')
-						? { label: t('sewr.core.views.leases.static_lease', 'Static lease'), cell: l => <a href={staticLeaseLink(l.lease)}>{t('sewr.core.views.leases.make_static', 'Make static')}</a> } : undefined} />}
-				</Card>
-				{more && <more.mod.Cards cards={more.cards} at="after" />}
-				<Footer text={v.footer} />
-			</>}
+			{/* laid out at once: the cards' headings and tables' heads, each
+			    filled as its reply comes */}
+			{more && v && <more.mod.Cards cards={more.cards} at="before" />}
+			{v ? <SystemCard facts={v.facts} upgrades={allowed('/packages', 'read') ? <Upgrades ubus={ubus} onExpired={onExpired} /> : undefined}
+				health={health && <health.HealthFact ubus={ubus} access={ext.access} onExpired={onExpired} waiting={waiting} />} />
+				: <Pending title={t('sewr.core.pages.title.system', 'System')} />}
+			{tiles && data?.stats && <tiles.Tiles ubus={ubus} seed={() => takeSeed(ubus)} stats={data.stats} load={data} fresh={!stale} interfaces={data.interfaces.status === 'ok' ? data.interfaces.data : []} />}
+			{/* (after the System card: it loads later, and moves nothing above it) */}
+			{drift && v && <drift.DriftCard ubus={ubus} onExpired={onExpired} maySee={mayCall(ext.access, [driftAccess.seen]) === true} waiting={waiting} />}
+			<Card title={t('sewr.core.common.interfaces', 'Interfaces')} section={v?.interfaces ?? PENDING} frame={<TableFrame columns={interfaceColumns} />}>
+				{rows => <Interfaces rows={rows} />}
+			</Card>
+			<Card title={t('sewr.core.pages.title.wireless', 'Wireless')} section={v?.wireless ?? PENDING} frame={<TableFrame columns={wifiColumns} />}>
+				{rows => <Wireless rows={rows} />}
+			</Card>
+			<Card title={t('sewr.core.common.dhcp_leases', 'DHCP leases')} section={v?.leases ?? PENDING} frame={<TableFrame columns={leaseColumns} />}>
+				{leases => <LeaseTable rows={leases} action={allowed('/dhcp', 'write')
+					? { label: t('sewr.core.views.leases.static_lease', 'Static lease'), cell: l => <a href={staticLeaseLink(l.lease)}>{t('sewr.core.views.leases.make_static', 'Make static')}</a> } : undefined} />}
+			</Card>
+			{more && v && <more.mod.Cards cards={more.cards} at="after" />}
+			{v && <Footer text={v.footer} />}
 		</main>
 	);
 }
@@ -197,7 +200,7 @@ function Wireless({ rows }: { rows: WifiRow[] }) {
 				{rows.map(w => (
 					<tr key={w.key}>
 						<td data-label={t('sewr.core.common.wifi_network', 'Network')}>
-							<Dot tone={w.tone} label={w.state} /> {w.ssid ?? <span class="muted" data-state="empty">(no SSID)</span>}
+							<Dot tone={w.tone} label={w.state} /> {w.ssid ?? <span class="muted" data-state="empty">{SSID_MISSING()}</span>}
 						</td>
 						<td data-label={t('sewr.core.common.mode', 'Mode')}>{w.mode || <None />}</td>
 						<td data-label={t('sewr.core.common.radio', 'Radio')}>{w.radio}{w.band && <span class="muted"> · {w.band}</span>}</td>

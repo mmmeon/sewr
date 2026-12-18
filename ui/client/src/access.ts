@@ -127,9 +127,11 @@ export function aclAllows(acl: Acl, c: AccessCheck): boolean | undefined {
  * from their replies, by accessKey: many from the whole ACL (one call),
  * fewer than ACL_FROM check by check (accessQuery). A check the ACL leaves
  * open is left out of the answers, all of them where rpcd doesn't hand it
- * out: askOpen asks rpcd for those. Throws where the session is gone.
+ * out: askOpen asks rpcd for those. got has the whole ACL when it's
+ * asked for and handed out (to answer later checks of the session with).
+ * Throws where the session is gone.
  */
-export function aclQuery(checks: AccessCheck[]): { calls: Call[]; answers: (replies: Result<unknown>[]) => Map<string, boolean> } {
+export function aclQuery(checks: AccessCheck[], got?: (acl: Acl) => void): { calls: Call[]; answers: (replies: Result<unknown>[]) => Map<string, boolean> } {
 	const distinct = new Map(checks.map(c => [accessKey(c), c]));
 	if (distinct.size < ACL_FROM) return accessQuery(checks);
 	return {
@@ -142,13 +144,24 @@ export function aclQuery(checks: AccessCheck[]): { calls: Call[]; answers: (repl
 				throw r.error;
 			}
 			const acl = parseAcl(r.data);
-			if (acl) for (const [k, c] of distinct) {
-				const a = aclAllows(acl, c);
-				if (a !== undefined) answers.set(k, a);
-			}
-			return answers;
+			if (!acl) return answers;
+			got?.(acl);
+			return aclAnswers(acl, checks);
 		},
 	};
+}
+
+/**
+ * The answers the ACL gives, by accessKey: those of the checks it
+ * settles (aclAllows), the rest left out for askOpen.
+ */
+export function aclAnswers(acl: Acl, checks: AccessCheck[]): Map<string, boolean> {
+	const answers = new Map<string, boolean>();
+	for (const c of checks) {
+		const a = aclAllows(acl, c);
+		if (a !== undefined) answers.set(accessKey(c), a);
+	}
+	return answers;
 }
 
 /**
@@ -165,11 +178,11 @@ export async function askOpen(ubus: Ubus, checks: AccessCheck[], answers: Map<st
 
 /**
  * Answers for each distinct check, by accessKey (aclQuery's, then
- * askOpen's). Throws if session.access itself is refused: the session is
- * gone (every sewr login may call it).
+ * askOpen's), got as aclQuery's. Throws if session.access itself is
+ * refused: the session is gone (every sewr login may call it).
  */
-export async function checkAccess(ubus: Ubus, checks: AccessCheck[]): Promise<Map<string, boolean>> {
-	const q = aclQuery(checks);
+export async function checkAccess(ubus: Ubus, checks: AccessCheck[], got?: (acl: Acl) => void): Promise<Map<string, boolean>> {
+	const q = aclQuery(checks, got);
 	return askOpen(ubus, checks, q.answers(await ubus.batch(q.calls)));
 }
 

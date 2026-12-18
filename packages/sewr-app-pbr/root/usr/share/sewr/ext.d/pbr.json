@@ -56,14 +56,14 @@
 		"restart": {
 			"label": { "text": "Restart", "key": "pbr.restart" },
 			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/pbr", "params": ["restart"] } },
-			"confirm": { "text": "Restart pbr? Its routing rules are taken down and set up again: connections through the uplinks it chose may drop.", "key": "pbr.restart_pbr_its_routing_rules_are" },
+			"confirm": [{ "text": "Restart pbr? Its routing rules are taken down and set up again.", "key": "pbr.restart_pbr_its_routing_rules" }, { "text": "Connections through the uplinks it chose may drop.", "key": "pbr.connections_through_the_uplinks_it", "kind": "warning" }],
 			"done": { "text": "pbr restarted.", "key": "pbr.pbr_restarted" },
 			"refresh": ["init", "gateways", "errors", "warnings"]
 		},
 		"stop": {
 			"label": { "text": "Stop", "key": "pbr.stop" },
 			"call": { "object": "file", "method": "exec", "params": { "command": "/etc/init.d/pbr", "params": ["stop"] } },
-			"confirm": { "text": "Stop pbr? Its policies no longer apply: all traffic takes the default route, and with strict enforcement nothing holds traffic back from it.", "key": "pbr.stop_pbr_its_policies_no_longer" },
+			"confirm": [{ "text": "Stop pbr?", "key": "pbr.stop_pbr" }, { "text": "Its policies no longer apply: all traffic takes the default route, and with strict enforcement nothing holds traffic back from it.", "key": "pbr.its_policies_no_longer_apply", "kind": "warning" }],
 			"done": { "text": "pbr stopped.", "key": "pbr.pbr_stopped" },
 			"refresh": ["init", "gateways", "errors", "warnings"]
 		}
@@ -90,7 +90,7 @@
 					"type": "actions",
 					"title": { "text": "Control", "key": "pbr.control" },
 					"actions": ["start", "reload", "restart", "stop"],
-					"note": { "text": "Applying changed settings reloads pbr.", "key": "pbr.applying_changed_settings_reloads_pbr" }
+					"note": { "text": "Applying changed settings reloads pbr.", "key": "pbr.applying_changed_settings_reloads_pbr", "kind": "state" }
 				},
 				{
 					"type": "table",
@@ -138,7 +138,7 @@
 						"remove": true,
 						"sortable": true,
 						"empty": { "text": "No policies.", "key": "pbr.no_policies" },
-						"help": { "text": "A policy needs a name, an interface and at least one address or port. Several addresses or ports are separated by spaces; a ! before one excludes it.", "key": "pbr.a_policy_needs_a_name_an" },
+						"help": { "text": "A policy needs a name, an interface and at least one address or port. Several addresses or ports are separated by spaces; a ! before one excludes it.", "key": "pbr.a_policy_needs_a_name_an", "kind": "hint" },
 						"fields": [
 							{ "option": "enabled", "label": { "text": "Enabled", "key": "pbr.enabled" }, "type": "flag", "default": "1" },
 							{ "option": "name", "label": { "text": "Name", "key": "pbr.name" }, "type": "text", "required": true },

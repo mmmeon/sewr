@@ -1,5 +1,5 @@
 import {
-	LOADING, loadErrorText, loadRouting, monitorAccess, neighbourColumns, NONE_LISTED, pollInterval, routeColumns, routingView, ruleColumns, sectionNote, tableRouteColumns,
+	loadErrorText, loadRouting, monitorAccess, neighbourColumns, NONE_LISTED, pollInterval, routeColumns, routingView, ruleColumns, sectionNote, tableRouteColumns,
 } from '@sewr/core';
 import { Box } from 'ink';
 import { Text } from './ink-text.tsx';
@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useAccess, usePoll } from './hooks.ts';
 import { wrapText } from './cursor.tsx';
 import { usePageInput } from './keys.ts';
-import { Footer, Heading, More, Status, toneColor, type ViewProps } from './parts.tsx';
+import { Footer, Heading, More, Pending, Status, toneColor, type ViewProps } from './parts.tsx';
 import { Table } from './table.tsx';
 import { t } from '@sewr/core';
 
@@ -15,14 +15,18 @@ import { t } from '@sewr/core';
 // first, as the web page does, so the first load is the right one)
 export function RoutingView(props: ViewProps) {
 	const access = useAccess(props.ubus, [monitorAccess.neighbours], props.onExpired);
-	return access.known ? <Routing {...props} hosts={access.may(monitorAccess.neighbours)} /> : <Text dimColor>{LOADING()}</Text>;
+	return access.known ? <Routing {...props} hosts={access.may(monitorAccess.neighbours)} /> : <RoutingPending />;
 }
 
+// laid out before the first reply: the sections' headings
+const RoutingPending = () => <Pending titles={[t('sewr.core.pages.title.routes', 'Routes'), t('sewr.core.common.policy_routing', 'Policy routing'), t('sewr.core.common.neighbours', 'Neighbours')]} />;
+
 function Routing({ ubus, intervalMs, width, height, onExpired, hosts }: ViewProps & { hosts: boolean }) {
-	const { data, error, refresh } = usePoll(() => ({ load: () => loadRouting(ubus, hosts) }), [ubus, hosts], onExpired, pollInterval('routing', intervalMs));
+	const { data, error, refresh, stale } = usePoll(() => ({ load: () => loadRouting(ubus, hosts) }), [ubus, hosts], onExpired, pollInterval('routing', intervalMs),
+		{ session: ubus, key: `routing:${hosts}` });
 	usePageInput(input => { if (input === 'r') refresh(); });
 
-	if (!data) return <Status data={data} error={error} />;
+	if (!data) return error ? <Status data={data} error={error} /> : <RoutingPending />;
 	const v = routingView(data);
 	// the most rows each table shows (at least one): what fits the page's
 	// height with its other lines (a heading, a label, a note, a table's
@@ -53,7 +57,7 @@ function Routing({ ubus, intervalMs, width, height, onExpired, hosts }: ViewProp
 
 	return (
 		<Box flexDirection="column">
-			<Status data={data} error={error} />
+			<Status data={data} error={error} stale={stale} />
 			<Heading title={t('sewr.core.pages.title.routes', 'Routes')} section={v.routes} gap={gap}>
 				{r => <>
 					{r.truncated && <Text color="yellow">{r.truncated}</Text>}

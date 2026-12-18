@@ -5,13 +5,13 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=sewr-app-wireguard
-PKG_VERSION:=0.1.6
+PKG_VERSION:=0.1.7
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
 
 SEWR_TITLE:=WireGuard on sewr
-SEWR_DEPENDS:=sewr (>=0.1.0), !sewr-web (<0.1.0), wireguard-tools (>=0)
+SEWR_DEPENDS:=sewr (>=0.1.0), !sewr-web (<0.3.1), wireguard-tools (>=0)
 define SEWR_DESCRIPTION
   WireGuard on sewr's Interfaces page: the wireguard protocol with its
   keys, peers and tunnels' state, a peer's .conf to export and a .conf

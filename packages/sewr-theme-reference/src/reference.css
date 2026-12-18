@@ -54,7 +54,9 @@
 /* the outer list (the groups) scrolls */
 .menu > ul { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-bottom: var(--rule); }
 .menu li > a { display: block; padding: .2ex var(--inset); text-decoration: none; }
-.search-open { align-self: flex-start; }
+.menu .search-open { display: block; width: 100%; padding: .2ex var(--inset); text-align: inherit; border-bottom: var(--rule); }
+/* the notices and the offline banner pad as the page does (base adds the card inset) */
+.offline, .notices { padding-inline: var(--pad); }
 /* the session: the theme on a row of its own, the user's name and Sign out below */
 .session { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .25rem; padding: .5rem var(--inset); color: var(--muted); }
 .session select { grid-column: 1 / -1; width: 100%; padding: .25rem .5rem; }

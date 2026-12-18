@@ -6,10 +6,10 @@ and talks to the router the same way: uhttpd's `/ubus`, with rpcd's logins
 and ACLs.
 
 ```sh
-npx sewr -k 192.168.1.1
+npx @sewr/tui -k 192.168.1.1
 ```
 
-or `npm install -g sewr`, then `sewr -k ROUTER`. Node 22.18 or later. The
+or `npm install -g @sewr/tui`, then `sewr -k ROUTER`. Node 22.18 or later. The
 package is one bundled file with nothing to install besides (undici, which
 only `-k` uses, is a second file beside it, loaded only then). It keeps
 its compiled code in the temp dir (Node's compile cache), for a quicker

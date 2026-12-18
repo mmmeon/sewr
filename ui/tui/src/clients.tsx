@@ -13,7 +13,7 @@ import { rowEntries, useExtras, withCells } from './extras.tsx';
 import { usePoll } from './hooks.ts';
 import { ItemsView } from './items.tsx';
 import { keyHint, usePageInput } from './keys.ts';
-import { Footer, Heading, More, Status, toneColor, type ViewProps } from './parts.tsx';
+import { Footer, Heading, More, Pending, Status, toneColor, type ViewProps } from './parts.tsx';
 import { Table } from './table.tsx';
 
 // the chart's rows at most, and at least (fewer: no chart)
@@ -23,11 +23,12 @@ const LIST_KEPT = 4;
 
 export function ClientsView(props: ViewProps) {
 	const { ubus, intervalMs, width, height, onExpired } = props;
-	const { data, error, refresh } = usePoll(() => new ClientsLoader(ubus), [ubus], onExpired, intervalMs);
+	const { data, error, refresh, stale } = usePoll(() => new ClientsLoader(ubus), [ubus], onExpired, intervalMs, { session: ubus, key: 'clients' });
 	const [history] = useState(() => new SignalHistory(intervalMs));
 	const [, setTick] = useState(0);
 	useEffect(() => {
-		if (!data) return;
+		// (not a cached poll: the chart is this visit's)
+		if (!data || stale) return;
 		history.add(data);
 		setTick(tv => tv + 1);
 	}, [data]);
@@ -41,7 +42,7 @@ export function ClientsView(props: ViewProps) {
 		}
 	});
 
-	if (!v) return <Status data={data} error={error} />;
+	if (!v) return error ? <Status data={data} error={error} /> : <Pending titles={[t('sewr.core.pages.title.wireless_clients', 'Wireless clients')]} />;
 	const chart = v.stations.status === 'ok' ? history.chart() : undefined;
 	// the chart: a line before it, its heading, note, time axis and legend, and
 	// its plot as tall as the rows the list leaves (it keeps four of its rows)
@@ -53,7 +54,7 @@ export function ClientsView(props: ViewProps) {
 
 	return (
 		<Box flexDirection="column">
-			<Status data={data} error={error} />
+			<Status data={data} error={error} stale={stale} />
 			<Heading title={t('sewr.core.pages.title.wireless_clients', 'Wireless clients')} section={v.stations}>
 				{({ rows, summary }) => (!rows.length ? <Text dimColor>{NO_CLIENTS()}</Text> : <>
 					<Text dimColor>{summary}</Text>

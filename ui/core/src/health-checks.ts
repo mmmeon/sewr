@@ -51,6 +51,7 @@ import { healthAccess } from './page-access.ts';
 import { shared } from './shared-load.ts';
 import { memoryLow } from './monitor.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { formatList } from './intl.ts';
 
 export interface HealthFix {
@@ -73,7 +74,7 @@ export interface HealthFinding extends Finding {
 // someone reaching the router from the zone may be missed, and an open
 // flow outlasts the change (fw4 accepts what's established first), so an
 // apply would confirm through it and cut them off after.
-export const GUEST_NO_FIX = () => t('sewr.core.health-checks.guest_no_fix', 'sewr can\'t be sure that no one, perhaps you, reaches the router from this zone in a way it can\'t see; set input on the Firewall page, where the apply rolls back if it cuts you off.');
+export const GUEST_NO_FIX = () => protect('state', t('sewr.core.health-checks.guest_no_fix', 'sewr can\'t be sure that no one, perhaps you, reaches the router from this zone in a way it can\'t see; set input on the Firewall page, where the apply rolls back if it cuts you off.'));
 
 // the configs read, as committed
 export const HEALTH_CONFIGS = ['network', 'dhcp', 'firewall', 'wireless', 'dropbear', 'uhttpd', 'system'];

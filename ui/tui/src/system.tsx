@@ -3,7 +3,7 @@
 // router (at once, asked first: core's useRestart and its words).
 
 import {
-	LED_SECTION, ledNote, reboot, rebootError, rebootNeeds, restartErrorText, restartingText, restartQuestion, type SettingsForm, STILL_UP_TEXT,
+	LED_SECTION, ledNote, reboot, rebootError, rebootNeeds, restartErrorText, restartingNowText, restartingText, restartQuestion, type SettingsForm, STILL_UP_TEXT,
 	type SystemContext, SYSTEM_LEFT_TO_LUCI, systemSettings,
 } from '@sewr/core';
 import { Text } from './ink-text.tsx';
@@ -31,7 +31,7 @@ function useSystemPage({ ubus, onExpired, changes, client }: ViewProps, { view, 
 		leds && <Text dimColor wrap="truncate">{leds}</Text>,
 		can && (phase === 'restarting'
 			? <Text color="yellow" wrap="truncate">{restartingText(client)}{stillUp ? ` ${STILL_UP_TEXT()}` : ''}</Text>
-			: <Text dimColor>{phase === 'sending' ? t('sewr.tui.system.restarting', 'Restarting{ellipsis}', { ellipsis: G.ellipsis }) : keyHint('b', `${t('sewr.tui.keys.hint.restart_the_router', 'restart the router')}${G.ellipsis}`)}</Text>),
+			: <Text dimColor>{phase === 'sending' ? restartingNowText(G.ellipsis) : keyHint('b', `${t('sewr.tui.keys.hint.restart_the_router', 'restart the router')}${G.ellipsis}`)}</Text>),
 		can && error && <Text color="red" wrap="truncate">{restartErrorText(error)}</Text>,
 	], tail: [{ key: 'luci', note: { text: SYSTEM_LEFT_TO_LUCI(), dim: true } }] };
 }

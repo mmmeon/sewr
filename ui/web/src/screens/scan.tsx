@@ -8,7 +8,7 @@ import {
 } from '@sewr/core';
 import { useContext, useEffect } from 'preact/hooks';
 import type { ScreenProps } from '../pages.ts';
-import { Dot, Heads, Loading, None } from '../parts.tsx';
+import { Dot, Heads, None, PagePending } from '../parts.tsx';
 import { Reachable, useController, useStore } from '../hooks.ts';
 import { t } from '@sewr/core';
 
@@ -32,7 +32,7 @@ export default function ScanScreen({ ubus, onExpired }: ScreenProps) {
 		return <main class="page"><p class="error" data-state="bad" role="alert">{scanLoadErrorText(loadError)}{' '}
 			<button class="link" onClick={() => void scan.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
 	}
-	if (!devices) return <main class="page"><Loading /></main>;
+	if (!devices) return <PagePending title={SCAN_WORDS.title} />;
 	return (
 		<main class="page">
 			<section class="card">

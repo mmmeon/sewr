@@ -15,25 +15,25 @@ import { formatList } from '../intl.ts';
 import { PageActions, type PageOn } from '../page-actions.ts';
 import { isSessionGone, type Ubus, UploadCancelled, uploadLimits } from '../client.ts';
 import { perLocale, t } from '../i18n.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 
 export const filesText = (n: number) => t('sewr.core.views.backup.file_count', '{count, plural, one {One file} other {# files}}', { count: n });
 
 // what an archive's entry is, after its path
-export const entryText = (f: ArchiveInfo['files'][number]) => (f.type === 'symlink' ? `→ ${f.target ?? '?'}` : f.type === 'directory' ? 'directory' : sizeText(f.size));
+export const entryText = (f: ArchiveInfo['files'][number]) => (f.type === 'symlink' ? `→ ${f.target ?? '?'}` : f.type === 'directory' ? t('sewr.core.views.backup.entry_directory', 'directory') : sizeText(f.size));
 
 export const BACKUP_WORDS = perLocale(() => ({
 	download: t('sewr.core.views.backup.download_a_backup', 'Download a backup'),
 	downloadButton: t('sewr.core.views.backup.download_backup', 'Download backup'),
 	making: t('sewr.core.views.backup.making_the_backup', 'Making the backup…'),
-	downloading: (n: number) => `Downloading… ${sizeText(n)}`,
+	downloading: (n: number) => t('sewr.core.views.backup.downloading_size', 'Downloading… {size}', { size: sizeText(n) }),
 	saving: t('sewr.core.common.saving', 'Saving…'),
 	restore: t('sewr.core.views.backup.restore_a_backup', 'Restore a backup'),
 	backupFile: t('sewr.core.views.backup.backup_file', 'Backup file'),
 	checkButton: t('sewr.core.common.upload_and_check', 'Upload and check'),
-	uploading: (n: number) => `Uploading… ${sizeText(n)}`,
+	uploading: (n: number) => t('sewr.core.views.backup.uploading_size', 'Uploading… {size}', { size: sizeText(n) }),
 	checking: t('sewr.core.common.checking', 'Checking…'),
 	restoreButton: t('sewr.core.views.backup.restore_button', 'Restore and restart…'),
 	restoring: t('sewr.core.views.backup.restoring_button', 'Restoring…'),
@@ -47,22 +47,24 @@ export const BACKUP_WORDS = perLocale(() => ({
 	packages: t('sewr.core.common.include_package_list', 'Include the package list'),
 }));
 
-export const DOWNLOAD_INTRO = () => sentences(aside('explain', t('sewr.core.views.backup.explain.download_intro', 'The router\'s settings as a .tar.gz (sysupgrade -b): the configuration files, plus the files listed under "Files kept" below.')), t('sewr.core.views.backup.backup_keep_private', 'It holds the password hashes, SSH and HTTPS keys and Wi-Fi passwords: keep it private.'));
-export const RESTORE_INTRO = () => sentences(aside('explain', t('sewr.core.views.backup.explain.restore_intro', 'Replaces the router\'s settings with a backup\'s and restarts the router.')), t('sewr.core.views.backup.restore_overwrites', 'The current settings are overwritten: download a backup of them first if you may want them back.'));
+export const DOWNLOAD_INTRO = () => sentences(aside('explain', t('sewr.core.views.backup.explain.download_intro', 'The router\'s settings as a .tar.gz (sysupgrade -b): the configuration files, plus the files listed under "Files kept" below.')), protect('warning', t('sewr.core.views.backup.backup_keep_private', 'It holds the password hashes, SSH and HTTPS keys and Wi-Fi passwords: keep it private.')));
+export const RESTORE_INTRO = () => sentences(aside('explain', t('sewr.core.views.backup.explain.restore_intro', 'Replaces the router\'s settings with a backup\'s and restarts the router.')), protect('warning', t('sewr.core.views.backup.restore_overwrites', 'The current settings are overwritten: download a backup of them first if you may want them back.')));
 export const RESTORE_FILE_HELP = () => aside('explain', t('sewr.core.views.backup.explain.restore_file_help', 'A .tar.gz made by sewr, LuCI or sysupgrade -b; at most 2 MiB. It\'s checked before anything is restored.'));
 export const KEEP_INTRO = () => aside('explain', t('sewr.core.views.backup.explain.keep_intro', 'Files and directories a backup (and a firmware upgrade that keeps settings) includes besides the configuration: /etc/sysupgrade.conf, one absolute path per line (globs like /etc/*.pem work), # for comments.'));
-export const KEEP_SAVED = () => t('sewr.core.views.backup.keep_saved', 'Saved: the next backup (and a firmware upgrade keeping settings) includes these files.');
+export const KEEP_SAVED = () => protect('state', t('sewr.core.views.backup.keep_saved', 'Saved: the next backup (and a firmware upgrade keeping settings) includes these files.'));
 export const keepTooLongText = () => t('sewr.core.common.field_too_long_kib', 'Too long (at most {kib} KiB)', { kib: KEEP_MAX / 1024 });
-export const RESET_INTRO = () => t('sewr.core.views.backup.reset_intro', 'Erases every setting and installed package and restarts the router as new: default address (usually 192.168.1.1), no root password, Wi-Fi off.');
-export const RESET_UNSUPPORTED = () => t('sewr.core.views.backup.reset_unsupported', 'This router can\'t be reset from here: its settings aren\'t on an overlay file system that can be erased (an ext4 image, or not a router). Reinstalling the firmware without keeping settings resets it.');
+export const RESET_INTRO = () => protect('warning', t('sewr.core.views.backup.reset_intro', 'Erases every setting and installed package and restarts the router as new: default address (usually 192.168.1.1), no root password, Wi-Fi off.'));
+export const RESET_UNSUPPORTED = () => sentences(
+	protect('state', t('sewr.core.views.backup.cant_reset_here', 'This router can\'t be reset from here: its settings aren\'t on an overlay file system that can be erased (an ext4 image, or not a router).')),
+	aside('advice', t('sewr.core.views.backup.advice.reinstall_resets', 'Reinstalling the firmware without keeping settings resets it.')));
 // the session may open the page (reset_info) but do none of what it offers
 export const BACKUP_READ_ONLY = () => t('sewr.core.views.backup.backup_read_only', 'Your account may open this page but not make, restore or reset a backup: making one is the private-sewr-secret-backup group\'s, restoring and resetting the sewr-backup group\'s write grant.');
 // whether the router can be reset, for a session that may only look
-export const resetStateText = (info: { supported: boolean }) => info.supported ? t('sewr.core.views.backup.this_router_can_be_reset', 'This router can be reset to its defaults from here.') : RESET_UNSUPPORTED();
+export const resetStateText = (info: { supported: boolean }) => info.supported ? protect('state', t('sewr.core.views.backup.this_router_can_be_reset', 'This router can be reset to its defaults from here.')) : RESET_UNSUPPORTED();
 // a backup with files outside /etc nothing on the router covers
-export const OUTSIDE_ETC = () => t('sewr.core.views.backup.outside_etc_asked', 'It has files outside /etc that Files kept doesn\'t list: restoring it here names them and asks first (sysupgrade -r restores them without asking).');
+export const OUTSIDE_ETC = () => protect('warning', t('sewr.core.views.backup.outside_etc_asked', 'It has files outside /etc that Files kept doesn\'t list: restoring it here names them and asks first (sysupgrade -r restores them without asking).'));
 // a backup with other entries the router won't restore
-export const REFUSED_ENTRIES = () => t('sewr.core.views.backup.refused_entries', 'It has entries this router won\'t restore (below): restoring it here is refused; sysupgrade -r over SSH can restore it as it is.');
+export const REFUSED_ENTRIES = () => protect('warning', t('sewr.core.views.backup.refused_entries', 'It has entries this router won\'t restore (below): restoring it here is refused; sysupgrade -r over SSH can restore it as it is.'));
 // what's said of a downloaded backup's refused entries, or undefined
 export const downloadNotice = (info: ArchiveInfo) => info.rejected.length ? REFUSED_ENTRIES()
 	: info.outside.length ? OUTSIDE_ETC() : undefined;
@@ -83,17 +85,17 @@ export function outsideText(outside: readonly OutsideFile[]): string {
 	const replaced = outside.filter(o => o.exists), owned = outside.filter(o => o.package);
 	const packages = [...new Set(owned.map(o => o.package!))];
 	return [
-		t('sewr.core.views.backup.outside_not_listed', '{count, plural, one {Outside /etc, not in Files kept: {paths}. sysupgrade -r restores such a file too; restoring here writes it once you confirm.} other {Outside /etc, not in Files kept: {paths}. sysupgrade -r restores such files too; restoring here writes them once you confirm.}}',
-			{ count: outside.length, paths: pathsText(outside.map(o => o.path)) }),
-		...(replaced.length ? [t('sewr.core.views.backup.outside_replaces', '{count, plural, one {One of them replaces a file the router has now.} other {# of them replace files the router has now.}}', { count: replaced.length })] : []),
-		...(packages.length ? [t('sewr.core.views.backup.outside_packages', '{count, plural, one {It is a file of an installed package ({packages}): restoring puts the backup\'s copy over the package\'s, and a later upgrade of the package puts its own back.} other {{all, select, yes {All are files of installed packages} other {Some are files of installed packages}} ({packages}): restoring puts the backup\'s copies over the packages\', and a later upgrade of a package puts its own back.}}',
-			{ count: outside.length, all: owned.length === outside.length ? 'yes' : 'no', packages: formatList(packages) })] : []),
+		protect('warning', t('sewr.core.views.backup.outside_not_listed', '{count, plural, one {Outside /etc, not in Files kept: {paths}. sysupgrade -r restores such a file too; restoring here writes it once you confirm.} other {Outside /etc, not in Files kept: {paths}. sysupgrade -r restores such files too; restoring here writes them once you confirm.}}',
+			{ count: outside.length, paths: pathsText(outside.map(o => o.path)) })),
+		...(replaced.length ? [protect('warning', t('sewr.core.views.backup.outside_replaces', '{count, plural, one {One of them replaces a file the router has now.} other {# of them replace files the router has now.}}', { count: replaced.length }))] : []),
+		...(packages.length ? [protect('warning', t('sewr.core.views.backup.outside_packages', '{count, plural, one {It is a file of an installed package ({packages}): restoring puts the backup\'s copy over the package\'s, and a later upgrade of the package puts its own back.} other {{all, select, yes {All are files of installed packages} other {Some are files of installed packages}} ({packages}): restoring puts the backup\'s copies over the packages\', and a later upgrade of a package puts its own back.}}',
+			{ count: outside.length, all: owned.length === outside.length ? 'yes' : 'no', packages: formatList(packages) }))] : []),
 	].join(' ');
 }
 
 // the files outside /etc nothing covers, as the check lists them: what's
 // said above the list, and each one's path and what restoring it does
-export const outsideListText = (n: number) => t('sewr.core.views.backup.outside_list', '{count, plural, one {Outside /etc and not in Files kept (sysupgrade -r restores such a file too; restoring here writes it once you confirm):} other {Outside /etc and not in Files kept (sysupgrade -r restores such files too; restoring here writes them once you confirm):}}', { count: n });
+export const outsideListText = (n: number) => protect('warning', t('sewr.core.views.backup.outside_list', '{count, plural, one {Outside /etc and not in Files kept (sysupgrade -r restores such a file too; restoring here writes it once you confirm):} other {Outside /etc and not in Files kept (sysupgrade -r restores such files too; restoring here writes them once you confirm):}}', { count: n }));
 export const outsideRows = (outside: readonly OutsideFile[]) => outside.map(o => ({
 	key: o.path,
 	path: `/${o.path.replace(/^\.\//, '')}`,
@@ -102,7 +104,7 @@ export const outsideRows = (outside: readonly OutsideFile[]) => outside.map(o =>
 }));
 
 export const savedText = (name: string, b: Backup) =>
-	t('sewr.core.views.backup.saved_files', '{count, plural, one {Saved {name} ({size}, # file).} other {Saved {name} ({size}, # files).}}', { count: b.info.files.length, name, size: sizeText(b.info.size) });
+	protect('state', t('sewr.core.views.backup.saved_files', '{count, plural, one {Saved {name} ({size}, # file).} other {Saved {name} ({size}, # files).}}', { count: b.info.files.length, name, size: sizeText(b.info.size) }));
 
 // a checked archive in a sentence (name: the file's)
 export function checkedText(name: string, info: ArchiveInfo): { text: string; bad: boolean } {
@@ -112,7 +114,7 @@ export function checkedText(name: string, info: ArchiveInfo): { text: string; ba
 		: { text: `${(info.outside.length ? t('sewr.core.views.backup.files_some_not_kept_listed', '{name} ({size}): {count, plural, one {# file} other {# files}}, {outside, plural, one {# of them is} other {# of them are}} outside /etc and not in Files kept (listed below).', { name, size: sizeText(info.size), count: info.files.length, outside: info.outside.length })
 			: info.kept.length ? t('sewr.core.views.backup.files_some_outside', '{name} ({size}): {count, plural, one {# file} other {# files}}, {outside, plural, one {# of them is} other {# of them are}} outside /etc, {kept_by}.', { name, size: sizeText(info.size), count: info.files.length, outside: info.kept.length, kept_by: KEPT_BY() })
 			: t('sewr.core.views.backup.files', '{name} ({size}): {count, plural, one {# file, which is} other {# files, all}} under /etc.', { name, size: sizeText(info.size), count: info.files.length }))} `
-			+ t('sewr.core.views.backup.restoring_writes_them_over_the', 'Restoring writes them over the router\'s and restarts it.'), bad: false };
+			+ protect('warning', t('sewr.core.views.backup.restoring_writes_them_over_the', 'Restoring writes them over the router\'s and restarts it.')), bad: false };
 }
 
 // the page while the router restarts after a restore or a reset
@@ -134,7 +136,7 @@ export function confirmNameText(hostname: string | undefined, failed?: NameFaile
 	if (failed?.denied) return { error: t('sewr.core.views.backup.can_t_confirm_without_the', 'Can\'t confirm without the router\'s name: {not_allowed}', { not_allowed: NOT_ALLOWED() }) };
 	if (failed) return { error: t('sewr.core.views.backup.cant_confirm_without_the', 'Can\'t confirm without the router\'s name: {error}', { error: failed.error }) };
 	if (hostname === '') return { error: t('sewr.core.views.backup.cant_confirm_without_the_routers', 'Can\'t confirm without the router\'s name, which couldn\'t be read.') };
-	return { label: t('sewr.core.common.type_router_name', 'Type the router\'s name, {name}, to confirm', { name: hostname ?? '…' }) };
+	return { label: protect('confirm', t('sewr.core.common.type_router_name', 'Type the router\'s name, {name}, to confirm', { name: hostname ?? '…' })) };
 }
 
 // the name as typed is the router's (and the router gave one)

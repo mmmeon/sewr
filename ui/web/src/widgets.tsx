@@ -4,7 +4,7 @@
 // say is core's (views/plugin-page.ts); everything is text, and the QR
 // code numbers (qr-code.tsx).
 
-import { type Block, downloadView, fileView, jobLogView, type PluginPageData, qrOf, type Row, t, UPLOAD_BLOCK_WORDS, type UploadFile, uploadView } from '@sewr/core';
+import { type Block, downloadView, fileView, jobLogView, type PluginPageData, protect, qrOf, type Row, t, UPLOAD_BLOCK_WORDS, type UploadFile, uploadView } from '@sewr/core';
 import { useId, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { ConfirmBox, useConfirm } from './confirm.tsx';
@@ -54,7 +54,7 @@ export function DownloadBlock({ block: b, d }: { block: Extract<Block, { type: '
 		if (!f) return;
 		saveFile(f.name, f.bytes);
 		// not kept: what's said of it stays
-		d.closeDownload(b, { text: t('sewr.web.widgets.saved_as', 'Saved as {name}.', { name: f.name }) + (f.notes.length ? ` ${f.notes.join(' ')}` : '') });
+		d.closeDownload(b, { text: protect('state', t('sewr.web.widgets.saved_as', 'Saved as {name}.', { name: f.name })) + (f.notes.length ? ` ${f.notes.join(' ')}` : '') });
 	};
 	return (
 		<Titled title={b.title}>

@@ -9,17 +9,17 @@ import {
 } from '../cron.ts';
 import { PageActions, type PageOn } from '../page-actions.ts';
 import { type Ubus } from '../client.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { around } from './common.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 // what the page is about: before, the part to stress, after
 // the same for a user's crontab: before, the part to stress, after
 export const cronNote = (user: string): readonly [string, string, string] => (user === 'root'
-	? around(as => sentences(aside('explain', t('sewr.core.views.cron.explain.note_root', 'Commands cron runs on a schedule, {as} (root\'s crontab, /etc/crontabs/root).', { as })), t('sewr.core.views.cron.trust_root', 'A task can do anything root can: only add commands you trust. Changes take effect at once (cron restarts).')), t('sewr.core.common.as_root', 'as root'))
-	: around(as => sentences(aside('explain', t('sewr.core.views.cron.explain.note_user', 'Commands cron runs on a schedule, {as} ({user}\'s crontab, /etc/crontabs/{user}).', { as, user })), t('sewr.core.views.cron.trust_user', 'A task can do anything {user} can, through /bin/sh whatever that user\'s shell is: only add commands you trust. Changes take effect at once (cron restarts).', { user })), t('sewr.core.views.cron.as_user', 'as {user}', { user })));
-export const CRON_NOTE = perLocale(() => cronNote('root'));
+	? around(as => sentences(aside('explain', t('sewr.core.views.cron.explain.note_root', 'Commands cron runs on a schedule, {as} (root\'s crontab, /etc/crontabs/root).', { as })), protect('warning', t('sewr.core.views.cron.trust_root', 'A task can do anything root can: only add commands you trust. Changes take effect at once (cron restarts).'))), t('sewr.core.common.as_root', 'as root'))
+	: around(as => sentences(aside('explain', t('sewr.core.views.cron.explain.note_user', 'Commands cron runs on a schedule, {as} ({user}\'s crontab, /etc/crontabs/{user}).', { as, user })), protect('warning', t('sewr.core.views.cron.trust_user', 'A task can do anything {user} can, through /bin/sh whatever that user\'s shell is: only add commands you trust. Changes take effect at once (cron restarts).', { user }))), t('sewr.core.views.cron.as_user', 'as {user}', { user })));
+export const CRON_NOTE = perLocaleList(() => cronNote('root'));
 export const CRON_USER_LABEL = () => t('sewr.core.views.cron.cron_user_label', 'Crontab of');
 // a user as the choice shows it
 // (OpenWrt's logd has uid 0: its tasks would run as root)
@@ -27,11 +27,11 @@ export const cronUserLabel = (u: CronUser) => (u.uid === undefined ? t('sewr.cor
 	: t('sewr.core.views.cron.user_label', '{root, select, yes {{crontab, select, yes {{name} (uid 0: runs as root)} other {{name} (uid 0: runs as root) (no crontab yet)}}} other {{crontab, select, yes {{name}} other {{name} (no crontab yet)}}}}', { name: u.name, root: u.uid === 0 && u.name !== 'root' ? 'yes' : 'no', crontab: u.crontab ? 'yes' : 'no' }));
 export const cronUsersErrorText = (error: string) => t('sewr.core.views.cron.can_t_list_the_users', 'Can\'t list the users, so only root\'s crontab is shown: {error}', { error });
 export const NO_TASKS = () => t('sewr.core.views.cron.no_tasks', 'No scheduled tasks.');
-export const CRON_RULES = () => t('sewr.core.views.cron.cron_rules', 'Busybox crond: no @reboot or other @ times, no variables (PATH, MAILTO) and no # in a command; a % is passed as it is. Times are the router\'s (System page: time zone).');
+export const CRON_RULES = () => aside('explain', t('sewr.core.views.cron.explain.cron_rules', 'Busybox crond: no @reboot or other @ times, no variables (PATH, MAILTO) and no # in a command; a % is passed as it is. Times are the router\'s (System page: time zone).'));
 export const cronLoadErrorText = (error: string) => t('sewr.core.views.cron.can_t_read_the_crontab', 'Can\'t read the crontab: {error}', { error });
 export const CRON_COMMAND_HELP = () => aside('explain', t('sewr.core.views.cron.explain.cron_command_help', 'Run by /bin/sh as root; output is discarded unless redirected (> /tmp/x.log 2>&1).'));
 export const CRON_COMMAND_PLACEHOLDER = () => '/usr/bin/some-script --quiet';
-export const CRON_STEPS_HELP = () => aside('explain', t('sewr.core.views.cron.explain.cron_steps_help', '* is every; 1-5 a range, */15 a step, 1,15 a list.'));
+export const CRON_STEPS_HELP = () => aside('hint', t('sewr.core.views.cron.hint.cron_steps_help', '* is every; 1-5 a range, */15 a step, 1,15 a list.'));
 export const REMOVE_TASK = { get label() { return t('sewr.core.views.cron.remove_task.label', 'Remove task'); }, get ask() { return t('sewr.core.views.cron.remove_task.ask', 'Remove this task?'); }, get detail() { return t('sewr.core.views.cron.remove_task.detail', 'Cron stops running it at once. ("Turn off" keeps it in the file, commented out.)'); } };
 export const CRON_WORDS = {
 	get newTask() { return t('sewr.core.views.cron.cron_words.new_task', 'New task'); }, get editTask() { return t('sewr.core.views.cron.cron_words.edit_task', 'Edit task'); }, get schedule() { return t('sewr.core.views.cron.cron_words.schedule', 'Schedule'); }, get command() { return t('sewr.core.views.cron.cron_words.command', 'Command'); }, get addTask() { return t('sewr.core.views.cron.cron_words.add_task', 'Add task'); }, get saveTask() { return t('sewr.core.views.cron.cron_words.save_task', 'Save task'); },
@@ -42,7 +42,7 @@ export const toggleTaskLabel = (e: Pick<CronEntry, 'enabled'>) => (e.enabled ? t
 // a new task's schedule, until one's chosen
 export const NEW_TASK_FIELDS = ['0', '4', '*', '*', '*'];
 
-export const CRON_PRESETS: [string, string[]][] = perLocale((): [string, string[]][] => ([
+export const CRON_PRESETS: [string, string[]][] = perLocaleList((): [string, string[]][] => ([
 	[t('sewr.core.views.cron.every_5_minutes', 'Every 5 minutes'), ['*/5', '*', '*', '*', '*']],
 	[t('sewr.core.views.cron.every_hour', 'Every hour'), ['0', '*', '*', '*', '*']],
 	[t('sewr.core.views.cron.preset_daily', 'Daily at 04:00'), ['0', '4', '*', '*', '*']],
@@ -200,8 +200,8 @@ export class CronTasks extends PageActions<State> {
 		this.#draft(() => ({ tried: true }));
 		if (cronDraftView(d.fields, d.command, true).bad) return false;
 		const ok = d.at === 'new'
-			? await this.#write((l, ids) => [[...l, cronEntry(d.fields, d.command, true)], [...ids, this.#id()]], t('sewr.core.views.cron.task_added', 'Task added.'))
-			: await this.#write(this.#replace(d.at, e => cronEntry(d.fields, d.command, e.enabled)), t('sewr.core.views.cron.task_saved', 'Task saved.'));
+			? await this.#write((l, ids) => [[...l, cronEntry(d.fields, d.command, true)], [...ids, this.#id()]], protect('state', t('sewr.core.views.cron.task_added', 'Task added.')))
+			: await this.#write(this.#replace(d.at, e => cronEntry(d.fields, d.command, e.enabled)), protect('state', t('sewr.core.views.cron.task_saved', 'Task saved.')));
 		if (ok) this.set({ draft: undefined });
 		return ok;
 	}
@@ -215,10 +215,10 @@ export class CronTasks extends PageActions<State> {
 
 	toggle = (id: string) => {
 		const e = this.tasks().find(tv => tv.id === id)?.entry;
-		return this.#write(this.#replace(id, x => cronEntry(x.fields, x.command, !x.enabled)), e?.enabled ? t('sewr.core.views.cron.task_switched_off', 'Task switched off.') : t('sewr.core.views.cron.task_switched_on', 'Task switched on.'));
+		return this.#write(this.#replace(id, x => cronEntry(x.fields, x.command, !x.enabled)), e?.enabled ? protect('state', t('sewr.core.views.cron.task_switched_off', 'Task switched off.')) : protect('state', t('sewr.core.views.cron.task_switched_on', 'Task switched on.')));
 	};
 
-	remove = (id: string) => this.#write(this.#replace(id), t('sewr.core.views.cron.task_removed', 'Task removed.'));
+	remove = (id: string) => this.#write(this.#replace(id), protect('state', t('sewr.core.views.cron.task_removed', 'Task removed.')));
 
 	// ids for lines loaded: a line the crontab had (the same text) keeps its
 	// id, in order; the others get new ones
@@ -253,7 +253,7 @@ export class CronTasks extends PageActions<State> {
 			this.set({
 				...(had && !had.crontab ? { users: this.state.users!.map(u => (u === had ? { ...u, crontab: true } : u)) } : {}),
 				tab: r.crontab, ids, busy: false,
-				result: { ok: true, text: r.restarted ? done : t('sewr.core.views.cron.cron_didn_t_restart_so', '{done} Cron didn\'t restart, so it runs the old list until it does (Startup page: restart cron).', { done }) },
+				result: { ok: true, text: r.restarted ? done : sentences(done, protect('warning', t('sewr.core.views.cron.cron_didnt_restart', 'Cron didn\'t restart, so it runs the old list until it does (Startup page: restart cron).'))) },
 			});
 		}, e => {
 			failed = true;

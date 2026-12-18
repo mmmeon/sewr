@@ -11,7 +11,7 @@
 import { isSessionGone, type Json, type Ubus, UbusError, UbusStatus } from './client.ts';
 import type { NoticeInput, Notices } from './notices.ts';
 import { perLocale, t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 
 // --- what sewr notices says
 
@@ -109,22 +109,22 @@ const ID = UPDATE_NOTICE_IDS;
 export const UPGRADE_LISTS_FRESH_S = 24 * 3600;
 
 export const UPDATE_WORDS = perLocale(() => ({
-	upgrades: (n: number) => t('sewr.core.update-notices.package_upgrades_available', '{count, plural, one {# package upgrade available.} other {# package upgrades available.}}', { count: n }),
-	upgradesDetail: t('sewr.core.update-notices.upgrade_all_opens_packages_and', 'Upgrade all opens Packages and asks there first.'),
-	firmware: (v: string) => t('sewr.core.update-notices.new_firmware_available', 'New firmware {version} available.', { version: v }),
-	series: (v: string) => t('sewr.core.update-notices.new_firmware_release_series', 'New firmware release series: {series}.', { series: v }),
-	seriesDetail: t('sewr.core.update-notices.a_newer_series_has_this', 'A newer series has this board. Moving to it is a bigger step than an upgrade within the series: read its release notes first.'),
-	blocked: (v: string) => t('sewr.core.update-notices.firmware_owut_s_checks_would', 'Firmware {version}: owut\'s checks would block the upgrade.', { version: v }),
-	blockedDetail: (missing: string[]) => t('sewr.core.update-notices.installed_package_has_no_build', '{count, plural, one {# installed package has no build in it: {names}. Remove it, or wait for the builds.} other {# installed packages have no build in it: {names}. Remove them, or wait for the builds.}}', { count: missing.length, names: `${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ', …' : ''}` }),
+	upgrades: (n: number) => protect('state', t('sewr.core.update-notices.package_upgrades_available', '{count, plural, one {# package upgrade available.} other {# package upgrades available.}}', { count: n })),
+	upgradesDetail: aside('explain', t('sewr.core.update-notices.explain.upgrade_all_opens_packages_and', 'Upgrade all opens Packages and asks there first.')),
+	firmware: (v: string) => protect('state', t('sewr.core.update-notices.new_firmware_available', 'New firmware {version} available.', { version: v })),
+	series: (v: string) => protect('state', t('sewr.core.update-notices.new_firmware_release_series', 'New firmware release series: {series}.', { series: v })),
+	seriesDetail: aside('advice', t('sewr.core.update-notices.advice.a_newer_series_has_this', 'A newer series has this board. Moving to it is a bigger step than an upgrade within the series: read its release notes first.')),
+	blocked: (v: string) => protect('warning', t('sewr.core.update-notices.firmware_owut_s_checks_would', 'Firmware {version}: owut\'s checks would block the upgrade.', { version: v })),
+	blockedDetail: (missing: string[]) => protect('warning', t('sewr.core.update-notices.installed_package_has_no_build', '{count, plural, one {# installed package has no build in it: {names}. Remove it, or wait for the builds.} other {# installed packages have no build in it: {names}. Remove them, or wait for the builds.}}', { count: missing.length, names: `${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ', …' : ''}` })),
 	notes: (url: string) => t('sewr.core.update-notices.release_notes', 'Release notes: {url}', { url }),
-	failed: (why: string) => t('sewr.core.update-notices.firmware_check_failing', 'Firmware check failing: {why}', { why }),
-	failedDetail: t('sewr.core.update-notices.the_daily_check_by_owut', 'The daily check by owut hasn\'t worked for a few days: what the Firmware notices say may be out of date. The router\'s log has each failure (sewr-owut).'),
-	stale: (days: number) => t('sewr.core.update-notices.firmware_check_hasn_t_run', 'Firmware check hasn\'t run for {days} days.', { days }),
-	staleDetail: t('sewr.core.update-notices.its_cron_line_may_be', 'Its cron line may be gone (reinstall sewr-app-owut), or each run skipped: the router\'s log says (sewr-owut).'),
+	failed: (why: string) => protect('warning', t('sewr.core.update-notices.firmware_check_failing', 'Firmware check failing: {why}', { why })),
+	failedDetail: protect('warning', t('sewr.core.update-notices.the_daily_check_by_owut', 'The daily check by owut hasn\'t worked for a few days: what the Firmware notices say may be out of date. The router\'s log has each failure (sewr-owut).')),
+	stale: (days: number) => protect('warning', t('sewr.core.update-notices.firmware_check_hasn_t_run', 'Firmware check hasn\'t run for {days} days.', { days })),
+	staleDetail: protect('warning', t('sewr.core.update-notices.its_cron_line_may_be', 'Its cron line may be gone (reinstall sewr-app-owut), or each run skipped: the router\'s log says (sewr-owut).')),
 	upgrade: t('sewr.core.common.upgrade_ellipsis', 'Upgrade…'),
-	optIn: t('sewr.core.update-notices.check_for_new_firmware', 'Check for new firmware?'),
-	optInDetail: t('sewr.core.update-notices.the_router_would_ask_openwrt', 'The router would ask OpenWrt\'s servers once a day (owut, at low priority) whether a newer release has this board, and say so here. LuCI\'s attendedsysupgrade asks the same, and shares the setting.'),
-	optInFailed: t('sewr.core.update-notices.couldn_t_save_the_setting', 'Couldn\'t save the setting: try again.'),
+	optIn: protect('confirm', t('sewr.core.update-notices.check_for_new_firmware', 'Check for new firmware?')),
+	optInDetail: protect('confirm', t('sewr.core.update-notices.the_router_would_ask_openwrt', 'The router would ask OpenWrt\'s servers once a day (owut, at low priority) whether a newer release has this board, and say so here. LuCI\'s attendedsysupgrade asks the same, and shares the setting.')),
+	optInFailed: protect('error', t('sewr.core.update-notices.couldn_t_save_the_setting', 'Couldn\'t save the setting: try again.')),
 }));
 const W = UPDATE_WORDS;
 
@@ -193,7 +193,7 @@ export function firmwareNotices(fw: FirmwarePart | null | undefined, optIn: bool
 	if (!fw) return out;
 	if (fw.enabled === null && optIn) out.push({
 		id: ID.optIn, tone: 'info', title: W.optIn, detail: W.optInDetail,
-		actions: [{ label: t('sewr.core.update-notices.yes', 'Yes'), run: 'yes' }, { label: t('sewr.core.update-notices.no', 'No'), run: 'no' }],
+		actions: [{ label: protect('confirm', t('sewr.core.update-notices.yes', 'Yes')), run: 'yes' }, { label: protect('confirm', t('sewr.core.update-notices.no', 'No')), run: 'no' }],
 	});
 	const c = fw.check;
 	if (!fw.enabled || !c) return out;
@@ -240,15 +240,15 @@ export const setFirmwareCheck = (ubus: Ubus, on: boolean) => ubus.call<Json>('ow
 export const FIRMWARE_CHECK_WORDS = {
 	get title() { return t('sewr.core.update-notices.firmware_check_words.title', 'Firmware check'); },
 	get about() { return aside('explain', t('sewr.core.update-notices.firmware_check_words.explain.about', 'For the whole router: once a day it asks OpenWrt\'s servers (owut, at low priority) whether a newer release has this board, and the notices say so. LuCI\'s attendedsysupgrade shares the setting.')); },
-	get on() { return t('sewr.core.update-notices.firmware_check_words.on', 'On: the router checks once a day.'); },
-	get off() { return t('sewr.core.update-notices.firmware_check_words.off', 'Off: the router doesn\'t check.'); },
-	get unset() { return t('sewr.core.update-notices.firmware_check_words.unset', 'Not set yet: the router doesn\'t check.'); },
+	get on() { return protect('state', t('sewr.core.update-notices.firmware_check_words.on', 'On: the router checks once a day.')); },
+	get off() { return protect('state', t('sewr.core.update-notices.firmware_check_words.off', 'Off: the router doesn\'t check.')); },
+	get unset() { return protect('state', t('sewr.core.update-notices.firmware_check_words.unset', 'Not set yet: the router doesn\'t check.')); },
 	get turnOn() { return t('sewr.core.common.turn_on', 'Turn on'); },
 	get turnOff() { return t('sewr.core.common.turn_off', 'Turn off'); },
-	get turnedOn() { return t('sewr.core.update-notices.firmware_check_words.turned_on', 'Turned on: the first check has started.'); },
-	get turnedOnLater() { return t('sewr.core.update-notices.firmware_check_words.turned_on_later', 'Turned on: the first check runs with the daily one.'); },
-	get turnedOff() { return t('sewr.core.update-notices.firmware_check_words.turned_off', 'Turned off.'); },
-	get unsupported() { return t('sewr.core.update-notices.firmware_check_words.unsupported', 'The router can\'t run the check (owut or its tools are missing): nothing was changed.'); },
+	get turnedOn() { return protect('state', t('sewr.core.update-notices.firmware_check_words.turned_on', 'Turned on: the first check has started.')); },
+	get turnedOnLater() { return protect('state', t('sewr.core.update-notices.firmware_check_words.turned_on_later', 'Turned on: the first check runs with the daily one.')); },
+	get turnedOff() { return protect('state', t('sewr.core.update-notices.firmware_check_words.turned_off', 'Turned off.')); },
+	get unsupported() { return protect('error', t('sewr.core.update-notices.firmware_check_words.unsupported', 'The router can\'t run the check (owut or its tools are missing): nothing was changed.')); },
 };
 
 // what sewr settings says of the daily check (enabled: owut-sewr status's),

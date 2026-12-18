@@ -25,10 +25,10 @@ import type { FocusSpec } from '../search.ts';
 import type { SettingsForm } from '../settings-form.ts';
 import { type Ubus } from '../client.ts';
 import type { Client } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { formatDate, formatList } from '../intl.ts';
 import { around } from './common.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 // The page's tab for a search result's place (search.ts's focus): the
@@ -44,7 +44,7 @@ export function adminTabOf(f: FocusSpec): AdminTab | undefined {
 
 export const PASSWORD_TITLE = () => t('sewr.core.views.admin.password_title', 'Router password');
 // what it is: before, whose (to stress), after
-export const PASSWORD_NOTE = perLocale(() => around(user => sentences(aside('explain', t('sewr.core.views.admin.explain.password_note', 'The password of {user}, for signing in here, in LuCI and over SSH.', { user })), t('sewr.core.views.admin.root_password_at_once', 'It changes at once (it isn\'t staged, and nothing undoes it); signed-in sessions stay.')), 'root'));
+export const PASSWORD_NOTE = perLocaleList(() => around(user => sentences(aside('explain', t('sewr.core.views.admin.explain.password_note', 'The password of {user}, for signing in here, in LuCI and over SSH.', { user })), protect('warning', t('sewr.core.views.admin.root_password_at_once', 'It changes at once (it isn\'t staged, and nothing undoes it); signed-in sessions stay.'))), 'root'));
 export const PASSWORD_LABELS = { get password() { return t('sewr.core.common.new_password', 'New password'); }, get again() { return t('sewr.core.common.new_password_again', 'New password again'); }, get set() { return t('sewr.core.views.admin.password_labels.set', 'Set password'); }, get setting() { return t('sewr.core.views.admin.password_labels.setting', 'Setting…'); }, get show() { return t('sewr.core.views.admin.password_labels.show', 'Show the passwords'); } };
 
 // the errors to show: the password's once typed, the repetition's once
@@ -91,8 +91,10 @@ export class PasswordChange extends PageActions<PasswordState> {
 // --- other users' passwords
 
 export const USERS_TITLE = () => t('sewr.core.views.admin.users_title', 'Other users');
-export const USERS_NOTE = () => sentences(aside('explain', t('sewr.core.views.admin.explain.users_note', 'The router\'s users besides root (/etc/passwd). A password here is for SSH (with a login shell), for an rpcd login that uses this user\'s password ($p$), and for the web server\'s HTTP authentication.')), t('sewr.core.views.admin.password_changes_at_once', 'It changes at once (it isn\'t staged).'), aside('explain', t('sewr.core.views.admin.explain.system_accounts_no_password', 'System accounts, which daemons run as, keep no password.')));
-export const NO_USERS = () => t('sewr.core.views.admin.no_users', 'No users besides root and the system accounts. Add one by hand first (useradd, from shadow-useradd), with a uid from 1000, to give it a password here.');
+export const USERS_NOTE = () => sentences(aside('explain', t('sewr.core.views.admin.explain.users_note', 'The router\'s users besides root (/etc/passwd). A password here is for SSH (with a login shell), for an rpcd login that uses this user\'s password ($p$), and for the web server\'s HTTP authentication.')), protect('warning', t('sewr.core.views.admin.password_changes_at_once', 'It changes at once (it isn\'t staged).')), aside('explain', t('sewr.core.views.admin.explain.system_accounts_no_password', 'System accounts, which daemons run as, keep no password.')));
+export const NO_USERS = () => sentences(
+	protect('state', t('sewr.core.views.admin.no_other_users', 'No users besides root and the system accounts.')),
+	aside('advice', t('sewr.core.views.admin.advice.add_user_by_hand', 'Add one by hand first (useradd, from shadow-useradd), with a uid from 1000, to give it a password here.')));
 export const USER_WORDS = {
 	get set() { return t('sewr.core.views.admin.user_words.set', 'Set password'); }, get lock() { return t('sewr.core.views.admin.user_words.lock_button', 'Lock…'); },
 	get save() { return t('sewr.core.views.admin.user_words.save_button', 'Save password…'); }, get cancel() { return t('sewr.core.common.cancel', 'Cancel'); },
@@ -260,9 +262,9 @@ export class SystemUsersList extends PageActions<UsersState> {
 // --- SSH keys
 
 export const KEYS_TITLE = () => t('sewr.core.views.admin.keys_title', 'SSH keys');
-export const KEYS_NOTE = () => sentences(aside('explain', t('sewr.core.views.admin.explain.keys_note', 'Public keys that may sign in as root over SSH (dropbear\'s authorized_keys).')), t('sewr.core.views.admin.keys_take_effect_at_once', 'Adding and removing take effect at once.'));
+export const KEYS_NOTE = () => sentences(aside('explain', t('sewr.core.views.admin.explain.keys_note', 'Public keys that may sign in as root over SSH (dropbear\'s authorized_keys).')), protect('warning', t('sewr.core.views.admin.keys_take_effect_at_once', 'Adding and removing take effect at once.')));
 export const OPENSSH_KEYS_TITLE = () => t('sewr.core.views.admin.openssh_keys_title', 'SSH keys for OpenSSH');
-export const OPENSSH_KEYS_NOTE = () => sentences(aside('explain', t('sewr.core.views.admin.explain.openssh_keys_note', 'Public keys that may sign in as root through OpenSSH\'s server (root\'s ~/.ssh/authorized_keys), which takes options dropbear doesn\'t (from=, environment=, expiry-time= …).')), t('sewr.core.views.admin.keys_take_effect_at_once', 'Adding and removing take effect at once.'));
+export const OPENSSH_KEYS_NOTE = () => sentences(aside('explain', t('sewr.core.views.admin.explain.openssh_keys_note', 'Public keys that may sign in as root through OpenSSH\'s server (root\'s ~/.ssh/authorized_keys), which takes options dropbear doesn\'t (from=, environment=, expiry-time= …).')), protect('warning', t('sewr.core.views.admin.keys_take_effect_at_once', 'Adding and removing take effect at once.')));
 export const keysNote = (server: SshServer = 'dropbear') => (server === 'openssh' ? OPENSSH_KEYS_NOTE() : KEYS_NOTE());
 export const keysTitle = (server: SshServer = 'dropbear') => (server === 'openssh' ? OPENSSH_KEYS_TITLE() : KEYS_TITLE());
 export const NO_KEYS = () => t('sewr.core.views.admin.no_keys', 'No keys: SSH takes only passwords.');
@@ -272,7 +274,7 @@ export const opensshKeysOffered = (dropbear: AuthorizedKeys | undefined) => !!dr
 export const NO_COMMENT = () => t('sewr.core.views.admin.no_comment', '(no comment)');
 export const KEY_LABEL = () => t('sewr.core.views.admin.key_label', 'Add a public key');
 export const KEY_HELP = () => aside('explain', t('sewr.core.views.admin.explain.key_help', 'The line of a .pub file (e.g. ~/.ssh/id_ed25519.pub), one key at a time, without options (set them on the key once it\'s added).'));
-export const KEY_PLACEHOLDER = () => t('sewr.core.views.admin.key_placeholder', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA… you@laptop');
+export const KEY_PLACEHOLDER = () => aside('example', t('sewr.core.views.admin.example.key_placeholder', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA… you@laptop'));
 export const KEY_WORDS = { get add() { return t('sewr.core.views.admin.key_words.add', 'Add key'); }, get remove() { return t('sewr.core.common.remove', 'Remove'); } };
 export const keysLoadErrorText = (error: string) => t('sewr.core.views.admin.can_t_read_the_keys', 'Can\'t read the keys: {error}', { error });
 export const keyTypeLabel = (k: Pick<AuthorizedKey, 'type' | 'bits'>) => `${KEY_TYPES[k.type] ?? k.type}${k.bits ? ` ${k.bits}` : ''}`;
@@ -351,6 +353,8 @@ const lines = (s: string) => s.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
 // the draft's options as they'd be written
 const draftOptions = (d: OptionsDraft): KeyOptions => ({ ...d.options, permitopen: words(d.permitopen), permitlisten: words(d.permitlisten), environment: lines(d.environment) });
 
+// a key's Options button, said with the key
+export const optionsOfKeyText = (key: string) => t('sewr.core.views.admin.options_of_key', 'Options of key {key}', { key });
 export const OPTIONS_WORDS = {
 	get edit() { return t('sewr.core.views.admin.options_words.options_button', 'Options'); }, get save() { return t('sewr.core.views.admin.options_words.save', 'Save options'); }, get cancel() { return t('sewr.core.common.cancel', 'Cancel'); },
 	get command() { return t('sewr.core.views.admin.options_words.command', 'Only run this command'); }, get commandHelp() { return aside('explain', t('sewr.core.views.admin.options_words.explain.command_help', 'Whatever the client asks for, this runs instead (e.g. a backup script); empty: anything')); },
@@ -358,7 +362,7 @@ export const OPTIONS_WORDS = {
 	get note() { return aside('explain', t('sewr.core.views.admin.options_words.explain.note', 'What this key may do once signed in. dropbear\'s options only; they take effect at the key\'s next sign-in.')); },
 	get noteOpenssh() { return aside('explain', t('sewr.core.views.admin.options_words.explain.note_openssh', 'What this key may do once signed in, and from where. OpenSSH\'s options; they take effect at the key\'s next sign-in.')); },
 	get from() { return t('sewr.core.views.admin.options_words.from', 'Only from'); }, get fromHelp() { return aside('explain', t('sewr.core.views.admin.options_words.explain.from_help', 'Addresses, host names or CIDR blocks, comma-separated, * and ? as wildcards, ! before one to refuse it (e.g. 192.168.1.0/24,!192.168.1.5); empty: from anywhere')); },
-	get environment() { return t('sewr.core.views.admin.options_words.environment', 'Environment variables'); }, get environmentHelp() { return t('sewr.core.views.admin.options_words.environment_help', 'NAME=value, one per line'); },
+	get environment() { return t('sewr.core.views.admin.options_words.environment', 'Environment variables'); }, get environmentHelp() { return aside('hint', t('sewr.core.views.admin.options_words.hint.environment_help', 'NAME=value, one per line')); },
 	get expiry() { return t('sewr.core.views.admin.options_words.expiry', 'Valid until'); }, get expiryHelp() { return aside('explain', t('sewr.core.views.admin.options_words.explain.expiry_help', 'YYYYMMDD or YYYYMMDDHHMM, the router\'s local time (Z after it: UTC); empty: always')); },
 	get permitlisten() { return t('sewr.core.views.admin.options_words.permitlisten', 'Listen only on'); }, get permitlistenHelp() { return aside('explain', t('sewr.core.views.admin.options_words.explain.permitlisten_help', '[host:]port each for ssh -R, separated by spaces (port * for any); empty: any (unless forwarding is off)')); },
 };
@@ -369,11 +373,11 @@ export const optionsNote = (server: SshServer = 'dropbear') => (server === 'open
 export const keptOptionsText = (o: KeyOptions) => (o.kept?.length
 	? t('sewr.core.views.admin.kept_options', '{count, plural, one {Kept as it is: {options}.} other {Kept as they are: {options}.}}', { count: o.kept.length, options: o.kept.join(', ') }) : undefined);
 export const unknownOptionsText = (o: KeyOptions, server: SshServer = 'dropbear') => (!o.unknown.length ? undefined : server === 'openssh'
-	? t('sewr.core.views.admin.sshd_doesn_t_take_this', '{count, plural, one {{options}: sshd doesn\'t take this option (it refuses the key because of it). Saving drops it.} other {{options}: sshd doesn\'t take these options (it refuses the key because of them). Saving drops them.}}', { count: o.unknown.length, options: o.unknown.join(', ') })
-	: t('sewr.core.views.admin.dropbear_doesn_t_take_this', '{count, plural, one {{options}: dropbear doesn\'t take this option (it may refuse the key because of it). Saving drops it.} other {{options}: dropbear doesn\'t take these options (it may refuse the key because of them). Saving drops them.}}', { count: o.unknown.length, options: o.unknown.join(', ') }));
+	? protect('warning', t('sewr.core.views.admin.sshd_doesn_t_take_this', '{count, plural, one {{options}: sshd doesn\'t take this option (it refuses the key because of it). Saving drops it.} other {{options}: sshd doesn\'t take these options (it refuses the key because of them). Saving drops them.}}', { count: o.unknown.length, options: o.unknown.join(', ') }))
+	: protect('warning', t('sewr.core.views.admin.dropbear_doesn_t_take_this', '{count, plural, one {{options}: dropbear doesn\'t take this option (it may refuse the key because of it). Saving drops it.} other {{options}: dropbear doesn\'t take these options (it may refuse the key because of them). Saving drops them.}}', { count: o.unknown.length, options: o.unknown.join(', ') })));
 // OpenSSH: environment= set where sshd ignores it
 export const environmentIgnoredText = (o: KeyOptions, keys: AuthorizedKeys | undefined) => (o.environment?.length && keys?.server === 'openssh' && keys.environment === false
-	? t('sewr.core.views.admin.environment_ignored', 'sshd ignores these unless sshd_config has PermitUserEnvironment (it doesn\'t now).') : undefined);
+	? protect('warning', t('sewr.core.views.admin.environment_ignored', 'sshd ignores these unless sshd_config has PermitUserEnvironment (it doesn\'t now).')) : undefined);
 
 // the options' errors to show (all once Save was pressed; before, those
 // of what's typed)
@@ -533,7 +537,7 @@ export const AUTH_WORDS = {
 	get save() { return t('sewr.core.views.admin.auth_words.save', 'Stage the new file'); }, get saving() { return t('sewr.core.common.saving', 'Saving…'); },
 	get adding() { return t('sewr.core.views.admin.auth_words.adding', 'Add an entry'); },
 	get undo() { return t('sewr.core.views.admin.auth_words.undo', 'Undo these changes'); },
-	get unsaved() { return t('sewr.core.views.admin.auth_words.unsaved', 'Changed here, not written yet: stage the new file to keep it.'); },
+	get unsaved() { return protect('warning', t('sewr.core.views.admin.auth_words.unsaved', 'Changed here, not written yet: stage the new file to keep it.')); },
 };
 // what an entry's password is, said
 export const authPasswordText = (e: Pick<WebAuthEntry, 'password' | 'systemUser'>) => ({
@@ -565,21 +569,21 @@ export function authEntryNotes(r: AuthRow, page: AuthPage | undefined): { text: 
 	// (over the page's directory: the page is under it; inside it: files the page loads are)
 	const under = page && authCovers(r.path, page.path) && page.path.toLowerCase().startsWith(r.path.toLowerCase());
 	if (page && authCovers(r.path, page.path) && !under)
-		out.push({ text: t('sewr.core.views.admin.auth_covers_files', '{client, select, web {This page loads files under {path}: loading it again asks for this user and password for them (the router\'s API doesn\'t, so applying still confirms).} other {sewr\'s web pages ({page}) load files under {path}: loading them asks for this user and password for those (the router\'s API doesn\'t, so applying still confirms).}}', { client: page.client, page: page.path, path: r.path }), strong: true });
+		out.push({ text: protect('warning', t('sewr.core.views.admin.auth_covers_files', '{client, select, web {This page loads files under {path}: loading it again asks for this user and password for them (the router\'s API doesn\'t, so applying still confirms).} other {sewr\'s web pages ({page}) load files under {path}: loading them asks for this user and password for those (the router\'s API doesn\'t, so applying still confirms).}}', { client: page.client, page: page.path, path: r.path })), strong: true });
 	if (page && under)
-		out.push({ text: t('sewr.core.views.admin.auth_covers_client', '{client, select, web {This page ({page}) is under it: loading it again asks for this user and password (the router\'s API doesn\'t, so applying still confirms).} other {sewr\'s web pages ({page}) are under it: loading them asks for this user and password (the router\'s API doesn\'t, so applying still confirms).}}', { client: page.client, page: page.path }), strong: true });
+		out.push({ text: protect('warning', t('sewr.core.views.admin.auth_covers_client', '{client, select, web {This page ({page}) is under it: loading it again asks for this user and password (the router\'s API doesn\'t, so applying still confirms).} other {sewr\'s web pages ({page}) are under it: loading them asks for this user and password (the router\'s API doesn\'t, so applying still confirms).}}', { client: page.client, page: page.path })), strong: true });
 	const e = r.was;
 	if (e && 'keep' in r.secret) {
-		if (e.password === 'none') out.push({ text: t('sewr.core.views.admin.auth_open', 'No password: the web server serves this address to anyone.'), strong: true });
-		if (e.password === 'plain') out.push({ text: t('sewr.core.views.admin.auth_plain', 'The password is in the file as it is: set a new one to keep only its hash.'), strong: false });
-		if (e.state === 'empty') out.push({ text: t('sewr.core.views.admin.auth_user_empty', '{user} has an empty password: from the web server\'s next start, it serves this address to anyone.', { user: e.systemUser ?? '?' }), strong: true });
-		if (e.state === 'missing' || e.state === 'locked' || e.state === 'none') out.push({ text: t('sewr.core.views.admin.auth_user_cant', '{user} has no password it can check (there\'s no such user, or it\'s locked): from the web server\'s next start, it lets nobody in here.', { user: e.systemUser ?? '?' }), strong: false });
+		if (e.password === 'none') out.push({ text: protect('warning', t('sewr.core.views.admin.auth_open', 'No password: the web server serves this address to anyone.')), strong: true });
+		if (e.password === 'plain') out.push({ text: protect('warning', t('sewr.core.views.admin.auth_plain', 'The password is in the file as it is: set a new one to keep only its hash.')), strong: false });
+		if (e.state === 'empty') out.push({ text: protect('warning', t('sewr.core.views.admin.auth_user_empty', '{user} has an empty password: from the web server\'s next start, it serves this address to anyone.', { user: e.systemUser ?? '?' })), strong: true });
+		if (e.state === 'missing' || e.state === 'locked' || e.state === 'none') out.push({ text: protect('warning', t('sewr.core.views.admin.auth_user_cant', '{user} has no password it can check (there\'s no such user, or it\'s locked): from the web server\'s next start, it lets nobody in here.', { user: e.systemUser ?? '?' })), strong: false });
 	}
 	return out;
 }
 // uhttpd's httpauth sections, which a config file ends
 export const httpauthText = (a: WebAuth | undefined) => (a?.httpauth
-	? t('sewr.core.views.admin.httpauth_sections', '{count, plural, one {The web server also has an httpauth section (UCI): it applies only while no authentication file is set, so staging one ends it.} other {The web server also has # httpauth sections (UCI): they apply only while no authentication file is set, so staging one ends them.}}', { count: a.httpauth })
+	? protect('warning', t('sewr.core.views.admin.httpauth_sections', '{count, plural, one {The web server also has an httpauth section (UCI): it applies only while no authentication file is set, so staging one ends it.} other {The web server also has # httpauth sections (UCI): they apply only while no authentication file is set, so staging one ends them.}}', { count: a.httpauth }))
 	: undefined);
 // the file's other lines, kept
 export const authOtherText = (a: WebAuth | undefined) => (a?.other
@@ -588,7 +592,7 @@ export const authOtherText = (a: WebAuth | undefined) => (a?.other
 // which file the entries are from
 export const authFileText = (a: WebAuth) => (a.exists
 	? t('sewr.core.views.admin.auth_file_read', 'From {path}.', { path: a.path })
-	: t('sewr.core.views.admin.auth_file_missing', '{path} isn\'t there: no entries.', { path: a.path }));
+	: protect('state', t('sewr.core.views.admin.auth_file_missing', '{path} isn\'t there: no entries.', { path: a.path })));
 
 export interface AuthRow extends AuthDraft {
 	was?: WebAuthEntry; // as the file read has it (kept)
@@ -679,7 +683,7 @@ export class WebAuthEditor extends PageActions<AuthState> {
 
 	// what's said while changed rows are kept from a file the field no longer names
 	fieldDiffers = (form: FormState<WebContext>): string | undefined => (this.state.changed && this.state.file && authConfigOf(form) !== this.#read
-		? t('sewr.core.views.admin.auth_field_differs', 'The authentication file above names another file now: these entries are still from {path}. Stage them, or undo these changes to read the other file.', { path: this.state.file.path }) : undefined);
+		? protect('warning', t('sewr.core.views.admin.auth_field_differs', 'The authentication file above names another file now: these entries are still from {path}. Stage them, or undo these changes to read the other file.', { path: this.state.file.path })) : undefined);
 
 	// unsaved here: rows changed, or an entry being typed
 	editing = (): boolean => {
@@ -783,20 +787,22 @@ const DAY = 86_400_000;
 const date = (d?: Date) => (d ? formatDate(d, { year: 'numeric', month: 'short', day: 'numeric' }) : '?');
 
 // What the certificate section says: a sentence when there's nothing to
-// show, else its facts (a label and a value each; left: when it runs
-// out, if soon (bad: expired)).
-export function certificateView(c: WebCertificate, now = Date.now()): { text: string } | { facts: [string, string][]; left?: { text: string; bad: boolean } } {
-	if (!c.https) return { text: t('sewr.core.views.admin.the_web_server_has_no', 'The web server has no HTTPS address.') };
-	if (!c.cert) return { text: c.path ? t('sewr.core.views.admin.no_certificate_in_yet_uhttpd', 'No certificate in {path} yet (uhttpd makes one when it starts with HTTPS on).', { path: c.path }) : t('sewr.core.views.admin.no_certificate_set', 'No certificate set.') };
+// show, else its facts (a label, a value and the fact's name, which the
+// clients test instead of the label: it's in the UI language; left: when
+// it runs out, if soon (bad: expired)).
+export type CertFact = 'subject' | 'issuer' | 'valid' | 'file';
+export function certificateView(c: WebCertificate, now = Date.now()): { text: string } | { facts: [string, string, CertFact][]; left?: { text: string; bad: boolean } } {
+	if (!c.https) return { text: protect('state', t('sewr.core.views.admin.the_web_server_has_no', 'The web server has no HTTPS address.')) };
+	if (!c.cert) return { text: c.path ? protect('state', t('sewr.core.views.admin.no_certificate_in_yet_uhttpd', 'No certificate in {path} yet (uhttpd makes one when it starts with HTTPS on).', { path: c.path })) : protect('state', t('sewr.core.views.admin.no_certificate_set', 'No certificate set.')) };
 	const left = c.cert.notAfter ? Math.floor((c.cert.notAfter.getTime() - now) / DAY) : undefined;
 	return {
 		facts: [
-			[t('sewr.core.views.admin.subject', 'Subject'), c.cert.subject || '–'],
-			[t('sewr.core.views.admin.issued_by', 'Issued by'), c.cert.selfSigned ? t('sewr.core.views.admin.self_signed', 'itself (self-signed: browsers warn until you accept it)') : c.cert.issuer || '–'],
-			[t('sewr.core.views.admin.valid', 'Valid'), `${date(c.cert.notBefore)} – ${date(c.cert.notAfter)}`],
-			[t('sewr.core.common.file', 'File'), c.path ?? '–'],
+			[t('sewr.core.views.admin.subject', 'Subject'), c.cert.subject || '–', 'subject'],
+			[t('sewr.core.views.admin.issued_by', 'Issued by'), c.cert.selfSigned ? t('sewr.core.views.admin.self_signed', 'itself (self-signed: browsers warn until you accept it)') : c.cert.issuer || '–', 'issuer'],
+			[t('sewr.core.views.admin.valid', 'Valid'), `${date(c.cert.notBefore)} – ${date(c.cert.notAfter)}`, 'valid'],
+			[t('sewr.core.common.file', 'File'), c.path ?? '–', 'file'],
 		],
-		...(left === undefined ? {} : left < 0 ? { left: { text: 'expired', bad: true } } : left < 30 ? { left: { text: t('sewr.core.views.admin.days_left', '{left} days left', { left }), bad: false } } : {}),
+		...(left === undefined ? {} : left < 0 ? { left: { text: t('sewr.core.views.admin.cert_expired', 'expired'), bad: true } } : left < 30 ? { left: { text: protect('warning', t('sewr.core.views.admin.days_left', '{left} days left', { left })), bad: false } } : {}),
 	};
 }
 
@@ -805,7 +811,9 @@ export const certErrorText = (error: string) => t('sewr.core.views.admin.not_sho
 // --- a new certificate: made by uhttpd, or uploaded
 
 export const NEW_CERT_TITLE = () => t('sewr.core.views.admin.new_cert_title', 'New certificate');
-export const NEW_CERT_NOTE = () => aside('explain', t('sewr.core.views.admin.explain.new_cert_note', 'A new certificate goes in new files: the web server\'s certificate and key above are set to them, for you to save and apply. If the web server doesn\'t come back with them in time, the rollback puts the old ones back (their files stay).'));
+export const NEW_CERT_NOTE = () => sentences(
+	aside('explain', t('sewr.core.views.admin.explain.new_cert_files', 'A new certificate goes in new files: the web server\'s certificate and key above are set to them, for you to save and apply.')),
+	protect('warning', t('sewr.core.views.admin.new_cert_rollback', 'If the web server doesn\'t come back with them in time, the rollback puts the old ones back (their files stay).')));
 export const NEW_CERT_WORDS = {
 	get make() { return t('sewr.core.views.admin.new_cert_words.make', 'Make a new self-signed certificate'); }, get making() { return t('sewr.core.views.admin.new_cert_words.making', 'Asking…'); },
 	get upload() { return t('sewr.core.views.admin.new_cert_words.upload', 'Use this certificate'); }, get uploading() { return t('sewr.core.views.admin.new_cert_words.uploading', 'Uploading…'); },
@@ -813,8 +821,8 @@ export const NEW_CERT_WORDS = {
 	get certHelp() { return aside('explain', t('sewr.core.views.admin.new_cert_words.explain.cert_help', 'The certificate, then any intermediate ones (-----BEGIN CERTIFICATE-----)')); }, get keyHelp() { return aside('explain', t('sewr.core.views.admin.new_cert_words.explain.key_help', 'Its private key, unencrypted (-----BEGIN PRIVATE KEY-----); stored readable by root only')); },
 };
 // what to say once the form has the new paths (https: this page is on https)
-export const newCertStagedText = (made: boolean, https: boolean) => t('sewr.core.views.admin.the_certificate_and_key_files', '{made, select, yes {uhttpd makes the new certificate (with the New certificates settings) as it restarts when you apply.} other {Uploaded.}} The certificate and key files above are set to the new ones: save the web server\'s settings and apply.', { made: made ? 'yes' : 'no' })
-	+ (https ? ` ${t('sewr.core.views.admin.this_page_is_on_https', 'This page is on HTTPS: the browser may refuse the new certificate until you accept it, and the apply can\'t be confirmed until then; confirm from the http address instead, or accept it in time.')}` : '');
+export const newCertStagedText = (made: boolean, https: boolean) => protect('state', t('sewr.core.views.admin.the_certificate_and_key_files', '{made, select, yes {uhttpd makes the new certificate (with the New certificates settings) as it restarts when you apply.} other {Uploaded.}} The certificate and key files above are set to the new ones: save the web server\'s settings and apply.', { made: made ? 'yes' : 'no' }))
+	+ (https ? ` ${protect('warning', t('sewr.core.views.admin.this_page_is_on_https', 'This page is on HTTPS: the browser may refuse the new certificate until you accept it, and the apply can\'t be confirmed until then; confirm from the http address instead, or accept it in time.'))}` : '');
 
 interface CertState {
 	cert: string;  // PEM, as typed or read from a file

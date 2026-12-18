@@ -1,13 +1,14 @@
 import {
-	allowed, groupTitle, wording, HeldList, onLocale, type ApplyState, type BarPart, type Board, Changes, countChanges, EditLock, type FollowUp, groupPages, isSessionGone, loadFollowUp, loadStartup,
+	allowed, groupTitle, protect, wording, HeldList, onLocale, type ApplyState, type BarPart, type Board, Changes, countChanges, EditLock, type FollowUp, groupPages, isSessionGone, loadFollowUp, loadStartup,
 	type LockManagerLike, type NetworkSite, PAGE_GROUPS, preflightKey, pageSlug, leaveWarning, mayRead, mayWrite, ownApply, pageChecks, BUILT_IN_ACCESS, extLoadNotice, NOTICE_IDS as N, Notices, reachNotices, EXT_RETRY_MS, type ExtFiles, extGuardsNeeds, driftNeeds, healthMore, noticesNeeds, inFlight, isExtLoadFailure,
-	type ExtShared, extListNeeds, type SearchAccess, searchFormChecks, type HealthMemory, extListStep, listExtrasHook, pageSlots, pruneSnapshots, Reachability, type Session, sessionEnd, sessionEndedText, WEB_CLIENT, type SnapshotData, snapshotKey, StagedRisk, StagedSnapshots, syncNeeds, Uci, Ubus, ubusAccess, errorText,
+	type ExtShared, keptMenu, type KeptMenu, MENU_KEY, type MenuGroup, extListNeeds, type SearchAccess, searchFormChecks, type HealthMemory, extListStep, listExtrasHook, pageSlots, pruneSnapshots, Reachability, type Session, sessionEnd, sessionEndedText, WEB_CLIENT, type SnapshotData, snapshotKey, StagedRisk, StagedSnapshots, syncNeeds, Uci, Ubus, ubusAccess, errorText, pagePreloader, preloadsOn,
 } from '@sewr/core';
 import type { ComponentType } from 'preact';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { applyNotesCode, BarText, ChangesBar, sampleHealth } from './changes.tsx';
 import { escapeCancels, focusMain, useReturnFocus } from './focus.ts';
-import { Loading } from './parts.tsx';
+import { HeldPage } from './held-page.tsx';
+import { PagePending } from './parts.tsx';
 import { hashParts, type Page, pages, type ScreenProps } from './pages.ts';
 import type { ExtPages } from './extensions.ts';
 import type { Outside } from './outside.tsx';
@@ -97,6 +98,8 @@ const noPlugins = () => ({ pages: [], visible: new Set<string>(), notes: [] });
 // user; the tab that applied it (its own storage says so, also reloaded)
 // checks it, reloaded confirming by itself only on a sample with
 // everything passing. Gone once the apply ends, and at sign-out.
+// the menu as listed, for index.html's frame (core's shell-boot.ts)
+const menuStore = stored<KeptMenu>(MENU_KEY);
 const healthKept = stored<{ token: string; before: string[] }>('sewr.health');
 const healthMine = stored<string>('sewr.health.mine', () => sessionStorage);
 const healthMemory: HealthMemory = {
@@ -147,6 +150,11 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	const words = wording.version; // another language: what's worded made again
 	const all = useMemo(() => (plugins ? [...pages, ...plugins.pages] : pages), [plugins, words]);
 	const page = all.find(p => p.path === path);
+	// the menu as the shell listed it last (core's shell-boot.ts: index.html's
+	// frame showed it), until this session's pages are known
+	const [kept] = useState(() => keptMenu(menuStore.get(), session.sid));
+	// the page, or a package's as kept, before the packages' pages are known
+	const shown = page ?? (plugins ? undefined : kept?.flatMap(g => g.pages).find(p => p.path === path));
 	const [screens, setScreens] = useState<Record<string, ComponentType<ScreenProps>>>({});
 	// a new list waits while a package's page has unsaved edits (core's HeldList)
 	const [heldList] = useState(() => new HeldList<ExtPages>());
@@ -552,8 +560,20 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 		} else return;
 		e.preventDefault();
 	};
-		// the menu's pages in its order, for the search in the menu (--search: menu)
-	const menuOrder = useMemo(() => PAGE_GROUPS.flatMap(group => groupPages(all, group).filter(p => canRead(p) === true)).map(p => ({ path: p.path, title: p.title })), [all, access, plugins, words]);
+	// the menu: the pages the session can open, by group; the kept one
+	// until the session's and the packages' pages are known (if there's
+	// none, the session's as they come), then kept for the next load
+	const listed = useMemo((): MenuGroup[] => PAGE_GROUPS.flatMap(group => {
+		const ps = groupPages(all, group).filter(p => canRead(p) === true);
+		return ps.length ? [{ group, label: groupTitle(group), pages: ps.map(p => ({ path: p.path, title: p.title })) }] : [];
+	}), [all, access, plugins, words]);
+	const complete = !!access && !!plugins;
+	const menuGroups = complete || (access && !kept) ? listed : kept ?? listed;
+	useEffect(() => {
+		if (complete) menuStore.set({ sid: session.sid, groups: listed });
+	}, [complete, listed]);
+	// the menu's pages in its order, for the search in the menu (--search: menu)
+	const menuOrder = useMemo(() => listed.flatMap(g => g.pages), [listed]);
 	// the search's one access check (core's buildIndex): a page as the
 	// navigation has it (canRead), a form with needs of its own by them
 	// (asked for with the pages': searchFormChecks)
@@ -564,6 +584,22 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	const may = (path: string, how: 'read' | 'write') => {
 		const p = all.find(x => x.path === path);
 		return !!p && (how === 'write' ? canRead(p) === true && canWrite(p) : canRead(p) === true);
+	};
+
+	// A page's code, started when its link or search result is hovered or
+	// focused (one listener for all of them, the dialog's too): the load
+	// is the navigation's own (pages.ts shares it), so opening the page
+	// finds it under way or done, and a failed one is the navigation's to
+	// report. Pages the session can't open have no link; one it can't is
+	// left alone anyway. Not for a touch's emulated hover: the tap's click
+	// starts the same load at once.
+	const preload = useMemo(pagePreloader, []);
+	const preloadFor = (e: Event) => {
+		if (!preloadsOn(e as PointerEvent)) return;
+		const el = (e.target as Element).closest?.<HTMLElement>('nav a[href^="#/"], [role="option"][data-path]');
+		const at = el?.dataset.path ?? el?.getAttribute('href')?.slice(1).split('?')[0];
+		const p = at ? all.find(x => x.path === at) : undefined;
+		if (at) preload(at, p && canRead(p) === true ? p.load : undefined);
 	};
 
 	useEffect(() => {
@@ -582,7 +618,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 		};
 	}, [page, access, failed]);
 
-	const title = page?.title ?? t('sewr.web.shell.not_found', 'Not found');
+	const title = shown?.title ?? t('sewr.web.shell.not_found', 'Not found');
 	useEffect(() => {
 		document.title = [title, board?.hostname].filter(Boolean).join(' · ');
 	}, [title, board]);
@@ -688,11 +724,11 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	const raiseIf = (id: string, on: boolean, title: string, label: string, run: () => void) =>
 		on ? notices.raise({ id, tone: 'warn', title, actions: [{ label, run: 'run' }] }, run) : notices.clear(id);
 	useEffect(() => extLoadNotice(notices, extRetry > 0, () => setExtTry(n => n + 1)), [extRetry > 0]);
-	useEffect(() => raiseIf(N.version, newVersion, t('sewr.web.shell.a_new_version_of_this', 'A new version of this page is on the router.'), t('sewr.core.common.reload', 'Reload'), () => location.reload()), [newVersion]);
-	useEffect(() => raiseIf(N.part, !!page && extFailed === 'ask', t('sewr.web.shell.part_of_this_page_couldn', 'Part of this page couldn\'t be loaded: sewr may have been updated on the router.'), t('sewr.core.common.reload', 'Reload'),
+	useEffect(() => raiseIf(N.version, newVersion, protect('warning', t('sewr.web.shell.a_new_version_of_this', 'A new version of this page is on the router.')), t('sewr.core.common.reload', 'Reload'), () => location.reload()), [newVersion]);
+	useEffect(() => raiseIf(N.part, !!page && extFailed === 'ask', protect('warning', t('sewr.web.shell.part_of_this_page_couldn', 'Part of this page couldn\'t be loaded: sewr may have been updated on the router.')), t('sewr.core.common.reload', 'Reload'),
 		() => location.reload()), [!!page && extFailed === 'ask']);
 	const lockShown = editLock.known && !editLock.editing && !!page?.needs?.write && allowed(access, page.needs.write) === true;
-	useEffect(() => raiseIf(N.editLock, lockShown, editLock.taken ? t('sewr.web.shell.settings_are_now_being_edited', 'Settings are now being edited in another tab.') : t('sewr.web.shell.settings_are_being_edited_in', 'Settings are being edited in another tab.'), t('sewr.web.shell.edit_here', 'Edit here'),
+	useEffect(() => raiseIf(N.editLock, lockShown, editLock.taken ? protect('warning', t('sewr.web.shell.settings_are_now_being_edited', 'Settings are now being edited in another tab.')) : protect('warning', t('sewr.web.shell.settings_are_being_edited_in', 'Settings are being edited in another tab.')), t('sewr.web.shell.edit_here', 'Edit here'),
 		() => lock.takeOver()), [lockShown, editLock.taken]);
 
 	// no such page, or one the session may not open (page-absent.tsx, loaded then)
@@ -717,7 +753,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	};
 	return (
 		<Reachable.Provider value={reach}>
-			<div class="layout" ref={layout} data-page={page && pageSlug(page.path)}>
+			<div class="layout" ref={layout} onPointerOver={preloadFor} onFocusIn={preloadFor} data-page={shown && pageSlug(shown.path)}>
 			{/* the header: the router's name, the menu's toggle, the pages by
 			    group, then the session; a theme lays it out as a sidebar or a
 			    bar (nav-mode.ts), as luci-theme-minimal's does; in the bar the
@@ -755,23 +791,21 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 						    --menu says: grouped lists, each group a <details> (the
 						    current page's open), or a row of group buttons each with
 						    its pages in a popover */}
-						{PAGE_GROUPS.flatMap(group => {
-							const listed = groupPages(all, group).filter(p => canRead(p) === true);
-							if (!listed.length) return [];
-							const here = listed.includes(page as Page);
-							const pages = <ul>{listed.map((p: Page) => <li key={p.path}>
-								<a href={`#${p.path}`} aria-current={p === page ? 'page' : undefined}
+						{menuGroups.map(({ group, label, pages: ps }) => {
+							const here = ps.some(p => p.path === path);
+							const pages = <ul>{ps.map(p => <li key={p.path}>
+								<a href={`#${p.path}`} aria-current={p.path === path ? 'page' : undefined}
 									onClick={menuMode === 'flyout' ? e => (e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover() : undefined}>{p.title}</a>
 							</li>)}</ul>;
 							const id = `menu-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-							return [<li class="menu-group" key={group} data-current={here ? '' : undefined}>
-								{menuMode === 'groups' ? <details open={here || undefined}><summary class="group-label">{groupTitle(group)}</summary>{pages}</details>
+							return <li class="menu-group" key={group} data-current={here ? '' : undefined}>
+								{menuMode === 'groups' ? <details open={here || undefined}><summary class="group-label">{label}</summary>{pages}</details>
 									: menuMode === 'flyout' ? <>
-										<button type="button" class="group-label" popovertarget={id}>{groupTitle(group)}</button>
+										<button type="button" class="group-label" popovertarget={id}>{label}</button>
 										<div id={id} popover="auto" class="menu-flyout">{pages}</div>
 									</>
-									: <><span class="group-label">{groupTitle(group)}</span>{pages}</>}
-							</li>];
+									: <><span class="group-label">{label}</span>{pages}</>}
+							</li>;
 						})}
 					</ul>
 					<div class="session">
@@ -779,7 +813,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 						<button class="link" onClick={() => (applying || editing ? setLeaving(true) : onLogout())}>{t('sewr.web.shell.sign_out', 'Sign out')}</button>
 					</div>
 					{refused.length > 0 && <details class="ext-notes small">
-						<summary>{t('sewr.web.shell.packages_additions_arent_shown', '{count, plural, one {A package\'s addition isn\'t shown} other {{count} packages\' additions aren\'t shown}}', { count: refused.length })}</summary>
+						<summary>{protect('state', t('sewr.web.shell.packages_additions_arent_shown', '{count, plural, one {A package\'s addition isn\'t shown} other {{count} packages\' additions aren\'t shown}}', { count: refused.length }))}</summary>
 						{refused.map(n => <p key={n.text}>{n.text}</p>)}
 					</details>}
 				</nav>
@@ -790,7 +824,9 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 			<LeaveWarning shown={leaving && (applying || editing)} signOut state={staged.apply} title={page?.title ?? ''} onLeave={onLogout} onCancel={() => setLeaving(false)} />
 			<LeaveWarning shown={asked !== undefined} state={staged.apply} title={page?.title ?? ''} underWay={underWay} edits={editing} onLeave={go} onCancel={stay} />
 			<NoticesSection notices={notices} />
-			{!page ? (path.startsWith('/p/') && !plugins ? <main class="page"><Loading /></main>
+			{/* the last page kept up until this one is ready (held-page.tsx) */}
+			<HeldPage at={path}>
+			{!page ? (path.startsWith('/p/') && !plugins ? <PagePending title={shown?.title} />
 				: path.startsWith('/p/') && extFailed ? <LoadFailed how={extFailed} onRetry={() => location.reload()} />
 				: Absent === 'failed' ? <LoadFailed how="ask" onRetry={() => location.reload()} /> : Absent ? <Absent notes={plugins?.notes} path={path} /> : null)
 				: readable === false ? Absent === 'failed' ? <LoadFailed how="ask" onRetry={() => location.reload()} /> : Absent && <Absent page={page} />
@@ -800,7 +836,9 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 					<Screen ubus={ubus} onExpired={expire} changes={changes} writable={canWrite(page)} allowed={may} onEditing={setEditing} onUnderWay={setUnderWay} onRisk={report} snapshots={snapshots}
 						editingElsewhere={editLock.known && !editLock.editing} lockKnown={editLock.known} client={WEB_CLIENT} ext={ext} notices={notices} prefs={account?.prefs} job={shellJob?.props} />
 				</>
-				: <main class="page"><Loading /></main>}
+				// (its code, or whether it may be opened, on the way: its frame)
+				: <PagePending title={page.title} />}
+			</HeldPage>
 			<ChangesBar changes={changes} state={staged} editing={editing} risk={risk} beforeApply={checkApply}
 				readOnly={!editLock.editing} unchecked={storage.unavailable} onCheck={checkApply} site={site} reachable={reachable} outside={outside} />
 			</div>
@@ -854,8 +892,8 @@ function LeaveWarning({ shown, signOut = false, state, title, underWay, edits = 
 	if (!shown) return null;
 	const going = !signOut && underWay;
 	const parts: BarPart[] = apply ? leaveWarning(state, left, 'sign-out')
-		: going ? [t('sewr.web.shell.leave_under_way', '{edits, select, yes {Leave {title}? {what} Its unsaved edits are lost too.} other {Leave {title}? {what}}}', { edits: edits ? 'yes' : 'no', title, what: underWay })]
-		: [signOut ? t('sewr.web.shell.has_unsaved_edits_signing_out', '{title} has unsaved edits: signing out drops them.', { title }) : t('sewr.core.common.leave_unsaved', 'Leave {title}? Its unsaved edits are lost.', { title })];
+		: going ? [protect('confirm', t('sewr.web.shell.leave_under_way', '{edits, select, yes {Leave {title}? {what} Its unsaved edits are lost too.} other {Leave {title}? {what}}}', { edits: edits ? 'yes' : 'no', title, what: underWay }))]
+		: [signOut ? protect('warning', t('sewr.web.shell.has_unsaved_edits_signing_out', '{title} has unsaved edits: signing out drops them.', { title })) : t('sewr.core.common.leave_unsaved', 'Leave {title}? Its unsaved edits are lost.', { title })];
 	return (
 		<div class="offline warning" role="alertdialog" aria-label={apply ? t('sewr.web.shell.during_an_apply', '{label} during an apply', { label }) : going ? t('sewr.web.shell.with_work_under_way', '{label} with something under way', { label }) : t('sewr.web.shell.with_unsaved_edits', '{label} with unsaved edits', { label })} onKeyDown={escapeCancels(onCancel)}>
 			<p><BarText parts={parts} /></p>

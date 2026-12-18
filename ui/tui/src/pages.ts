@@ -6,7 +6,7 @@
 // built-in-defs.ts: System log, Kernel log, Processes, Connections) are pages here too, with no view: checked
 // once as sewr starts, and shown by the package pages' view at their path.
 
-import { builtInChecks, builtInPages, dhcpSettings, dnsSettings, PAGES, perLocale, type PluginPage, routeSettings } from '@sewr/core';
+import { builtInChecks, builtInPages, dhcpSettings, dnsSettings, PAGES, perLocaleList, type PluginPage, routeSettings } from '@sewr/core';
 import type { ComponentType } from 'react';
 import { AdminView } from './admin.tsx';
 import { BackupView } from './backup.tsx';
@@ -61,4 +61,4 @@ const builtInPaths = new Set(built.map(b => b.info.path));
 // what the sign-in asks rpcd for them
 export const BUILT_IN_CHECKS = builtInChecks(built);
 
-export const pages = perLocale(() => PAGES.filter(p => p.path in views || builtInPaths.has(p.path)));
+export const pages = perLocaleList(() => PAGES.filter(p => p.path in views || builtInPaths.has(p.path)));

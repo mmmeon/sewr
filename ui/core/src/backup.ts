@@ -15,7 +15,7 @@ import { formatList } from './intl.ts';
 import { fromBase64 } from './sha256.ts';
 import { atMost } from './upload.ts';
 import { t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 
 // the router said no, or something the page says as it is
 export class BackupError extends PageError {}
@@ -29,8 +29,8 @@ export class OutsideError extends RecheckError {}
 
 export const backupError = (e: unknown) => callError(e);
 
-const BUSY = () => t('sewr.core.backup.busy', 'The router is busy with another backup or restore: try again in a moment');
-export const BACKUP_OTHER_SESSION = () => t('sewr.core.backup.another_sessions_backup_is', 'Another session\'s backup is on the router, not yet downloaded: try again once it is (or in 5 minutes)');
+const BUSY = () => protect('error', t('sewr.core.backup.busy', 'The router is busy with another backup or restore: try again in a moment'));
+export const BACKUP_OTHER_SESSION = () => protect('error', t('sewr.core.backup.another_sessions_backup_is', 'Another session\'s backup is on the router, not yet downloaded: try again once it is (or in 5 minutes)'));
 const NOT_NAME = () => t('sewr.core.common.not_router_name', 'That isn\'t the router\'s name');
 
 // The refusals every method that acts can give instead of doing what it
@@ -118,19 +118,19 @@ export function archiveInfo(r: any): ArchiveInfo {
 
 // files outside /etc the keep list doesn't cover, as an older router
 // (which refuses them) says: what to do
-export const OUTSIDE_NOT_KEPT = () => t('sewr.core.backup.outside_not_kept', 'Files outside /etc are restored only when the router\'s Files kept (/etc/sysupgrade.conf, or a package\'s list in /lib/upgrade/keep.d) lists them: add them there and check the backup again, or restore it with sysupgrade -r over SSH.');
+export const OUTSIDE_NOT_KEPT = () => protect('error', t('sewr.core.backup.outside_not_kept', 'Files outside /etc are restored only when the router\'s Files kept (/etc/sysupgrade.conf, or a package\'s list in /lib/upgrade/keep.d) lists them: add them there and check the backup again, or restore it with sysupgrade -r over SSH.'));
 
 // What a check says, in a sentence; undefined when it's fine.
 export function archiveProblem(a: ArchiveInfo): string | undefined {
-	if (a.invalid) return t('sewr.core.backup.this_isn_t_a_backup', 'This isn\'t a backup the router can restore: {invalid}.', { invalid: a.invalid });
+	if (a.invalid) return protect('error', t('sewr.core.backup.this_isn_t_a_backup', 'This isn\'t a backup the router can restore: {invalid}.', { invalid: a.invalid }));
 	if (a.rejected.length) {
 		const n = a.rejected.length;
-		const head = t('sewr.core.backup.the_router_wont_restore', '{count, plural, one {The router won\'t restore this archive: one entry is refused (below).} other {The router won\'t restore this archive: # entries are refused (below).}}', { count: n });
+		const head = protect('error', t('sewr.core.backup.the_router_wont_restore', '{count, plural, one {The router won\'t restore this archive: one entry is refused (below).} other {The router won\'t restore this archive: # entries are refused (below).}}', { count: n }));
 		// an older router's outside_etc: a file Files kept doesn't list
 		return a.older && a.rejected.some(f => f.code === 'outside_etc') ? `${head} ${OUTSIDE_NOT_KEPT()}`
-			: t('sewr.core.backup.backups_made_by_sysupgrade_have', '{head} Backups made by sysupgrade -b don\'t have such entries.', { head });
+			: protect('error', t('sewr.core.backup.backups_made_by_sysupgrade_have', '{head} Backups made by sysupgrade -b don\'t have such entries.', { head }));
 	}
-	if (!a.files.length) return t('sewr.core.backup.the_archive_has_no_files', 'The archive has no files.');
+	if (!a.files.length) return protect('error', t('sewr.core.backup.the_archive_has_no_files', 'The archive has no files.'));
 	return undefined;
 }
 
@@ -234,7 +234,7 @@ export function backupFileName(hostname: string, date = new Date()): string {
 // the plugin's limit, where the router doesn't say its own (upload_info)
 export const UPLOAD_MAX = 2 * 1024 * 1024;
 
-const tooBig = (max: number) => t('sewr.core.backup.too_big_for_a_configuration', '{max, select, none {Too big for a configuration backup} other {Too big for a configuration backup (at most {max})}}', { max: atMost(max) });
+const tooBig = (max: number) => protect('error', t('sewr.core.backup.too_big_for_a_configuration', '{max, select, none {Too big for a settings backup} other {Too big for a settings backup (at most {max})}}', { max: atMost(max) }));
 
 // What's wrong with a file to upload; undefined if it may be one. max: the
 // router's limit (upload_info's), UPLOAD_MAX where it isn't known.

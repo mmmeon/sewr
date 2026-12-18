@@ -6,15 +6,15 @@
 // the router puts the old settings back by itself.
 
 import {
-	type ApplyNote, APPLY_HELD, applyHeld, applyMessage, applyNotes, type BarPart, type Changes, type ChangesState, describeChange, DismissApplied,
-	FINDINGS_SHOWN, type Finding, findingNote, findingsSummary, type NetworkSite, partsText, preflightFindings, RISK, type Risk, stillWorksText, stoppedText, TERMINAL_CLIENT, type UciChanges, unappliedText,
+	type ApplyNote, APPLY_HELD, applyHeld, secondsLeftText, keepOfferedText, applyMessage, applyNotes, type BarPart, type Changes, type ChangesState, describeChange, DismissApplied,
+	FINDINGS_SHOWN, type Finding, findingNote, findingsSummary, type NetworkSite, partsText, preflightFindings, protect, RISK, type Risk, stillWorksText, stoppedText, TERMINAL_CLIENT, type UciChanges, unappliedText,
 } from '@sewr/core';
 import { Box, useInput } from 'ink';
 import { Text, useGlyphs } from './ink-text.tsx';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { noteLines, wrapText } from './cursor.tsx';
 import { useConfirmState, useController, useSecondsLeft } from './hooks.ts';
-import { BAR_KEYS as K, chord, type KeyGate, keyHint, confirmKey, keyLine, type Question } from './keys.ts';
+import { asAction, BAR_KEYS as K, chord, type KeyGate, keyHint, confirmKey, keyLine, type Question } from './keys.ts';
 import { borderOf, G, SEP } from './glyphs.ts';
 import { t } from '@sewr/core';
 
@@ -26,7 +26,7 @@ export function BarText({ parts, color }: { parts: BarPart[]; color?: string }) 
 	return (
 		<Text color={color} wrap="wrap">
 			{parts.map((p, i) => (typeof p === 'string' ? p
-				: 'seconds' in p ? <Text key={i} bold>{p.seconds} s</Text>
+				: 'seconds' in p ? <Text key={i} bold>{secondsLeftText(p.seconds)}</Text>
 				: <Text key={i} dimColor>{p.aside}</Text>))}
 		</Text>
 	);
@@ -90,7 +90,7 @@ export function useChangesBar({ changes, state, gate, captured, editing, risk, r
 		const n = changes.state.count;
 		ask({
 			text: t('sewr.tui.changes.unapplied_change_they_re_dropped', '{count, plural, one {Revert # unapplied change? They\'re dropped from the session; the router\'s settings stay as they are.} other {Revert # unapplied changes? They\'re dropped from the session; the router\'s settings stay as they are.}}', { count: n }),
-			yes: t('sewr.core.common.revert', 'Revert'), onYes: () => {
+			yes: t('sewr.tui.changes.revert_yes', 'Revert'), onYes: () => {
 				const now = changes.state;
 				if (now.staging || now.count !== n) askRevert();
 				else void changes.revert();
@@ -126,7 +126,7 @@ export function useChangesBar({ changes, state, gate, captured, editing, risk, r
 		}
 		else if (input === K.undo && a.phase === 'confirming' && a.own && !readOnly) void changes.rollback();
 		else if (input === K.keepOffered && offer) ask({
-			text: t('sewr.tui.changes.changes_applied_from_another_session', 'Changes applied from another session are waiting for confirmation. Keep them, if what you use works as expected?'),
+			text: keepOfferedText(TERMINAL_CLIENT),
 			yes: t('sewr.core.common.keep_changes', 'Keep these changes'), onYes: () => void changes.keep(offer),
 		});
 		else if (input === K.ok && (a.phase === 'applied' || a.phase === 'rolled-back' || a.phase === 'failed')) changes.dismiss();
@@ -148,25 +148,25 @@ export function useChangesBar({ changes, state, gate, captured, editing, risk, r
 		notes.push(...applyNotes(state.changes, changes.timeout, site, { protocol: origin.protocol, host: origin.hostname, pathname: '' }, TERMINAL_CLIENT).filter(n => !n.id));
 		if (risk) notes.push({ text: RISK[risk], warn: true });
 		if (held) notes.push({ text: APPLY_HELD(), warn: true });
-		if (unchecked) notes.push({ text: t('sewr.tui.changes.what_the_changes_were_saved', 'What the changes were saved against couldn\'t be kept, so applying can\'t check that nothing changed since.'), warn: true });
+		if (unchecked) notes.push({ text: t('sewr.core.views.changes.unchecked_apply', 'What the changes were saved against couldn\'t be kept, so applying can\'t check that nothing changed since.'), warn: true });
 		if (blocked && !readOnly) notes.push({ text: blocked, warn: true });
 		if (readOnly) keys.push(keyHint(K.list, t('sewr.tui.keys.hint.list', 'list')));
 		else {
-			keys.push(...(blocked ? [] : [risk ? confirmKey(K.apply, t('sewr.tui.keys.apply_anyway', 'apply anyway{ellipsis}', { ellipsis: G.ellipsis })) : keyHint(K.apply, t('sewr.tui.keys.hint.apply', 'apply'))]), ...(canRevert ? [keyHint(K.revert, t('sewr.tui.keys.hint.revert', 'revert{ellipsis}', { ellipsis: G.ellipsis }))] : []), keyHint(K.list, list ? t('sewr.tui.changes.hint.hide_the_list', 'hide the list') : t('sewr.tui.keys.hint.list', 'list')));
+			keys.push(...(blocked ? [] : [risk ? confirmKey(K.apply, `${asAction(t('sewr.core.common.apply_anyway', 'Apply anyway'))}${G.ellipsis}`) : keyHint(K.apply, t('sewr.tui.keys.hint.apply', 'apply'))]), ...(canRevert ? [keyHint(K.revert, t('sewr.tui.keys.hint.revert', 'revert{ellipsis}', { ellipsis: G.ellipsis }))] : []), keyHint(K.list, list ? t('sewr.tui.changes.hint.hide_the_list', 'hide the list') : t('sewr.tui.keys.hint.list', 'list')));
 			if (risk === 'unchecked') keys.push(keyHint(K.check, t('sewr.tui.keys.hint.check_again', 'check again')));
 		}
 	}
-	if (a.phase === 'confirming' && a.own) keys.push(...(keeping ? [confirmKey(K.keep, hint ? t('sewr.tui.keys.keep_changes_again', 'keep the changes (press {key} again)', { key: K.keep }) : t('sewr.tui.keys.keep_changes', 'keep the changes'))] : []), ...(readOnly ? [] : [confirmKey(K.undo, t('sewr.tui.keys.undo_now', 'undo now'))]));
-	if (offer) keys.push(t('sewr.tui.changes.keep_them', '{key} keep them{ellipsis}', { key: K.keepOffered, ellipsis: G.ellipsis }));
-	if (said?.done) keys.push(`${K.ok} OK`);
+	if (a.phase === 'confirming' && a.own) keys.push(...(keeping ? [confirmKey(K.keep, hint ? t('sewr.tui.keys.keep_changes_again', 'keep the changes (press {key} again)', { key: K.keep }) : asAction(t('sewr.core.views.changes.keep_the_changes', 'Keep the changes')))] : []), ...(readOnly ? [] : [confirmKey(K.undo, asAction(t('sewr.core.views.changes.undo_now', 'Undo now')))]));
+	if (offer) keys.push(confirmKey(K.keepOffered, t('sewr.tui.changes.keep_them', 'keep them{ellipsis}', { ellipsis: G.ellipsis })));
+	if (said?.done) keys.push(keyHint(K.ok, t('sewr.tui.keys.hint.ok', 'OK')));
 	const findings = idle ? preflightFindings(state.changes, site?.preflight) : [];
 	const changed = Object.entries(state.changes).flatMap(([config, l]) => l.map(c => describeChange(config, c)));
 
 	// the rows each part takes (wrapped as Ink wraps it); the findings and
 	// what the checks after applying found get what's left past the page's
 	// rows, the open list the page's too
-	const keysText = captured ? t('sewr.tui.changes.leave_the_field_first', 'leave the field first: {keys}', { keys: keyLine(...keys) }) : keyLine(...keys);
-	const idleText = `${unappliedText(state.count)}${editing ? `${SEP}${t('sewr.core.common.save_or_reset', 'save or reset this page\'s edits to apply')}` : ''}${readOnly ? `${SEP}${t('sewr.tui.changes.edited_elsewhere', 'settings are edited elsewhere')}` : ''}`;
+	const keysText = captured ? protect('state', t('sewr.tui.changes.leave_the_field_first', 'leave the field first: {keys}', { keys: keyLine(...keys) })) : keyLine(...keys);
+	const idleText = `${unappliedText(state.count)}${editing ? `${SEP}${protect('state', t('sewr.core.common.save_or_reset', 'save or reset this page\'s edits to apply'))}` : ''}${readOnly ? `${SEP}${protect('state', t('sewr.tui.changes.edited_elsewhere', 'settings are edited elsewhere'))}` : ''}`;
 	const wrapped = (text: string) => (text ? wrapText(text, width).length : 0);
 	// apply-notes' own take a row each, cut at the width
 	const fixedOf = (parts: BarPart[], noteRows = notes.length) => 1 + wrapped(state.error ?? '') + wrapped(idle ? idleText : partsText(parts)) + noteRows + (keys.length ? wrapped(keysText) : 0);
@@ -235,8 +235,8 @@ export function useChangesBar({ changes, state, gate, captured, editing, risk, r
 				{state.error && <Text color="red">{state.error}</Text>}
 				{idle ? <Text>
 					<Text bold>{unappliedText(state.count)}</Text>
-					{editing && <Text dimColor>{`${SEP}${t('sewr.core.common.save_or_reset', 'save or reset this page\'s edits to apply')}`}</Text>}
-					{readOnly && <Text dimColor>{`${SEP}${t('sewr.tui.changes.edited_elsewhere', 'settings are edited elsewhere')}`}</Text>}
+					{editing && <Text dimColor>{`${SEP}${protect('state', t('sewr.core.common.save_or_reset', 'save or reset this page\'s edits to apply'))}`}</Text>}
+					{readOnly && <Text dimColor>{`${SEP}${protect('state', t('sewr.tui.changes.edited_elsewhere', 'settings are edited elsewhere'))}`}</Text>}
 				</Text> : said && <BarText parts={parts} color={said.error ? 'red' : undefined} />}
 				{healthRows > 0 && <Text color={said?.health?.warn ? 'yellow' : undefined} dimColor={!said?.health?.warn}
 					wrap={healthRows < wrapped(healthText) ? 'truncate-end' : 'wrap'}>{healthText}</Text>}

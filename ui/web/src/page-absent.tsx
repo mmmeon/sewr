@@ -2,7 +2,7 @@
 // package's was left out), or one the session may not open: the shell's,
 // loaded when one is asked for.
 
-import { EXT_NO_ACCESS, noPageAccessText, t } from '@sewr/core';
+import { EXT_NO_ACCESS, noPageAccessText, protect, t } from '@sewr/core';
 import type { ExtPages } from './extensions.ts';
 import type { Page } from './pages.ts';
 
@@ -15,7 +15,7 @@ const pageNote = (notes: ExtPages['notes'] | undefined, path: string) =>
 
 export default function Absent(p: AbsentProps) {
 	return p.page ? <NoAccess page={p.page} />
-		: <main class="page"><p>{`${t('sewr.web.page-absent.no_such_page', 'No such page.')} `}{pageNote(p.notes, p.path)} <a href="#/">{t('sewr.core.pages.title.overview', 'Overview')}</a></p></main>;
+		: <main class="page"><p>{`${protect('error', t('sewr.web.page-absent.no_such_page', 'No such page.'))} `}{pageNote(p.notes, p.path)} <a href="#/">{t('sewr.core.pages.title.overview', 'Overview')}</a></p></main>;
 }
 
 function NoAccess({ page }: { page: Page }) {

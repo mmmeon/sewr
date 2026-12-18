@@ -40,11 +40,11 @@ import { type SectionKind, SectionTitle, sectionTitle, toFlag } from './format-v
 import { cidr, isIPv4, isIPv6, maskToPrefix } from './ip.ts';
 import { type Lease, leaseCalls, parseLeases } from './leases.ts';
 import { call, type Json, uciText as text, uciList, type Uci, type UciSection, type UciValue } from './client.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
 import { chainZone, INCLUDE_POSITIONS, includeChains, includePosition, inNftablesD, POSITION_ALIASES } from './fw4-chains.ts';
 import { formatList } from './intl.ts';
 import { formatDuration } from './format.ts';
-import { aside } from './locale.ts';
+import { aside, inSentence, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 // --- what the page loads besides the form
@@ -72,7 +72,7 @@ export interface Helper {
 
 // fw4's own helpers file as the package ships it: offered when the
 // router's list couldn't be read
-export const FW4_HELPERS: Choice[] = perLocale((): Choice[] => ([
+export const FW4_HELPERS: Choice[] = perLocaleList((): Choice[] => ([
 	['amanda', t('sewr.core.firewall.amanda_backup_and_archiving_proto', 'Amanda backup and archiving proto')], ['ftp', t('sewr.core.firewall.ftp_passive_connection_tracking', 'FTP passive connection tracking')], ['RAS', t('sewr.core.firewall.ras_proto_tracking', 'RAS proto tracking')],
 	['Q.931', t('sewr.core.firewall.q_931_proto_tracking', 'Q.931 proto tracking')], ['irc', t('sewr.core.firewall.irc_dcc_connection_tracking', 'IRC DCC connection tracking')], ['netbios-ns', t('sewr.core.firewall.netbios_name_service_broadcast_tracking', 'NetBIOS name service broadcast tracking')],
 	['pptp', t('sewr.core.firewall.pptp_vpn_connection_tracking', 'PPTP VPN connection tracking')], ['sane', t('sewr.core.firewall.sane_scanner_connection_tracking', 'SANE scanner connection tracking')], ['sip', t('sewr.core.firewall.sip_voip_connection_tracking', 'SIP VoIP connection tracking')],
@@ -154,7 +154,7 @@ export async function loadFirewallContext(uci: Uci): Promise<FirewallContext> {
 // --- validators
 
 // a zone's name: fw4 takes UCI identifiers (LuCI's ucifw4zonename)
-const zoneName = (s: string) => (/^[a-zA-Z_][a-zA-Z0-9_]+$/.test(s) ? undefined : t('sewr.core.firewall.letters_digits_and_at_least', 'Letters, digits and _, at least 2, not starting with a digit'));
+const zoneName: Validator = s => (/^[a-zA-Z_][a-zA-Z0-9_]+$/.test(s) ? undefined : t('sewr.core.firewall.letters_digits_and_at_least', 'Letters, digits and _, at least 2, not starting with a digit'));
 
 // what fw4 takes as an address to match ('network'): an address, or a
 // subnet with a prefix or netmask; '!' matches all but it
@@ -164,7 +164,7 @@ function isAddressMatch(s: string): boolean {
 	const [a, m, more] = v.split('/');
 	return more === undefined && isIPv4(a) && m !== undefined && maskToPrefix(m) !== undefined;
 }
-const addressMatch = (s: string) => (isAddressMatch(s) ? undefined : t('sewr.core.firewall.not_an_address_or_subnet', 'Not an address or subnet (e.g. 192.168.1.10, 10.0.0.0/8, fd00::/64; ! for all but)'));
+const addressMatch: Validator = s => (isAddressMatch(s) ? undefined : t('sewr.core.firewall.not_an_address_or_subnet', 'Not an address or subnet (e.g. 192.168.1.10, 10.0.0.0/8, fd00::/64; ! for all but)'));
 
 // a port or range, as fw4 takes them (80, 8000-8080, 8000:8080)
 const isPortRange = (s: string) => validators.portrange(s) === undefined;
@@ -305,8 +305,8 @@ export const firewallValidators = {
 
 // --- choices
 
-const POLICIES: Choice[] = perLocale((): Choice[] => ([['ACCEPT', t('sewr.core.firewall.accept', 'Accept')], ['REJECT', t('sewr.core.firewall.reject', 'Reject')], ['DROP', t('sewr.core.firewall.drop', 'Drop')]]));
-const policyLabel = (p: string) => POLICIES.find(([c]) => c === p.toUpperCase())?.[1].toLowerCase() ?? p;
+const POLICIES: Choice[] = perLocaleList((): Choice[] => ([['ACCEPT', t('sewr.core.firewall.accept', 'Accept')], ['REJECT', t('sewr.core.firewall.reject', 'Reject')], ['DROP', t('sewr.core.firewall.drop', 'Drop')]]));
+const policyLabel = (p: string) => { const label = POLICIES.find(([c]) => c === p.toUpperCase())?.[1]; return label === undefined ? p : inSentence(label); };
 
 // what a zone's policy is unset: the defaults' (as edited), fw4's drop if
 // they have none
@@ -331,9 +331,9 @@ const zoneChoices = (opts: { any?: string; device?: string } = {}) => (ctx: Choi
 	...(opts.device ? [['', opts.device] as Choice] : []),
 ];
 
-const PROTOS: Choice[] = perLocale((): Choice[] => ([['tcp udp', t('sewr.core.firewall.tcp_and_udp', 'TCP and UDP')], ['tcp', 'TCP'], ['udp', 'UDP']]));
-const RULE_PROTOS: Choice[] = perLocale((): Choice[] => ([...PROTOS, ['icmp', 'ICMP'], ['all', t('sewr.core.firewall.any', 'Any')]]));
-const NAT_PROTOS: Choice[] = perLocale((): Choice[] => ([['all', t('sewr.core.firewall.any', 'Any')], ...PROTOS, ['icmp', 'ICMP']]));
+const PROTOS: Choice[] = perLocaleList((): Choice[] => ([['tcp udp', t('sewr.core.firewall.tcp_and_udp', 'TCP and UDP')], ['tcp', 'TCP'], ['udp', 'UDP']]));
+const RULE_PROTOS: Choice[] = perLocaleList((): Choice[] => ([...PROTOS, ['icmp', 'ICMP'], ['all', t('sewr.core.firewall.any', 'Any')]]));
+const NAT_PROTOS: Choice[] = perLocaleList((): Choice[] => ([['all', t('sewr.core.firewall.any', 'Any')], ...PROTOS, ['icmp', 'ICMP']]));
 // fw4's other names for them
 const PROTO_ALIASES = { tcpudp: 'tcp udp', 'udp tcp': 'tcp udp', any: 'all', '*': 'all' };
 
@@ -346,12 +346,12 @@ const protoLabel = (v: UciValue | undefined) => {
 // and neither)
 const withPorts = (v: UciValue) => uciList(v).length === 0 || uciList(v).some(p => ['tcp', 'udp', 'tcpudp'].includes(p.toLowerCase()));
 
-const FAMILIES: Choice[] = [['', 'IPv4 and IPv6'], ['ipv4', 'IPv4 only'], ['ipv6', 'IPv6 only']];
+const FAMILIES: Choice[] = perLocaleList((): Choice[] => [['', t('sewr.core.firewall.set_family_any_short', 'IPv4 and IPv6')], ['ipv4', t('sewr.core.firewall.family_ipv4_only', 'IPv4 only')], ['ipv6', t('sewr.core.firewall.family_ipv6_only', 'IPv6 only')]]);
 
-const TARGETS: Choice[] = perLocale((): Choice[] => ([['ACCEPT', t('sewr.core.firewall.accept', 'Accept')], ['REJECT', t('sewr.core.firewall.reject', 'Reject')], ['DROP', t('sewr.core.firewall.drop', 'Drop')]]));
+const TARGETS: Choice[] = perLocaleList((): Choice[] => ([['ACCEPT', t('sewr.core.firewall.accept', 'Accept')], ['REJECT', t('sewr.core.firewall.reject', 'Reject')], ['DROP', t('sewr.core.firewall.drop', 'Drop')]]));
 // a rule's: also a helper or a mark for what it matches
 // (fw4's targets, LuCI's choices: NOTRACK is LuCI's "don't track")
-const RULE_TARGETS: Choice[] = perLocale((): Choice[] => ([...TARGETS, ['NOTRACK', t('sewr.core.firewall.notrack_target', 'Don\'t track (no connection tracking)')],
+const RULE_TARGETS: Choice[] = perLocaleList((): Choice[] => ([...TARGETS, ['NOTRACK', t('sewr.core.firewall.notrack_target', 'Don\'t track (no connection tracking)')],
 	['HELPER', t('sewr.core.firewall.assign_a_conntrack_helper', 'Assign a conntrack helper')], ['MARK', t('sewr.core.firewall.set_a_firewall_mark', 'Set a firewall mark')],
 	['DSCP', t('sewr.core.firewall.set_a_dscp_class', 'Set a DSCP class')]]));
 // a DSCP's choices: its classes (any value 0 to 63 typed)
@@ -359,7 +359,7 @@ const DSCP_CHOICES: Choice[] = DSCP_CLASSES.filter(c => c !== 'LE').map((c): Cho
 
 // what traffic is rejected with: fw4's reject codes (nft sends a TCP
 // reset only to TCP: other traffic it would drop)
-const REJECT_CODES: Choice[] = perLocale((): Choice[] => ([
+const REJECT_CODES: Choice[] = perLocaleList((): Choice[] => ([
 	['tcp-reset', t('sewr.core.firewall.reject_tcp_reset', 'TCP reset')], ['port-unreachable', t('sewr.core.firewall.reject_port_unreachable', 'Port unreachable (ICMP)')],
 	['admin-prohibited', t('sewr.core.firewall.reject_admin_prohibited', 'Administratively prohibited (ICMP)')], ['host-unreachable', t('sewr.core.firewall.reject_host_unreachable', 'Host unreachable (ICMP)')],
 	['no-route', t('sewr.core.firewall.reject_no_route', 'No route (ICMP)')],
@@ -367,14 +367,14 @@ const REJECT_CODES: Choice[] = perLocale((): Choice[] => ([
 
 // a zone's logging (fw4's log: a bit for the filter table's drops and
 // rejects, one for MSS clamping's mangle rule)
-const ZONE_LOG: Choice[] = perLocale((): Choice[] => ([
+const ZONE_LOG: Choice[] = perLocaleList((): Choice[] => ([
 	['', t('sewr.core.firewall.zone_log_off', 'Off')], ['1', t('sewr.core.firewall.zone_log_filter', 'Dropped and rejected traffic')],
 	['2', t('sewr.core.firewall.zone_log_mangle', 'MSS clamping')], ['3', t('sewr.core.firewall.zone_log_both', 'Both')],
 ]));
 
 // where an include goes in fw4's ruleset (fw4's parse_includeposition:
 // any start of a word, postpend for append)
-const POSITIONS: Choice[] = perLocale((): Choice[] => {
+const POSITIONS: Choice[] = perLocaleList((): Choice[] => {
 	const label: Record<typeof INCLUDE_POSITIONS[number], string> = {
 		'ruleset-prepend': t('sewr.core.firewall.position_ruleset_prepend', 'Before fw4\'s table (its own tables)'),
 		'ruleset-append': t('sewr.core.firewall.position_ruleset_append', 'After fw4\'s table (its own tables)'),
@@ -385,7 +385,7 @@ const POSITIONS: Choice[] = perLocale((): Choice[] => {
 	};
 	return INCLUDE_POSITIONS.map((p): Choice => [p, label[p]]);
 });
-const INCLUDE_TYPES: Choice[] = perLocale((): Choice[] => ([
+const INCLUDE_TYPES: Choice[] = perLocaleList((): Choice[] => ([
 	['nftables', t('sewr.core.firewall.include_nftables', 'nftables rules (a .nft file)')], ['script', t('sewr.core.firewall.include_script', 'A shell script, run after the firewall starts')],
 ]));
 
@@ -397,10 +397,10 @@ const helperChoices = (ctx: { context?: FirewallContext }): Choice[] =>
 const ipsetChoices = (ctx: { section(id: string): RowRef[] }): Choice[] =>
 	ctx.section('ipsets').filter(r => text(r.values.name)).map((r): Choice => [text(r.values.name), text(r.values.comment) ? `${text(r.values.name)} (${text(r.values.comment)})` : text(r.values.name)]);
 
-const SET_FAMILIES: Choice[] = perLocale((): Choice[] => [['ipv4', 'IPv4'], ['ipv6', 'IPv6'], ['any', t('sewr.core.firewall.set_family_any', 'IPv4 and IPv6 (MAC addresses and ports only)')]]);
+const SET_FAMILIES: Choice[] = perLocaleList((): Choice[] => [['ipv4', 'IPv4'], ['ipv6', 'IPv6'], ['any', t('sewr.core.firewall.set_family_any', 'IPv4 and IPv6 (MAC addresses and ports only)')]]);
 // a family in a set's summary
 const setFamily = (f: string) => (f === 'any' ? t('sewr.core.firewall.set_family_any_short', 'IPv4 and IPv6') : SET_FAMILIES.find(([x]) => x === f)?.[1] ?? f);
-const NAT_TARGETS: Choice[] = perLocale((): Choice[] => ([
+const NAT_TARGETS: Choice[] = perLocaleList((): Choice[] => ([
 	['MASQUERADE', t('sewr.core.firewall.masquerade_the_outgoing_interface_s', 'Masquerade (the outgoing interface\'s address)')],
 	['SNAT', t('sewr.core.firewall.rewrite_to_a_given_address', 'Rewrite to a given address or port (SNAT)')],
 	['ACCEPT', t('sewr.core.firewall.nat_accept', 'No rewriting')],
@@ -1038,7 +1038,7 @@ const markMatchField: FwField = perLocale((): FwField => ({
 }));
 // a rate in words: "10 a second"
 const rateChoice = (count: number, unit: string) => t('sewr.core.firewall.rate_choice', '{unit, select, second {{count} a second} minute {{count} a minute} hour {{count} an hour} other {{count} a day}}', { count, unit });
-const limitFields: FwField[] = perLocale((): FwField[] => ([
+const limitFields: FwField[] = perLocaleList((): FwField[] => ([
 	{
 		option: 'limit', label: t('sewr.core.firewall.rate_limit', 'Rate limit'), type: 'text', validate: limit, placeholder: t('sewr.core.common.placeholder_unlimited', 'unlimited'),
 		suggestions: [['10/second', rateChoice(10, 'second')], ['60/minute', rateChoice(60, 'minute')], ['3/hour', rateChoice(3, 'hour')], ['500/day', rateChoice(500, 'day')]],
@@ -1049,7 +1049,7 @@ const limitFields: FwField[] = perLocale((): FwField[] => ([
 		help: aside('explain', t('sewr.core.firewall.explain.how_many_packets_match_at', 'How many packets match at once before the rate holds')),
 	},
 ]));
-const timeFields: FwField[] = perLocale((): FwField[] => ([
+const timeFields: FwField[] = perLocaleList((): FwField[] => ([
 	{ option: 'weekdays', label: t('sewr.core.firewall.week_days', 'Week days'), type: 'text', validate: weekdays, placeholder: t('sewr.core.firewall.every_day', 'every day'), help: aside('example', t('sewr.core.firewall.example.e_g_mon_tue_wed', 'e.g. Mon Tue Wed Thu Fri; ! for all but')) },
 	{
 		option: 'monthdays', label: t('sewr.core.firewall.days_of_the_month', 'Days of the month'), type: 'text', validate: monthdays, depends: { monthdays: isSet }, clearWhenHidden: true,
@@ -1125,7 +1125,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 				},
 				{
 					option: 'flow_offloading', label: t('sewr.core.firewall.software_flow_offloading', 'Software flow offloading'), type: 'flag',
-					help: sentences(aside('explain', t('sewr.core.firewall.explain.flow_offloading_help', 'Routes established connections past the firewall.')), t('sewr.core.firewall.flow_offloading_needs', 'Needs the kernel\'s flow offload module (kmod-nft-offload), or the firewall won\'t load; doesn\'t work with QoS/SQM.')),
+					help: sentences(aside('explain', t('sewr.core.firewall.explain.flow_offloading_help', 'Routes established connections past the firewall.')), protect('warning', t('sewr.core.firewall.flow_offloading_needs', 'Needs the kernel\'s flow offload module (kmod-nft-offload), or the firewall won\'t load; doesn\'t work with QoS/SQM.'))),
 				},
 				{
 					option: 'flow_offloading_hw', label: t('sewr.core.firewall.hardware_flow_offloading', 'Hardware flow offloading'), type: 'flag', depends: { flow_offloading: '1' }, clearWhenHidden: true,
@@ -1182,11 +1182,11 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 				{ option: 'masq6', label: t('sewr.core.firewall.masquerade_ipv6', 'Masquerade IPv6 too'), type: 'flag', help: aside('explain', t('sewr.core.firewall.explain.masquerade_ipv6_help', 'NAT66: for an upstream that gives the router one IPv6 address and no prefix')) },
 				{
 					option: 'masq_src', label: t('sewr.core.firewall.masquerade_from', 'Masquerade only from'), type: 'list', validate: addressMatch, placeholder: t('sewr.core.common.placeholder_any', 'any'),
-					depends: [{ masq: '1' }, { masq6: '1' }], clearWhenHidden: true, help: aside('explain', t('sewr.core.firewall.explain.masquerade_from_help', 'Source addresses or subnets; ! for all but')),
+					depends: [{ masq: '1' }, { masq6: '1' }], clearWhenHidden: true, help: aside('hint', t('sewr.core.firewall.hint.masquerade_from_help', 'Source addresses or subnets; ! for all but')),
 				},
 				{
 					option: 'masq_dest', label: t('sewr.core.firewall.masquerade_to', 'Masquerade only to'), type: 'list', validate: addressMatch, placeholder: t('sewr.core.common.placeholder_any', 'any'),
-					depends: [{ masq: '1' }, { masq6: '1' }], clearWhenHidden: true, help: aside('explain', t('sewr.core.firewall.explain.masquerade_to_help', 'Destination addresses or subnets; ! for all but')),
+					depends: [{ masq: '1' }, { masq6: '1' }], clearWhenHidden: true, help: aside('hint', t('sewr.core.firewall.hint.masquerade_to_help', 'Destination addresses or subnets; ! for all but')),
 				},
 				{
 					option: 'masq_allow_invalid', label: t('sewr.core.firewall.allow_invalid', 'Let invalid packets out'), type: 'flag', depends: [{ masq: '1' }, { masq6: '1' }], clearWhenHidden: true,
@@ -1249,7 +1249,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 			check: checkRedirect,
 			hint: hintRedirect,
 			fields: [
-				name(t('sewr.core.firewall.e_g_game_server', 'e.g. Game server')),
+				name(aside('example', t('sewr.core.firewall.example.e_g_game_server', 'e.g. Game server'))),
 				{ option: 'proto', label: t('sewr.core.common.protocol', 'Protocol'), type: 'select', default: 'tcp udp', choices: PROTOS, aliases: PROTO_ALIASES },
 				zoneRefField('src', t('sewr.core.firewall.from_zone', 'From zone'), { required: true, choices: zoneChoices() }),
 				{
@@ -1258,7 +1258,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 				},
 				zoneRefField('dest', t('sewr.core.firewall.to_zone', 'To zone'), { choices: zoneChoices({ device: t('sewr.core.firewall.where_the_address_is', 'Where the address is') }) }),
 				{
-					option: 'dest_ip', label: t('sewr.core.firewall.internal_address', 'Internal address'), type: 'text', validate: 'ipaddr', placeholder: 'e.g. 192.168.1.20',
+					option: 'dest_ip', label: t('sewr.core.firewall.internal_address', 'Internal address'), type: 'text', validate: 'ipaddr', placeholder: aside('example', t('sewr.core.common.example.placeholder_eg_address', 'e.g. {address}', { address: '192.168.1.20' })),
 					suggestions: ctx => ctx.context?.hosts ?? [], help: aside('explain', t('sewr.core.firewall.explain.the_device_to_pass_connections', 'The device to pass connections on to; a static lease keeps its address')),
 				},
 				{
@@ -1313,7 +1313,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 			check: checkRule,
 			hint: hintRule,
 			fields: [
-				name(t('sewr.core.firewall.e_g_allow_wireguard', 'e.g. Allow WireGuard')),
+				name(aside('example', t('sewr.core.firewall.example.e_g_allow_wireguard', 'e.g. Allow WireGuard'))),
 				{ option: 'proto', label: t('sewr.core.common.protocol', 'Protocol'), type: 'select', default: 'tcp udp', choices: RULE_PROTOS, aliases: PROTO_ALIASES },
 				zoneRefField('src', t('sewr.core.firewall.from_label', 'From'), { choices: zoneChoices({ any: t('sewr.core.firewall.any_zone_choice', 'Any zone'), device: t('sewr.core.firewall.the_router_itself', 'The router itself') }) }),
 				{ option: 'src_ip', label: t('sewr.core.firewall.from_addresses', 'From addresses'), type: 'list', validate: addressMatch, placeholder: t('sewr.core.common.placeholder_any', 'any') },
@@ -1322,7 +1322,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 				{ option: 'dest_ip', label: t('sewr.core.firewall.to_addresses', 'To addresses'), type: 'list', validate: addressMatch, placeholder: t('sewr.core.common.placeholder_any', 'any') },
 				{
 					option: 'dest_port', label: t('sewr.core.firewall.to_ports', 'To ports'), type: 'text', validate: portMatch, placeholder: t('sewr.core.common.placeholder_any', 'any'), depends: ports, clearWhenHidden: true,
-					help: 'e.g. 51820, or 80 443',
+					help: aside('example', t('sewr.core.firewall.example.dest_ports_help', 'e.g. {port}, or {ports}', { port: 51820, ports: '80 443' })),
 				},
 				icmpField,
 				...inGroup('matches', { option: 'family', label: t('sewr.core.firewall.address_family', 'Address family'), type: 'select', choices: FAMILIES },
@@ -1376,7 +1376,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 			empty: t('sewr.core.firewall.no_nat_rules', 'No NAT rules.'),
 			check: checkNat,
 			fields: [
-				name(t('sewr.core.firewall.e_g_vpn_source_address', 'e.g. VPN source address')),
+				name(aside('example', t('sewr.core.firewall.example.e_g_vpn_source_address', 'e.g. VPN source address'))),
 				{ option: 'proto', label: t('sewr.core.common.protocol', 'Protocol'), type: 'select', default: 'all', choices: NAT_PROTOS, aliases: PROTO_ALIASES },
 				zoneRefField('src', t('sewr.core.firewall.leaving_through_zone', 'Leaving through zone'), { required: true, choices: zoneChoices({ any: t('sewr.core.firewall.any_zone_choice', 'Any zone') }) }),
 				{ option: 'src_ip', label: t('sewr.core.firewall.from_address', 'From address'), type: 'text', validate: addressMatch, placeholder: t('sewr.core.common.placeholder_any', 'any') },
@@ -1420,7 +1420,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 			fields: [
 				{
 					option: 'name', label: t('sewr.core.common.name', 'Name'), type: 'text', required: true, fixed: true, validate: ipsetName, placeholder: aside('example', t('sewr.core.common.example.placeholder_eg_blocklist', 'e.g. blocklist')),
-					help: sentences(aside('explain', t('sewr.core.firewall.explain.rules_match_the_set_by', 'Rules match the set by this.')), t('sewr.core.common.cant_change_later', 'It can\'t change later.')),
+					help: sentences(aside('explain', t('sewr.core.firewall.explain.rules_match_the_set_by', 'Rules match the set by this.')), protect('warning', t('sewr.core.common.cant_change_later', 'It can\'t change later.'))),
 				},
 				{ option: 'comment', label: t('sewr.core.firewall.comment', 'Comment'), type: 'text' },
 				{ option: 'family', label: t('sewr.core.firewall.family', 'Family'), type: 'select', default: 'ipv4', choices: SET_FAMILIES, aliases: { '4': 'ipv4', '6': 'ipv6', inet: 'ipv4', all: 'any', '*': 'any' } },
@@ -1429,8 +1429,8 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 					help: aside('explain', t('sewr.core.firewall.explain.what_each_entry_is_in', 'What each entry is, in order: ip, net (a network), mac or port, with src_ or dest_ for which of the packet\'s (src_ip, dest_net, src_mac, dest_port)')),
 				},
 				{
-					option: 'entry', label: t('sewr.core.firewall.entries', 'Entries'), type: 'list', placeholder: 'e.g. 192.0.2.10',
-					help: aside('explain', t('sewr.core.firewall.explain.a_value_per_field_between', 'A value per field, between spaces (for src_ip dest_port: 192.0.2.10 443)')),
+					option: 'entry', label: t('sewr.core.firewall.entries', 'Entries'), type: 'list', placeholder: aside('example', t('sewr.core.common.example.placeholder_eg_address', 'e.g. {address}', { address: '192.0.2.10' })),
+					help: aside('hint', t('sewr.core.firewall.hint.a_value_per_field_between', 'A value per field, between spaces (for src_ip dest_port: 192.0.2.10 443)')),
 				},
 				{
 					option: 'loadfile', label: t('sewr.core.firewall.entries_from_a_file', 'Entries from a file'), type: 'text', validate: 'abspath', placeholder: t('sewr.core.common.placeholder_none', 'none'),
@@ -1451,7 +1451,9 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 		{
 			id: 'includes',
 			title: t('sewr.core.firewall.custom_rules', 'Custom rules'),
-			help: aside('explain', t('sewr.core.firewall.explain.custom_rules_help', 'Files of nftables rules fw4 puts into its ruleset where each says, in order. A rule that doesn\'t load keeps the whole ruleset from loading: the check before applying says so. Files in /etc/nftables.d are included anyway, in fw4\'s table.')),
+			help: sentences(
+				aside('explain', t('sewr.core.firewall.explain.custom_rules_files', 'Files of nftables rules fw4 puts into its ruleset where each says, in order. Files in /etc/nftables.d are included anyway, in fw4\'s table.')),
+				protect('warning', t('sewr.core.firewall.custom_rules_one_bad_rule', 'A rule that doesn\'t load keeps the whole ruleset from loading: the check before applying says so.'))),
 			type: 'include',
 			rowTitle: v => text(v.path) || t('sewr.core.firewall.new_include', 'New include'),
 			summary: includeSummary,
@@ -1464,7 +1466,7 @@ export const firewallSettings: FormDef<FirewallContext> = perLocale((): FormDef<
 			fields: [
 				{ option: 'type', label: t('sewr.core.firewall.include_type', 'Type'), type: 'select', default: 'script', choices: INCLUDE_TYPES },
 				{
-					option: 'path', label: t('sewr.core.firewall.include_path', 'File'), type: 'text', required: true, validate: 'abspath', placeholder: 'e.g. /etc/sewr/nftables/rules.nft',
+					option: 'path', label: t('sewr.core.firewall.include_path', 'File'), type: 'text', required: true, validate: 'abspath', placeholder: aside('example', t('sewr.core.common.example.placeholder_eg_path', 'e.g. {path}', { path: '/etc/sewr/nftables/rules.nft' })),
 					help: aside('explain', t('sewr.core.firewall.explain.include_path_help', 'A file on the router; fw4 skips the include while it isn\'t there')),
 				},
 				{

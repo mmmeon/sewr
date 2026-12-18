@@ -10,7 +10,7 @@
 import { CANT_UNDO, HISTORY_MASKED, HISTORY_NOTE, historyKeepText, historyLoadErrorText, HistoryPage, NO_HISTORY, pageTitle, t, UNDO, UNDO_HELP, UNDOING } from '@sewr/core';
 import { useEffect } from 'preact/hooks';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { useController, useStore } from '../hooks.ts';
 
 export default function HistoryScreen({ ubus, onExpired, changes, snapshots, writable, ext }: ScreenProps) {
@@ -24,7 +24,7 @@ export default function HistoryScreen({ ubus, onExpired, changes, snapshots, wri
 	if (loadError && !history) return <main class="page"><p class="error" data-state="bad" role="alert">{historyLoadErrorText(loadError)} <button class="link" onClick={() => void page.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
 	// the extensions' list marks their secret fields: no values before it
 	// (unknown: every value masked)
-	if (!history || secrets === 'waiting') return <main class="page"><Loading /></main>;
+	if (!history || secrets === 'waiting') return <PagePending title={pageTitle('/history')} />;
 	const rows = page.rows();
 	return (
 		<main class="page">

@@ -6,6 +6,7 @@ import { Probe, ROUTER_BACKOFF } from './controllers.ts';
 import type { BaseHooks } from './hooks.ts';
 import { isSessionGone, Store, type Ubus } from './client.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // a restart watch's probe gets no answer after this
 const RESTART_PROBE_MS = 3000;
@@ -25,7 +26,7 @@ export class RestartWatch extends Store<{ stillUp: boolean }> {
 	#now: () => number;
 	#since = 0;
 
-	constructor(ubus: Ubus, expired: (message?: string) => void, message = t('sewr.core.restart-watch.restarted', 'The router restarted. Sign in again.'),
+	constructor(ubus: Ubus, expired: (message?: string) => void, message = protect('state', t('sewr.core.restart-watch.restarted', 'The router restarted. Sign in again.')),
 		opts: { now?: () => number; stillUpMs?: number } = {}) {
 		super({ stillUp: false });
 		this.expired = expired;

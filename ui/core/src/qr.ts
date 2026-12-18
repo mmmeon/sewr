@@ -1,4 +1,5 @@
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 // A QR code encoder for short texts (a WireGuard peer's configuration):
 // byte mode (UTF-8), error correction level M, the smallest version that
 // fits (1–40), the mask with the lowest penalty, as ISO/IEC 18004 has it.
@@ -63,7 +64,7 @@ function rsRemainder(data: number[], divisor: number[]): number[] {
 
 export class QrTooLong extends Error {
 	constructor() {
-		super(t('sewr.core.qr.too_long_for_a_qr', 'Too long for a QR code'));
+		super(protect('error', t('sewr.core.qr.too_long_for_a_qr', 'Too long for a QR code')));
 		this.name = 'QrTooLong';
 	}
 }

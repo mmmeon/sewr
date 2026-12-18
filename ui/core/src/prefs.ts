@@ -16,7 +16,6 @@
 
 import { call, isSessionGone, type Json, type Result, Store, type Ubus, UbusError, UbusStatus } from './client.ts';
 import type { NoticeDismissals } from './notices.ts';
-import { batchSoon } from './batch-soon.ts';
 import { ASIDE_KINDS, type AsideKind, isAsideKind, setAsides } from './locale.ts';
 import { parseThemePref, type ThemePref } from './theme.ts';
 
@@ -96,7 +95,7 @@ export class AccountPrefsStore extends Store<AccountPrefsState> {
 
 	// (in one request with the other calls of this tick: the shell's at sign-in)
 	async load(): Promise<void> {
-		const [r] = await batchSoon<Json>(this.#ubus, [prefsCall()]);
+		const [r] = await this.#ubus.batch<Json>([prefsCall()]);
 		this.take(r);
 	}
 

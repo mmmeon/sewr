@@ -114,7 +114,8 @@ export class StatusCards extends SlotSources<State> {
 	view(at: 'before' | 'after'): CardView[] {
 		return this.state[at].flatMap(({ card, file }) => {
 			const shows = (b: CardBlock) => {
-				if (b.type === 'text') return true;
+				// (a text whose words are hidden, as an explanation may be: not shown)
+				if (b.type === 'text') return !!b.text;
 				const k = sourceKey(file, b.source);
 				return this.wanted.has(k) && !this.state.data[k]?.denied;
 			};
@@ -130,7 +131,7 @@ export class StatusCards extends SlotSources<State> {
 				const rows = lookedUp(st.rows, lookingItems(b), rowsOf);
 				return rows === st.rows ? st : { ...st, rows };
 			};
-			if (!blocks.some(b => b.type !== 'text') && card.blocks.some(b => b.type !== 'text')) return [];
+			if (!blocks.length || (!blocks.some(b => b.type !== 'text') && card.blocks.some(b => b.type !== 'text'))) return [];
 			return [{
 				key: `${file}/${card.id}`, title: card.title, inputs: card.inputs,
 				blocks: blocks.map(block => {

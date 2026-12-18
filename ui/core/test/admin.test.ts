@@ -301,6 +301,8 @@ test('admin view: password errors as shown, a key as pasted, the last key\'s rem
 	const v = certificateView({ https: true, path: '/etc/uhttpd.crt', cert }, Date.parse('2027-11-01T00:00:00Z'));
 	assert.ok('facts' in v);
 	assert.deepEqual(v.facts.map(([l]) => l), ['Subject', 'Issued by', 'Valid', 'File']);
+	// the clients find the validity and the file by name, not by the label (in the UI language)
+	assert.deepEqual(v.facts.map(([, , f]) => f), ['subject', 'issuer', 'valid', 'file']);
 	assert.equal(v.facts[1][1], 'itself (self-signed: browsers warn until you accept it)');
 	assert.deepEqual(v.left, { text: '13 days left', bad: false });
 	assert.deepEqual((certificateView({ https: true, cert }, Date.parse('2028-01-01T00:00:00Z')) as any).left, { text: 'expired', bad: true });

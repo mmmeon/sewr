@@ -349,7 +349,7 @@ call "$S" sewr-backup check_upload "{\"id\":\"$UP\"}"
 call "$S" sewr-backup restore "{\"id\":\"$UP\"}"; check 'restore without the router'"'"'s name: INVALID_ARGUMENT' '.result == [2]'
 call "$S" sewr-backup restore "$(jq -nc --arg i "$UP" --arg h "x$HOST" '{id: $i, hostname: $h}')"; check 'restore with another name: refused, hostname' '.result == [0, {refused: "hostname"}]'
 if [ -n "${ROUTER_SH:-}" ]; then
-	expect 'nothing of the refused archives was written' '[ "$($ROUTER_SH "ls -d /etc/sewr-* /tmp/sewr-test-* /usr/bin/sewr-test-* /tmp/sewr-esc /root/sewr-test-* /etcfoo /rvwout /var/run/sewr-test-* 2>/dev/null | wc -l")" = 0 ]'
+	expect 'nothing of the refused archives was written' '[ "$($ROUTER_SH "ls -d /etc/sewr-* /tmp/sewr-test-* /usr/bin/sewr-test-* /tmp/sewr-esc /root/sewr-test-* /etcfoo /rvwout /var/run/sewr-test-* 2>/dev/null | grep -vx /etc/sewr-dev-unavailable | wc -l")" = 0 ]'
 	expect '... nor /lib/functions.sh changed' '! $ROUTER_SH "grep -q \"sewr test\" /lib/functions.sh"'
 fi
 

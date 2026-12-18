@@ -1,4 +1,4 @@
-import { onLocale, type Session, setAsides, Ubus } from '@sewr/core';
+import { apartCall, onLocale, type Session, setAsides, Ubus } from '@sewr/core';
 import { memoryAsides } from './asides.ts';
 import { render } from 'ink';
 import { parseArgs } from 'node:util';
@@ -130,7 +130,7 @@ if (opts.demo) {
 		const dispatcher = new Agent({ connect: { rejectUnauthorized: false } });
 		fetch = (input, init) => undiciFetch(input, { ...(init as object), dispatcher }) as unknown as Promise<Response>;
 	}
-	ubus = new Ubus({ url: new URL('/ubus', origin).href, ...(fetch && { fetch }) });
+	ubus = new Ubus({ url: new URL('/ubus', origin).href, ...(fetch && { fetch }), merge: { apart: apartCall } });
 }
 
 // ASCII mode (glyphs.ts): asked for, or what the terminal seems to take

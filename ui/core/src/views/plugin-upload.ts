@@ -15,13 +15,13 @@ import { sizeText } from '../format.ts';
 import { callError } from '../errors.ts';
 import { isObj, shownText } from '../format-value.ts';
 import type { Block } from '../plugin-page.ts';
-import { ACTION_BUSY, messages, refusalText } from '../reply.ts';
+import { ACTION_BUSY_REFUSED, messages, refusalText } from '../reply.ts';
 import { atMost, limitText, uploadFailed, uploadRefusedText } from '../upload.ts';
 import { earlierText, otherText, UPLOAD_CANCELLED, uploadingText } from './earlier-upload.ts';
 import type { Said } from './panels.ts';
 import { t } from '../i18n.ts';
 import { formatList } from '../intl.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 
 export type UploadBlock = Extract<Block, { type: 'upload' }>;
 
@@ -37,20 +37,20 @@ export const UPLOAD_BLOCK_WORDS = {
 	get checkEarlier() { return t('sewr.core.views.plugin-upload.check_file', 'Check it'); },
 	get checkAgain() { return t('sewr.core.common.check_again', 'Check again'); },
 	get remove() { return t('sewr.core.views.plugin-upload.remove_file', 'Remove it'); },
-	get chooseFirst() { return t('sewr.core.views.plugin-upload.upload_block_words.choose_first', 'Choose a file first'); },
+	get chooseFirst() { return protect('error', t('sewr.core.views.plugin-upload.upload_block_words.choose_first', 'Choose a file first')); },
 };
 export const UPLOAD_BLOCK_CANCELLED = UPLOAD_CANCELLED;
-export const UPLOAD_BLOCK_GONE = () => t('sewr.core.views.plugin-upload.upload_block_gone', 'The upload is no longer on the router.');
-export const UPLOAD_BLOCK_FAILED = () => t('sewr.core.views.plugin-upload.upload_block_failed', 'The file failed the router\'s check.');
-export const UPLOAD_BLOCK_NOT_PASSED = () => t('sewr.core.views.plugin-upload.upload_block_not_passed', 'The router\'s check didn\'t say that the file passed.');
-export const UPLOAD_BLOCK_PASSED = () => t('sewr.core.views.plugin-upload.upload_block_passed', 'It passed the router\'s check.');
+export const UPLOAD_BLOCK_GONE = () => protect('state', t('sewr.core.views.plugin-upload.upload_block_gone', 'The upload is no longer on the router.'));
+export const UPLOAD_BLOCK_FAILED = () => protect('error', t('sewr.core.views.plugin-upload.upload_block_failed', 'The file failed the router\'s check.'));
+export const UPLOAD_BLOCK_NOT_PASSED = () => protect('error', t('sewr.core.views.plugin-upload.upload_block_not_passed', 'The router\'s check didn\'t say that the file passed.'));
+export const UPLOAD_BLOCK_PASSED = () => protect('state', t('sewr.core.views.plugin-upload.upload_block_passed', 'It passed the router\'s check.'));
 export const UPLOAD_BLOCK_EMPTY = () => t('sewr.core.common.file_empty', 'The file is empty');
 export const blockUploadErrorText = (why: string) => t('sewr.core.views.plugin-upload.couldn_t_upload_the_file', 'Couldn\'t upload the file: {why}', { why });
 export const blockCheckErrorText = (why: string) => t('sewr.core.views.plugin-upload.couldn_t_check_the_file', 'Couldn\'t check the file: {why}', { why });
 export const blockRemoveErrorText = (why: string) => t('sewr.core.views.plugin-upload.couldn_t_remove_the_file', 'Couldn\'t remove the file: {why}', { why });
 export const blockEarlierText = (u: NonNullable<UploadInfo['upload']>) => earlierText('file', u);
 // the upload the page holds: its file (name: '' for an earlier visit's) and size
-export const blockHeldText = (name: string, size: number) => t('sewr.core.views.plugin-upload.is_on_the_router', '{named, select, no {The file uploaded earlier ({size}) is on the router.} other {{name} ({size}) is on the router.}}', { named: name ? 'yes' : 'no', name, size: sizeText(size) });
+export const blockHeldText = (name: string, size: number) => protect('state', t('sewr.core.views.plugin-upload.is_on_the_router', '{named, select, no {The file uploaded earlier ({size}) is on the router.} other {{name} ({size}) is on the router.}}', { named: name ? 'yes' : 'no', name, size: sizeText(size) }));
 // what's taken: the endings offered (a hint) and the most that's sent
 export function blockUploadHelp(accept: string[] | undefined, max: number): string {
 	const typed = accept?.length ? 'yes' : 'no', types = accept?.length ? formatList(accept, 'disjunction') : '';
@@ -97,7 +97,7 @@ function refused(r: unknown): void {
 	if (said) throw new UploadError(said);
 	const no = refusal(r);
 	if (no === undefined) return;
-	if (no === 'busy') throw new UploadError(ACTION_BUSY());
+	if (no === 'busy') throw new UploadError(ACTION_BUSY_REFUSED());
 	throw new UploadError(refusalText(r as never) ?? t('sewr.core.common.router_refused_code', 'The router refused it ({code})', { code: no }));
 }
 
@@ -111,7 +111,7 @@ export function blockCheckOutcome(r: unknown): { ok: boolean; said: Said[] } {
 	const no = (text: string): { ok: boolean; said: Said[] } => ({ ok: false, said: [{ text, error: true }] });
 	if (isObj(r) && r.error !== undefined) return { ok: false, said: messages(r.error).map(text => ({ text, error: true })) };
 	if (isObj(r) && r.refused !== undefined) {
-		return refusal(r) === 'incomplete' ? no(t('sewr.core.views.plugin-upload.the_upload_isn_t_complete', 'The upload isn\'t complete: upload it again.')) : no(refusalText(r as never) ?? t('sewr.core.views.plugin-upload.the_router_refused_the_check', 'The router refused the check.'));
+		return refusal(r) === 'incomplete' ? no(protect('error', t('sewr.core.views.plugin-upload.the_upload_isn_t_complete', 'The upload isn\'t complete: upload it again.'))) : no(refusalText(r as never) ?? protect('error', t('sewr.core.views.plugin-upload.the_router_refused_the_check', 'The router refused the check.')));
 	}
 	const notes = isObj(r) ? messages(r.notes) : [];
 	if (!isObj(r) || r.valid !== true) {

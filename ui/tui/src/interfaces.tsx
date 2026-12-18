@@ -37,7 +37,9 @@ export function InterfacesView(props: ViewProps) {
 }
 
 export function useInterfacesPage(props: ViewProps, { form, notes, protocols, slotList, sources }: InterfacesForm): FormPage {
-	const { ubus, onExpired, host, client, allowed, open, writable, width, height } = props;
+	const { ubus, onExpired, host, client, allowed, open, width, height } = props;
+	// (nothing staged from a cached copy of the form: its own read first)
+	const writable = props.writable && !form.state.stale;
 	const current = useRef(protocols);
 	current.current = protocols;
 	// the protocols' status with the rest, where a row has one

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { Notices } from '../src/notices.ts';
 import { UserActivity } from '../src/activity.ts';
 import { DriftCheck } from '../src/drift.ts';
@@ -11,7 +11,21 @@ import { accessKey } from '../src/client.ts';
 import { driftAccess, healthNeeds, noticesAccess } from '../src/page-access.ts';
 import { endpoint } from './router.ts';
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+// time passes only as a test says (mock.timers), a millisecond at a time,
+// what each one set off settled (the fake router's replies, the timers
+// they set) before the next: the same order as real time, without its load
+beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }));
+afterEach(() => mock.timers.reset());
+const settle = async () => {
+	for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
+};
+const sleep = async (ms: number) => {
+	await settle();
+	for (let i = 0; i < ms; i++) {
+		mock.timers.tick(1);
+		await settle();
+	}
+};
 const ids = (n: Notices) => n.state.notices.map(x => x.id).sort();
 const all: RouterNoticesGrants = { notices: true, health: false, drift: false, driftSeen: false, upgradable: false, upgradeAll: false, firmwareOptIn: false, firmwareUpgrade: false };
 const jid = 'a'.repeat(32);

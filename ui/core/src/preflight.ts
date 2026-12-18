@@ -37,6 +37,7 @@ export interface Finding {
 export type { PreflightConfigs } from './uci-forms.ts';
 import type { PreflightConfigs } from './uci-forms.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // what the checks look at, read together: the configs as staged and as
 // committed, and the staged changes; with firewall changes, fw4's own
@@ -569,7 +570,7 @@ export function findingsSummary(more: Finding[], client: Client, gave = 0): Appl
 		warnings ? t('sewr.core.common.more_warnings', '{count, plural, one {# more warning} other {# more warnings}}', { count: warnings }) : '',
 		gave ? t('sewr.core.preflight.more_notes', '{count, plural, one {# more note} other {# more notes}}', { count: gave }) : '',
 	];
-	return { id: 'preflight:more', text: t('sewr.core.preflight.findings_more', '{client, select, web {Review lists} other {L lists}} {counts}.', { client: client.kind, counts: formatList(counts.filter(Boolean)) }), warn: problems > 0 };
+	return { id: 'preflight:more', text: protect('warning', t('sewr.core.preflight.findings_more', '{client, select, web {Review lists} other {L lists}} {counts}.', { client: client.kind, counts: formatList(counts.filter(Boolean)) })), warn: problems > 0 };
 }
 
 // The findings as notes for the pending-changes bar: the first three, then

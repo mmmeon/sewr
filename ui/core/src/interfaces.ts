@@ -41,9 +41,9 @@ import { bridgeOptions, checkBridgeOptions, deviceOptions, hintDeviceOptions, li
 import { comesUp, overlaps, staticSubnets } from './static-subnets.ts';
 import { type RouteTable } from './route-table.ts';
 import { loadedTables, routeValidators, ruleMatch, tableChoices, unknownTable } from './routes.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
 import { formatList } from './intl.ts';
-import { inSentence } from './locale.ts';
+import { inSentence, protect } from './locale.ts';
 import { aside } from './locale.ts';
 import { sentences } from './sentences.ts';
 
@@ -347,7 +347,7 @@ const qosTwice = (v: FormValues, moved: (o: string) => boolean): FormErrors => {
 		if (!moved(o)) continue;
 		const from = uciList(v[o]).map(e => e.split(':')[0].replace(/^0+(?=\d)/, ''));
 		const twice = from.find((f, i) => from.indexOf(f) !== i);
-		if (twice !== undefined) errors[o] = t('sewr.core.interfaces.qos_twice', 'Priority {priority} is mapped twice', { priority: twice });
+		if (twice !== undefined) errors[o] = protect('error', t('sewr.core.interfaces.qos_twice', 'Priority {priority} is mapped twice', { priority: twice }));
 	}
 	return errors;
 };
@@ -363,7 +363,7 @@ const VLAN = (type: string, label: string): DeviceType => ({
 	}),
 	// (fixed: the same name mustn't come to mean another VLAN; as LuCI)
 	fields: [
-		{ option: 'vid', label: 'VLAN ID', type: 'number', required: true, fixed: true, min: 1, max: 4094, placeholder: '10' },
+		{ option: 'vid', label: t('sewr.core.interfaces.vlan_id', 'VLAN ID'), type: 'number', required: true, fixed: true, min: 1, max: 4094, placeholder: '10' },
 		{
 			option: 'ingress_qos_mapping', label: t('sewr.core.interfaces.ingress_qos_mapping', 'Incoming priority map'), type: 'list', validate: qosMap('ingress'), placeholder: '3:5',
 			help: aside('explain', t('sewr.core.interfaces.explain.ingress_qos_help', 'A frame\'s VLAN priority (0 to 7), a colon and the priority the router gives the packet')),
@@ -377,7 +377,7 @@ const VLAN = (type: string, label: string): DeviceType => ({
 
 // sewr's own (rule 8: what a default image has); bridge has its section, so
 // it's no choice here, but a package can't take the type
-export const builtInDevices: DeviceType[] = perLocale((): DeviceType[] => ([
+export const builtInDevices: DeviceType[] = perLocaleList((): DeviceType[] => ([
 	{ type: 'bridge', label: t('sewr.core.interfaces.bridge_label', 'Bridge'), on: 'ports', builtIn: true, offered: () => false, fields: [] },
 	VLAN('8021q', 'VLAN (802.1q)'),
 	VLAN('8021ad', t('sewr.core.interfaces.vlan_802_1ad', 'VLAN (802.1ad)')),
@@ -419,11 +419,11 @@ const STATIC: Protocol = perLocale((): Protocol => ({
 
 // sewr's own protocols (rule 8 of docs/extensions.md: netifd's and the
 // default packages'), in the choice's order
-export const builtInProtocols: Protocol[] = perLocale((): Protocol[] => ([
+export const builtInProtocols: Protocol[] = perLocaleList((): Protocol[] => ([
 	STATIC,
 	{
 		proto: 'dhcp', label: t('sewr.core.interfaces.dhcp_client', 'DHCP client'), device: 'needs', peer: true, builtIn: true,
-		fields: [{ option: 'hostname', label: t('sewr.core.interfaces.host_name_to_send', 'Host name to send'), type: 'text', validate: sentHostname, placeholder: t('sewr.core.interfaces.the_router_s', 'the router\'s'), help: aside('explain', t('sewr.core.interfaces.explain.sends_none', '* sends none')) }],
+		fields: [{ option: 'hostname', label: t('sewr.core.interfaces.host_name_to_send', 'Host name to send'), type: 'text', validate: sentHostname, placeholder: t('sewr.core.interfaces.the_router_s', 'the router\'s'), help: aside('hint', t('sewr.core.interfaces.hint.sends_none', '* sends none')) }],
 	},
 	{
 		proto: 'dhcpv6', label: t('sewr.core.interfaces.dhcpv6_client', 'DHCPv6 client'), device: 'needs', peer: true, builtIn: true,
@@ -490,10 +490,10 @@ const deviceChoices = (types: DeviceType[]) => (ctx: Sections & { context?: Inte
 		...bridges.map(bridgeName).filter(Boolean).flatMap((b): Choice[] => [[b, t('sewr.core.interfaces.bridge', '{name} (bridge)', { name: b })],
 			// its VLANs (netifd's br-lan.10 for bridge VLAN 10)
 			...ctx.section('vlans').filter(v => text(v.values.device) === b && text(v.values.vlan))
-				.map((v): Choice => [`${b}.${text(v.values.vlan)}`, `${b}.${text(v.values.vlan)} (VLAN ${text(v.values.vlan)} of ${b})`])]),
+				.map((v): Choice => [`${b}.${text(v.values.vlan)}`, t('sewr.core.interfaces.bridge_vlan', '{device} (VLAN {vlan} of {bridge})', { device: `${b}.${text(v.values.vlan)}`, vlan: text(v.values.vlan), bridge: b })])]),
 		...devices.filter(d => bridgeName(d)).map((d): Choice => {
 			const tv = text(d.values.type);
-			return [bridgeName(d), `${bridgeName(d)} (${types.find(x => x.type === tv)?.label ?? (shownText(tv) || 'device')})`];
+			return [bridgeName(d), `${bridgeName(d)} (${types.find(x => x.type === tv)?.label ?? (shownText(tv) || t('sewr.core.interfaces.device_type_unset', 'device'))})`];
 		}),
 		...(ctx.context?.ports ?? []).filter(p => !names.includes(p)).map((p): Choice => {
 			const b = bridgeOf(made(ctx), p);
@@ -737,7 +737,7 @@ const checkDevice = (types: DeviceType[]) => (v: FormValues, ctx: CheckContext<I
 const deviceSummary = (types: DeviceType[]) => (v: FormValues): string | undefined => {
 	const tv = types.find(x => x.type === text(v.type));
 	if (!tv) return text(v.type) ? t('sewr.core.interfaces.set_up_in_luci', '{type}, set up in LuCI', { type: shownText(text(v.type)) }) : undefined;
-	return [tv.label, tv.on === 'base' ? `on ${shownText(text(v.ifname)) || '?'}` : tv.on === 'ports' ? uciList(v.ports).map(shownText).join(', ') || t('sewr.core.interfaces.no_ports', 'no ports') : '', tv.summary?.(v) ?? ''].filter(Boolean).join(' · ');
+	return [tv.label, tv.on === 'base' ? t('sewr.core.interfaces.summary_on_device', 'on {device}', { device: shownText(text(v.ifname)) || '?' }) : tv.on === 'ports' ? uciList(v.ports).map(shownText).join(', ') || t('sewr.core.interfaces.no_ports', 'no ports') : '', tv.summary?.(v) ?? ''].filter(Boolean).join(' · ');
 };
 
 function bridgeSummary(v: FormValues, ctx?: InterfacesContext): string | undefined {
@@ -816,7 +816,7 @@ function vlanSection(): RepeatedSection<InterfacesContext> {
 		},
 		fields: [
 			{ option: 'device', label: t('sewr.core.interfaces.bridge_label', 'Bridge'), type: 'text', hidden: true },
-			{ option: 'vlan', label: 'VLAN ID', type: 'number', required: true, min: 1, max: 4094, placeholder: '10' },
+			{ option: 'vlan', label: t('sewr.core.interfaces.vlan_id', 'VLAN ID'), type: 'number', required: true, min: 1, max: 4094, placeholder: '10' },
 			{
 				option: 'ports', label: t('sewr.core.interfaces.ports', 'Ports'), type: 'list', validate: vlanPort, choices: vlanPortChoices, exclusive: portOf,
 				help: aside('explain', t('sewr.core.interfaces.explain.untagged_frames_leave_without_a', 'Untagged: frames leave without a VLAN tag (a computer). Tagged: with it (another switch). A port\'s primary VLAN takes its untagged frames in; a port has one')),
@@ -1113,7 +1113,7 @@ export function interfaceForm(protocols: Protocol[], more?: ContextMore, along: 
 				add: { label: t('sewr.core.interfaces.add_an_interface', 'Add an interface'), values: { proto: 'static' } },
 				named: {
 					label: t('sewr.core.common.name', 'Name'), placeholder: aside('example', t('sewr.core.common.example.placeholder_eg_guest', 'e.g. guest')), validate: checkName,
-					help: sentences(aside('explain', t('sewr.core.interfaces.explain.letters_digits_and_at_most', 'Letters, digits and _, at most 15. Other settings (Wi-Fi, DHCP, firewall) name it by this.')), t('sewr.core.common.cant_change_later', 'It can\'t change later.')),
+					help: sentences(aside('explain', t('sewr.core.interfaces.explain.letters_digits_and_at_most', 'Letters, digits and _, at most 15. Other settings (Wi-Fi, DHCP, firewall) name it by this.')), protect('warning', t('sewr.core.common.cant_change_later', 'It can\'t change later.'))),
 				},
 				remove: true,
 				removeNote,
@@ -1253,7 +1253,7 @@ export function interfaceForm(protocols: Protocol[], more?: ContextMore, along: 
 				fields: [
 					{
 						option: 'name', label: t('sewr.core.common.name', 'Name'), type: 'text', required: true, fixed: true, validate: deviceName, placeholder: 'br-guest',
-						help: sentences(aside('explain', t('sewr.core.interfaces.explain.interfaces_use_it_by_this', 'Interfaces use it by this name.')), t('sewr.core.common.cant_change_later', 'It can\'t change later.')),
+						help: sentences(aside('explain', t('sewr.core.interfaces.explain.interfaces_use_it_by_this', 'Interfaces use it by this name.')), protect('warning', t('sewr.core.common.cant_change_later', 'It can\'t change later.'))),
 					},
 					{ option: 'type', label: t('sewr.core.interfaces.type', 'Type'), type: 'text', hidden: true },
 					{
@@ -1294,9 +1294,9 @@ export function interfaceForm(protocols: Protocol[], more?: ContextMore, along: 
 					{ option: 'type', label: t('sewr.core.interfaces.type', 'Type'), type: 'select', required: true, fixed: true, choices: ctx => deviceTypeChoices(ctx.context, kinds, text(ctx.values.type)) },
 					{
 						option: 'name', label: t('sewr.core.common.name', 'Name'), type: 'text', required: true, fixed: true, validate: deviceName, placeholder: 'eth0.10',
-						help: sentences(aside('explain', t('sewr.core.interfaces.explain.interfaces_use_it_by_this', 'Interfaces use it by this name.')), t('sewr.core.common.cant_change_later', 'It can\'t change later.')),
+						help: sentences(aside('explain', t('sewr.core.interfaces.explain.interfaces_use_it_by_this', 'Interfaces use it by this name.')), protect('warning', t('sewr.core.common.cant_change_later', 'It can\'t change later.'))),
 					},
-					{ option: 'ifname', label: t('sewr.core.interfaces.built_on', 'Built on'), type: 'select', required: true, fixed: true, depends: typed('base'), choices: baseChoices(types), help: sentences(aside('explain', t('sewr.core.interfaces.explain.the_bridge_device_or', 'The bridge, device or port under it.')), t('sewr.core.common.cant_change_later', 'It can\'t change later.')) },
+					{ option: 'ifname', label: t('sewr.core.interfaces.built_on', 'Built on'), type: 'select', required: true, fixed: true, depends: typed('base'), choices: baseChoices(types), help: sentences(aside('explain', t('sewr.core.interfaces.explain.the_bridge_device_or', 'The bridge, device or port under it.')), protect('warning', t('sewr.core.common.cant_change_later', 'It can\'t change later.'))) },
 					{ option: 'ports', label: t('sewr.core.interfaces.ports', 'Ports'), type: 'list', depends: typed('ports'), choices: portChoices(types) },
 					{ option: 'macaddr', label: t('sewr.core.interfaces.mac_address', 'MAC address'), type: 'text', validate: 'mac', placeholder: t('sewr.core.common.placeholder_automatic', 'automatic'), depends: typed() },
 					{ option: 'mtu', label: 'MTU', type: 'number', min: 576, max: 9200, placeholder: t('sewr.core.common.placeholder_automatic', 'automatic'), depends: typed() },
@@ -1316,7 +1316,7 @@ export function interfaceForm(protocols: Protocol[], more?: ContextMore, along: 
 						option: 'ula_prefix', label: t('sewr.core.interfaces.ula_prefix', 'ULA prefix'), type: 'text', validate: ulaPrefix, placeholder: t('sewr.core.common.placeholder_none', 'none'),
 						generate: { label: t('sewr.core.interfaces.generate', 'Generate'), value: () => randomULA() },
 						note: x => (x === 'auto' ? t('sewr.core.interfaces.the_router_has_no_ula', 'The router has no ULA prefix: “auto” is only replaced at first boot. Use Generate.') : undefined),
-						help: sentences(aside('explain', t('sewr.core.interfaces.explain.fd_and_40_random_bits', 'fd and 40 random bits, as a /48 (RFC 4193): Generate makes one up. Empty: none.')), t('sewr.core.interfaces.ula_change_changes_addresses', 'Changing it changes every address from it.')),
+						help: sentences(aside('explain', t('sewr.core.interfaces.explain.fd_and_40_random_bits', 'fd and 40 random bits, as a /48 (RFC 4193): Generate makes one up. Empty: none.')), protect('warning', t('sewr.core.interfaces.ula_change_changes_addresses', 'Changing it changes every address from it.'))),
 					},
 				],
 			},
@@ -1374,7 +1374,7 @@ export function zoneChoices(ctx: InterfacesContext | undefined): Choice[] {
 // string: why it can't be.
 export function zoneChanges(zones: UciSection[], iface: string, zone: string): { section: string; network: string[] }[] | string {
 	const nameOf = (z: UciSection) => str(z.name) || z['.name'];
-	if (zone !== NO_ZONE && !zones.some(z => nameOf(z) === zone)) return t('sewr.core.interfaces.there_s_no_firewall_zone', 'There\'s no firewall zone {zone} any more', { zone });
+	if (zone !== NO_ZONE && !zones.some(z => nameOf(z) === zone)) return protect('error', t('sewr.core.interfaces.there_s_no_firewall_zone', 'There\'s no firewall zone {zone} any more', { zone }));
 	return zones.flatMap(z => {
 		const nets = list(z.network), has = nets.includes(iface), mine = nameOf(z) === zone;
 		if (mine && !has) return [{ section: z['.name'], network: [...nets, iface] }];

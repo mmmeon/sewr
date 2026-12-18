@@ -15,7 +15,7 @@
 // day (sewr-app-owut's setting, LuCI's too, which its notice asks once),
 // each where the session may ask.
 
-import { accountAsides, type AccountPrefsStore, allowed as mayCall, ASIDE_SETTING_WORDS as AW, ASIDE_SETTINGS, type AsideKinds, changeFirmwareCheck, driftAccess, FIRMWARE_CHECK_WORDS, firmwareCheckSetting, firmwareError, inFlight, loadOwutStatus, NOTICE_KINDS, NOTICE_SETTING_WORDS as W, owutAccess, SEWR_SETTINGS_TABS, t, THEME_PREFS, type ThemePref, UPDATE_NOTICE_IDS } from '@sewr/core';
+import { accountAsides, type AccountPrefsStore, allowed as mayCall, ASIDE_SETTING_WORDS as AW, ASIDE_SETTINGS, type AsideKinds, changeFirmwareCheck, driftAccess, FIRMWARE_CHECK_WORDS, firmwareCheckSetting, firmwareError, inFlight, loadOwutStatus, NOTICE_KINDS, NOTICE_SETTING_WORDS as W, owutAccess, protect, SEWR_SETTINGS_TABS, t, THEME_PREFS, type ThemePref, UPDATE_NOTICE_IDS } from '@sewr/core';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DriftWatch } from '../drift.tsx';
@@ -45,7 +45,7 @@ export default function SettingsScreen({ ubus, onExpired, ext, changes, notices,
 	const drift = mayCall(ext.access, [driftAccess.read]) === true;
 	const owut = mayCall(ext.access, [owutAccess.status]) === true;
 	const tabs = SEWR_SETTINGS_TABS.filter(tv => tv.id !== 'router' || drift || owut);
-	const { panel, bar } = useTabs('/settings', tabs, t('sewr.core.pages.title.sewr_settings', 'sewr settings'));
+	const { panel, bar } = useTabs('/settings', tabs, t('sewr.core.pages.title.sewr_settings', 'sewr'));
 	return (
 		<main class="page">
 			{bar}
@@ -62,7 +62,7 @@ export default function SettingsScreen({ ubus, onExpired, ext, changes, notices,
 				{(() => {
 					const recent = recentSearches.get()?.length ?? 0;
 					return <>
-						<p>{recent ? t('sewr.web.screens.settings.page_opened_from_the_search', '{count, plural, one {# page opened from the search, listed first when it opens (in this browser).} other {# pages opened from the search, listed first when it opens (in this browser).}}', { count: recent }) : t('sewr.web.screens.settings.no_pages_opened_from_the', 'No pages opened from the search yet.')}</p>
+						<p>{recent ? protect('state', t('sewr.web.screens.settings.page_opened_from_the_search', '{count, plural, one {# page opened from the search, listed first when it opens (in this browser).} other {# pages opened from the search, listed first when it opens (in this browser).}}', { count: recent })) : protect('state', t('sewr.web.screens.settings.no_pages_opened_from_the', 'No pages opened from the search yet.'))}</p>
 						{recent > 0 && <div class="actions"><button type="button" onClick={() => {
 							recentSearches.set(undefined);
 							again();
@@ -100,10 +100,10 @@ function AppearanceCard({ prefs }: { prefs?: AccountPrefsStore }) {
 						<option value="">{t('sewr.web.screens.settings.none_plain', 'None (plain)')}</option>
 					</select>
 					<p class="help" id="appearance-look-help" data-aside="explain">{t('sewr.web.screens.settings.explain.the_themes_installed_on_the', 'The themes installed on the router (sewr-theme-* packages). None is sewr\'s plain layout on this device\'s colours.')}</p>
-				</div> : <p class="help">{t('sewr.web.screens.settings.no_theme_is_installed', 'No theme is installed on the router, so the look is sewr\'s plain layout.')} <span data-aside="advice">{t('sewr.web.screens.settings.advice.theme_package_adds_one', 'A sewr-theme-* package adds one.')}</span></p>}
+				</div> : <p class="help">{protect('state', t('sewr.web.screens.settings.no_theme_is_installed', 'No theme is installed on the router, so the look is sewr\'s plain layout.'))} <span data-aside="advice">{t('sewr.web.screens.settings.advice.theme_package_adds_one', 'A sewr-theme-* package adds one.')}</span></p>}
 			</fieldset>
-			{prefs ? <Account prefs={prefs}>{p => (p ? <AppearanceDefault a={a} prefs={p} /> : <p class="muted small">{t('sewr.web.screens.settings.kept_in_this_browser_for', 'Kept in this browser, for this router.')}</p>)}</Account>
-				: <p class="muted small">{t('sewr.web.screens.settings.kept_in_this_browser_for', 'Kept in this browser, for this router.')}</p>}
+			{prefs ? <Account prefs={prefs}>{p => (p ? <AppearanceDefault a={a} prefs={p} /> : <p class="muted small">{protect('state', t('sewr.web.screens.settings.kept_in_this_browser_for', 'Kept in this browser, for this router.'))}</p>)}</Account>
+				: <p class="muted small">{protect('state', t('sewr.web.screens.settings.kept_in_this_browser_for', 'Kept in this browser, for this router.'))}</p>}
 		</section>
 	);
 }
@@ -117,8 +117,8 @@ function AppearanceDefault({ a, prefs }: { a: Appearance; prefs: AccountPrefsSto
 	const same = d && d.scheme === a.scheme && (d.look ?? a.styles[0]?.name ?? '') === a.look;
 	return (
 		<div class="card-part">
-			<p>{d ? t('sewr.web.screens.settings.s_default_on_this_router', '{who}\'s default on this router: {scheme}, {look}.', { who, scheme: schemeLabel(d.scheme), look: lookLabel(a, d.look) }) : t('sewr.web.screens.settings.has_no_default_on_this', '{styles, select, yes {{who} has no default on this router: a browser without its own choice is Auto, {look}.} other {{who} has no default on this router: a browser without its own choice is Auto.}}', { who, styles: a.styles.length ? 'yes' : 'no', look: lookLabel(a, undefined) })}
-				{' '}{a.own ? t('sewr.web.screens.settings.this_browser_has_its_own', 'This browser has its own choice.') : t('sewr.web.screens.settings.this_browser_follows_it', 'This browser follows it.')}</p>
+			<p>{d ? protect('state', t('sewr.web.screens.settings.s_default_on_this_router', '{who}\'s default on this router: {scheme}, {look}.', { who, scheme: schemeLabel(d.scheme), look: lookLabel(a, d.look) })) : protect('state', t('sewr.web.screens.settings.has_no_default_on_this', '{styles, select, yes {{who} has no default on this router: a browser without its own choice is Auto, {look}.} other {{who} has no default on this router: a browser without its own choice is Auto.}}', { who, styles: a.styles.length ? 'yes' : 'no', look: lookLabel(a, undefined) }))}
+				{' '}{a.own ? protect('state', t('sewr.web.screens.settings.this_browser_has_its_own', 'This browser has its own choice.')) : protect('state', t('sewr.web.screens.settings.this_browser_follows_it', 'This browser follows it.'))}</p>
 			<div class="actions">
 				{!same && <button type="button" onClick={() => void prefs.update('appearance', () => ({ scheme: a.scheme, look: a.look }))}>{t('sewr.web.screens.settings.make_this_s_default', 'Make this {who}\'s default', { who })}</button>}
 				{a.own && <button type="button" class="secondary" onClick={followDefault}>{t('sewr.web.screens.settings.follow_here', '{what, select, default {Follow the default here} other {Follow Auto here}}', { what: d ? 'default' : 'auto' })}</button>}
@@ -173,7 +173,7 @@ function AsidesCard({ account, again }: { account?: AccountPrefsStore; again: ()
 			<h2>{AW.title}</h2>
 			<fieldset class="field field-choices">
 				<legend>{AW.shown}</legend>
-				<p class="help">{AW.about} {account ? W.kept(account.state.user) : t('sewr.web.screens.settings.kept_in_this_browser_for', 'Kept in this browser, for this router.')}</p>
+				<p class="help">{AW.about} {account ? W.kept(account.state.user) : protect('state', t('sewr.web.screens.settings.kept_in_this_browser_for', 'Kept in this browser, for this router.'))}</p>
 				<div class="choices">
 					{ASIDE_SETTINGS.map(k => <label key={k.kind}>
 						<input type="checkbox" checked={shown.includes(k.kind)} disabled={!kinds} onChange={e => {

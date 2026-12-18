@@ -8,7 +8,7 @@ import type { WifiInfo } from '../wifi.ts';
 import { type Column, mapSection, NONE, type SignalReading, signalView, statsText, type Tone, upDown, type ViewRow } from './common.ts';
 import { type LeaseRow, leaseRows } from './leases.ts';
 import type { Section } from '../load.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { fixed, formatDateTime } from '../intl.ts';
 
 export const OVERVIEW_POLL_MS = 5000;
@@ -59,7 +59,7 @@ export const protoText = (proto: string) => t('sewr.core.views.overview.proto', 
 
 export type InterfaceColumn = 'interface' | 'protocol' | 'addresses' | 'traffic' | 'uptime';
 
-export const interfaceColumns: Column<InterfaceColumn>[] = perLocale(() => ([
+export const interfaceColumns: Column<InterfaceColumn>[] = perLocaleList(() => ([
 	{ key: 'interface', header: t('sewr.core.common.interface', 'Interface') },
 	{ key: 'protocol', header: t('sewr.core.common.protocol', 'Protocol') },
 	{ key: 'addresses', header: t('sewr.core.common.addresses', 'Addresses') },
@@ -118,7 +118,7 @@ export function interfaceRows(items: InterfaceInfo[], rates: Map<string, { rx: n
 
 export type WifiColumn = 'network' | 'mode' | 'radio' | 'channel' | 'clients' | 'rate';
 
-export const wifiColumns: Column<WifiColumn>[] = perLocale(() => ([
+export const wifiColumns: Column<WifiColumn>[] = perLocaleList(() => ([
 	{ key: 'network', header: t('sewr.core.common.wifi_network', 'Network') },
 	{ key: 'mode', header: t('sewr.core.common.mode', 'Mode') },
 	{ key: 'radio', header: t('sewr.core.common.radio', 'Radio') },
@@ -127,7 +127,7 @@ export const wifiColumns: Column<WifiColumn>[] = perLocale(() => ([
 	{ key: 'rate', header: t('sewr.core.common.rate', 'Rate') },
 ]));
 
-export const NO_SSID = () => t('sewr.core.views.overview.no_ssid', '(no SSID)');
+export const SSID_MISSING = () => t('sewr.core.views.overview.no_ssid', '(no SSID)');
 
 // iwinfo's mode, in words (Master: an access point)
 const MODES: Record<string, string> = { get 'Master'() { return t('sewr.core.wireless.access_point', 'Access point'); }, get 'Client'() { return t('sewr.core.views.overview.modes.sta', 'Client'); }, get 'Ad-Hoc'() { return t('sewr.core.views.overview.modes.ad_hoc', 'Ad hoc'); }, get 'Mesh Point'() { return t('sewr.core.views.overview.modes.mesh_point', 'Mesh point'); }, get 'Monitor'() { return t('sewr.core.views.overview.modes.monitor', 'Monitor'); } };
@@ -137,7 +137,7 @@ export interface WifiRow extends ViewRow<WifiColumn> {
 	up: boolean;
 	state: 'up' | 'down';
 	tone: Tone;
-	ssid?: string;      // undefined: none (NO_SSID)
+	ssid?: string;      // undefined: none (SSID_MISSING)
 	mode: string;       // in words (wifiModeText)
 	radio: string;
 	band?: string;
@@ -161,7 +161,7 @@ export function wifiRows(items: WifiInfo[]): WifiRow[] {
 			key: w.ifname, up: w.up, ...upDown(w.up), ssid: w.ssid || undefined, mode: wifiModeText(w.mode), radio, band, channel, frequency, signal, clients, rate,
 			parts: { channel: [channel ?? NONE, frequency ? ` · ${frequency}` : ''] },
 			cells: {
-				network: `${w.up ? '●' : '○'} ${w.ssid || NO_SSID()}`,
+				network: `${w.up ? '●' : '○'} ${w.ssid || SSID_MISSING()}`,
 				mode: wifiModeText(w.mode) || NONE,
 				radio: band ? `${radio} · ${band}` : radio,
 				channel: `${channel ?? NONE}${frequency ? ` · ${frequency}` : ''}`,

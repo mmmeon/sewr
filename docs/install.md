@@ -103,13 +103,13 @@ The terminal client has every page the web UI has. The router needs only
 From npm (Node 22.18 or later), without installing it:
 
 ```sh
-npx sewr -k ROUTER
+npx @sewr/tui -k ROUTER
 ```
 
 or installed, as `sewr`:
 
 ```sh
-npm install -g sewr
+npm install -g @sewr/tui
 sewr -k ROUTER
 ```
 

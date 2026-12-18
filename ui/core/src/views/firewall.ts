@@ -6,11 +6,12 @@
 import { FIREWALL, type FirewallContext, firewallSettings, forwardsOf, setForwarding } from '../firewall.ts';
 import type { FormState, RowView } from '../form-state.ts';
 import { uciText as text } from '../client.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
+import { aside, protect } from '../locale.ts';
 import { focusSection } from '../form.ts';
 import type { FocusSpec } from '../search.ts';
 
-export const FIREWALL_TABS = perLocale(() => ([
+export const FIREWALL_TABS = perLocaleList(() => ([
 	{ id: 'zones', label: t('sewr.core.firewall.zones', 'Zones'), sections: [FIREWALL.defaults, FIREWALL.zones] },
 	{ id: 'forwards', label: t('sewr.core.firewall.port_forwards', 'Port forwards'), sections: [FIREWALL.forwards] },
 	{ id: 'rules', label: t('sewr.core.firewall.traffic_rules', 'Traffic rules'), sections: [FIREWALL.rules] },
@@ -35,7 +36,7 @@ export const firewallTabOf = (f: FocusSpec): FirewallTab | undefined => {
 	return FIREWALL_TABS.find(tv => firewallTabSections(tv.id).includes(i))?.id;
 };
 
-export const FIREWALL_LEFT_TO_LUCI = () => t('sewr.core.views.firewall.left_to_luci_ipset_rename', 'Left to LuCI: renaming an IP set.');
+export const FIREWALL_LEFT_TO_LUCI = () => aside('explain', t('sewr.core.views.firewall.explain.left_to_luci_ipset_rename', 'Left to LuCI: renaming an IP set.'));
 
 // a zone row's name
 const zoneOf = (r: RowView) => text(r.values.name);
@@ -64,7 +65,7 @@ interface ForwardingGroup {
 // it, so it's saved first: note), and what's wrong with them (their own
 // rows aren't shown)
 export function zoneForwardings(form: FormState<FirewallContext>, r: RowView): { note?: string; groups: ForwardingGroup[]; errors: string[] } {
-	if (r.name === undefined) return { note: t('sewr.core.views.firewall.once_this_zone_is_saved', 'Once this zone is saved, choose here which zones it may forward to.'), groups: [], errors: [] };
+	if (r.name === undefined) return { note: protect('state', t('sewr.core.views.firewall.once_this_zone_is_saved', 'Once this zone is saved, choose here which zones it may forward to.')), groups: [], errors: [] };
 	const zone = zoneOf(r);
 	const others = form.state.sections[FIREWALL.zones].rows
 		.filter(z => !z.removed && z.name !== undefined && zoneOf(z) && zoneOf(z) !== zone)
@@ -83,8 +84,8 @@ export function zoneForwardings(form: FormState<FirewallContext>, r: RowView): {
 	};
 	return {
 		groups: [
-			group('dest', t('sewr.core.views.firewall.may_forward_to', 'May forward to'), t('sewr.core.views.firewall.connections_from_may_go_on', 'Connections from {zone} may go on to these zones (e.g. lan to wan: the internet).', { zone })),
-			group('src', t('sewr.core.views.firewall.accepts_forwards_from', 'Accepts forwards from'), t('sewr.core.views.firewall.connections_from_these_zones_may', 'Connections from these zones may go on to {zone}.', { zone })),
+			group('dest', t('sewr.core.views.firewall.may_forward_to', 'May forward to'), aside('explain', t('sewr.core.views.firewall.explain.connections_from_may_go_on', 'Connections from {zone} may go on to these zones (e.g. lan to wan: the internet).', { zone }))),
+			group('src', t('sewr.core.views.firewall.accepts_forwards_from', 'Accepts forwards from'), aside('explain', t('sewr.core.views.firewall.explain.connections_from_these_zones_may', 'Connections from these zones may go on to {zone}.', { zone }))),
 		],
 		errors: form.state.sections[FIREWALL.forwardings].rows
 			.filter(f => !f.removed && (f.values.src === zone || f.values.dest === zone))

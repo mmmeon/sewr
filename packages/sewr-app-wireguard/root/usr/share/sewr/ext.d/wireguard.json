@@ -30,7 +30,7 @@
 					"help": { "text": "Its public host name or address, as the peer reaches it", "key": "wireguard.its_public_host_name_or_address" }
 				},
 				{ "name": "addresses", "label": { "text": "The peer's addresses", "key": "wireguard.the_peers_addresses" }, "type": "list", "validate": "ipprefix", "default": { "row": "allowed_ips" } },
-				{ "name": "dns", "label": { "text": "DNS servers for the peer", "key": "wireguard.dns_servers_for_the_peer" }, "type": "list", "validate": "ipaddr", "help": { "text": "Optional", "key": "wireguard.optional" } },
+				{ "name": "dns", "label": { "text": "DNS servers for the peer", "key": "wireguard.dns_servers_for_the_peer" }, "type": "list", "validate": "ipaddr", "help": { "text": "Optional", "key": "wireguard.optional", "kind": "hint" } },
 				{
 					"name": "allowed", "label": { "text": "Through the tunnel", "key": "wireguard.through_the_tunnel" }, "type": "list", "validate": "ipprefix", "default": ["0.0.0.0/0", "::/0"],
 					"help": { "text": "0.0.0.0/0, ::/0: everything", "key": "wireguard.everything" }
@@ -43,7 +43,7 @@
 			"fields": [
 				{
 					"name": "text", "label": { "text": "Configuration", "key": "wireguard.configuration" }, "type": "textarea", "file": true, "required": true,
-					"help": { "text": "A WireGuard configuration (wg-quick's .conf): its [Interface] sets this interface (switched to WireGuard), each [Peer] becomes a new peer. Nothing is staged until you save.", "key": "wireguard.a_wireguard_configuration_wg_quicks_conf" }
+					"help": [{ "text": "A WireGuard configuration (wg-quick's .conf): its [Interface] sets this interface (switched to WireGuard), each [Peer] becomes a new peer.", "key": "wireguard.a_wireguard_configuration_its_interface" }, { "text": "Nothing is staged until you save.", "key": "wireguard.nothing_is_staged_until_you", "kind": "state" }]
 				}
 			]
 		}
@@ -91,7 +91,7 @@
 					"empty": { "text": "No peers.", "key": "wireguard.no_peers" },
 					"fields": [
 						{ "option": "disabled", "label": { "text": "Disabled", "key": "wireguard.disabled" }, "type": "flag" },
-						{ "option": "description", "label": { "text": "Description", "key": "wireguard.description" }, "type": "text", "placeholder": "Phone", "help": { "text": "Names the peer here and in its state", "key": "wireguard.names_the_peer_here_and_in" } },
+						{ "option": "description", "label": { "text": "Description", "key": "wireguard.description" }, "type": "text", "placeholder": { "text": "Phone", "key": "wireguard.phone" }, "help": { "text": "Names the peer here and in its state", "key": "wireguard.names_the_peer_here_and_in" } },
 						{
 							"option": "public_key", "label": { "text": "Public key", "key": "wireguard.public_key" }, "type": "text", "required": true, "validate": "key32", "unique": true, "generate": "generate_pair",
 							"help": { "text": "The peer's own key. Generate makes a new pair and keeps its private key below, for the peer's configuration", "key": "wireguard.the_peers_own_key_generate_makes" }

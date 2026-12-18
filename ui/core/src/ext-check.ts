@@ -13,7 +13,8 @@
 
 import { BAD_TEXT, isObj, own } from './format-value.ts';
 import { t } from './i18n.ts';
-import { wording } from './locale.ts';
+import { aside, ASIDE_KINDS, isAsideKind, wording } from './locale.ts';
+import { sentences } from './sentences.ts';
 
 export class DefError extends Error {}
 
@@ -70,9 +71,44 @@ export function keys(v: unknown, at: string, allowed: string[], required: string
 	return v;
 }
 
-// the texts checked while noting (noting()), each where it is, with its
-// key if it has one; undefined outside (checking is synchronous)
-export interface Prose { at: string; text: string; key?: string }
+// The kinds of text (docs/i18n.md, Kinds of text): the four asides a user
+// may hide (locale.ts), then the protected ones and plain text. A
+// definition's text may name its kind ({ text, key, kind }); one that
+// doesn't has its place's.
+export const TEXT_KINDS = [...ASIDE_KINDS, 'warning', 'error', 'state', 'confirm', 'text'] as const;
+export type TextKind = typeof TEXT_KINDS[number];
+
+// Where a text is said (docs/extensions.md, Kinds of text): the kind it
+// has unless it names one, whether it may be parts (an array of 1 to 4
+// { text, key, kind }, said one after another by sentences()), and
+// whether it's shown whatever its kind (a label, a title, a choice, a
+// value, a check's message: never hidden, never parts).
+export interface Place { kind: TextKind; parts?: true; shown?: true }
+export const PLACE = {
+	label: { kind: 'text', shown: true },            // labels, titles, choices, map values, a cell's empty
+	help: { kind: 'explain', parts: true },          // help, intro, a block's note
+	empty: { kind: 'state', parts: true },           // a block's, a list's or children's empty; readOnlyNote
+	paragraph: { kind: 'text', parts: true },        // a text block's text
+	confirm: { kind: 'confirm', parts: true },
+	outcome: { kind: 'state' },                      // a button's done and unavailable
+	example: { kind: 'example' },                    // a placeholder
+	error: { kind: 'error', shown: true },           // exit.N, a check of level error
+	warning: { kind: 'warning', shown: true },       // a check of level hint
+} as const satisfies Record<string, Place>;
+export const PARTS_MAX = 4;
+
+// the texts checked while noting (noting()), each where it is (a part at
+// its place in the array, with its whole's in part), with its key if it
+// has one, its kind (named: given) and its place's
+export interface Prose {
+	at: string;
+	text: string;
+	key?: string;
+	kind: TextKind;
+	place: Place;
+	given?: true;
+	part?: { of: string; parts: number };
+}
 let prose: Prose[] | undefined;
 
 // check() with the texts it checked (text()), keyed or not
@@ -87,14 +123,32 @@ export function noting<T>(check: () => T): { value: T; prose: Prose[] } {
 	}
 }
 
-// A label, help or message: a string, or { text, key } (key: the text's
-// translation key, for a later translation package; the text is shown).
-// Noted with its key, if it has one, while noting.
-export function text(v: unknown, at: string, max: number, multiline = false): string {
-	const tv = keyedText(v, at, max, multiline);
-	prose?.push({ at, ...tv });
-	return worded(tv, max, multiline);
+// A label, help or message: a string, or { text, key, kind } (key: the
+// text's translation key; kind: what it is, place's kind if none), or
+// where place takes parts an array of them, said one after another.
+// Worded in the UI's language; a hideable kind left out ('') while the
+// user hides it (aside()), except where place shows it whatever it is.
+// Noted (each part) with its key and kind while noting.
+export function text(v: unknown, at: string, max: number, multiline = false, place: Place = PLACE.label): string {
+	if (Array.isArray(v) && place.parts) {
+		const parts = list(v, at, PARTS_MAX, (x, a) => {
+			if (!isObj(x)) throw new DefError(t('sewr.core.check.not_an_object', '{at}: not an object', { at: a }));
+			return keyedText(x, a, max, multiline, place);
+		}, 1);
+		if (parts.map(p => p.text).join(' ').length > max) throw new DefError(t('sewr.core.ext-check.longer_than_characters', '{at}: longer than {max} characters', { at, max }));
+		parts.forEach((p, i) => prose?.push({ at: `${at}[${i}]`, ...p, place, part: { of: at, parts: parts.length } }));
+		return sentences(...parts.map(p => said(p, max, multiline, place)));
+	}
+	const tv = keyedText(v, at, max, multiline, place);
+	prose?.push({ at, ...tv, place });
+	return said(tv, max, multiline, place);
 }
+
+// a text as shown: worded, or '' for an aside the user hides
+const said = (tv: { text: string; key?: string; kind: TextKind }, max: number, multiline: boolean, place: Place) => {
+	const w = worded(tv, max, multiline);
+	return !place.shown && isAsideKind(tv.kind) ? aside(tv.kind, w) : w;
+};
 
 // A text as shown: its key's words in the UI's language, else its English
 // (docs/i18n.md, For (e): a definition is worded where it's checked). A
@@ -108,26 +162,28 @@ function worded({ text, key }: { text: string; key?: string }, max: number, mult
 
 // a value a definition may write as a label is written ({ text, key }, a
 // state's), which isn't prose: not noted
-export const textValue = (v: unknown, at: string, max: number): string => keyedText(v, at, max, false).text;
+export const textValue = (v: unknown, at: string, max: number): string => keyedText(v, at, max, false, PLACE.label).text;
 
-function keyedText(v: unknown, at: string, max: number, multiline: boolean): { text: string; key?: string } {
+function keyedText(v: unknown, at: string, max: number, multiline: boolean, place: Place): { text: string; key?: string; kind: TextKind; given?: true } {
 	if (isObj(v)) {
-		const o = keys(v, at, ['text', 'key'], ['text', 'key']);
+		const o = keys(v, at, ['text', 'key', 'kind'], ['text', 'key']);
 		const key = name(o.key, `${at}.key`, LABEL_KEY);
-		return { text: keyedText(o.text, `${at}.text`, max, multiline).text, key };
+		const given = own(o, 'kind');
+		const kind = given ? oneOf(o.kind, `${at}.kind`, TEXT_KINDS, t('sewr.core.ext-check.kind_of_text', 'kind of text'), place.kind) : place.kind;
+		return { text: keyedText(o.text, `${at}.text`, max, multiline, place).text, key, kind, ...(given ? { given: true as const } : {}) };
 	}
 	if (typeof v !== 'string') throw new DefError(t('sewr.core.ext-check.not_a_string', '{at}: not a string', { at }));
 	if (v.length > max) throw new DefError(t('sewr.core.ext-check.longer_than_characters', '{at}: longer than {max} characters', { at, max }));
 	if (BAD_TEXT.test(v) || (!multiline && v.includes('\n'))) throw new DefError(t('sewr.core.ext-check.control_characters', '{at}: control characters', { at }));
 	if (!v.trim()) throw new DefError(t('sewr.core.ext-check.empty', '{at}: empty', { at }));
-	return { text: v };
+	return { text: v, kind: place.kind };
 }
 
 // the key of a text text() has checked, if it has one
 export const textKey = (v: unknown): string | undefined => (isObj(v) && typeof v.key === 'string' ? v.key : undefined);
 
-export const optText = (o: Record<string, unknown>, k: string, at: string, max: number, multiline = false) =>
-	own(o, k) ? text(o[k], `${at}.${k}`, max, multiline) : undefined;
+export const optText = (o: Record<string, unknown>, k: string, at: string, max: number, multiline = false, place: Place = PLACE.label) =>
+	own(o, k) ? text(o[k], `${at}.${k}`, max, multiline, place) : undefined;
 
 export function name(v: unknown, at: string, re: RegExp): string {
 	if (typeof v !== 'string' || !re.test(v) || RESERVED.has(v)) throw new DefError(t('sewr.core.ext-check.not_a_valid_name', '{at}: not a valid name', { at }));
@@ -157,6 +213,6 @@ export function bool(v: unknown, at: string): boolean {
 export function oneOf<T extends string>(v: unknown, at: string, known: readonly T[], what: string, fallback: T): T {
 	if (typeof v !== 'string' || v.length > 64 || BAD_TEXT.test(v)) throw new DefError(t('sewr.core.ext-check.not_one_of', '{at}: not one of {known}', { at, known: known.join(', ') }));
 	if (known.includes(v as T)) return v as T;
-	unknown(at, `unknown ${what} “${v}”`);
+	unknown(at, t('sewr.core.ext-check.unknown_what', 'unknown {what} “{given}”', { what, given: v }));
 	return fallback;
 }

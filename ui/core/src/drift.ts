@@ -19,7 +19,7 @@ import { callError } from './errors.ts';
 import { isList } from './format-value.ts';
 import type { BaseHooks } from './hooks.ts';
 import { t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 
 const NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const KEY = /^[0-9a-f]{32}$/;
@@ -57,18 +57,18 @@ export interface DriftState {
 	absent?: true;   // asked, and the router has no drift (an older sewr): nothing to say
 }
 
-export const DRIFT_UNREADABLE = () => t('sewr.core.drift.drift_unreadable', 'Which configs changed outside sewr couldn\'t be read from the router');
-export const DRIFT_CONFLICT = () => t('sewr.core.drift.drift_conflict', 'It changed since it was shown: here it is as it is now.');
-export const DRIFT_CONFLICT_NONE = () => t('sewr.core.drift.drift_conflict_none', 'It changed since it was shown: nothing is left to mark seen.');
-export const DRIFT_PENDING = () => t('sewr.core.drift.drift_pending', 'An apply is waiting to be kept or undone: mark them seen once it has ended.');
-export const DRIFT_BUSY = () => t('sewr.core.drift.drift_busy', 'The router is busy: try again.');
-export const DRIFT_SEEN = () => t('sewr.core.drift.drift_seen', 'Marked as seen.');
-export const DRIFT_STARTED = () => t('sewr.core.drift.drift_started', 'sewr now watches the configs.');
+export const DRIFT_UNREADABLE = () => protect('error', t('sewr.core.drift.drift_unreadable', 'Which configs changed outside sewr couldn\'t be read from the router'));
+export const DRIFT_CONFLICT = () => protect('state', t('sewr.core.drift.drift_conflict', 'It changed since it was shown: here it is as it is now.'));
+export const DRIFT_CONFLICT_NONE = () => protect('state', t('sewr.core.drift.drift_conflict_none', 'It changed since it was shown: nothing is left to mark seen.'));
+export const DRIFT_PENDING = () => protect('state', t('sewr.core.drift.drift_pending', 'An apply is waiting to be kept or undone: mark them seen once it has ended.'));
+export const DRIFT_BUSY = () => protect('state', t('sewr.core.drift.drift_busy', 'The router is busy: try again.'));
+export const DRIFT_SEEN = () => protect('state', t('sewr.core.drift.drift_seen', 'Marked as seen.'));
+export const DRIFT_STARTED = () => protect('state', t('sewr.core.drift.drift_started', 'sewr now watches the configs.'));
 
 const seenNote = (code: string, r: Json) => (code === 'pending' ? r.external
-	? t('sewr.core.drift.external_pending', 'An outside tool\'s rollback is pending{named, select, yes { ({tool})} other {}}, which sewr can\'t confirm or undo: mark them seen once it has ended.', { named: typeof r.external === 'string' && TOOL_NAME.test(r.external) ? 'yes' : 'no', tool: String(r.external) }) : DRIFT_PENDING()
-	: code === 'unreadable' ? t('sewr.core.drift.sewr_couldn_t_read_so', 'sewr couldn\'t read {configs}, so nothing was marked seen.', { configs: (r.configs ?? []).join(', ') })
-	: t('sewr.core.drift.the_router_refused_it', 'The router refused it ({code}).', { code }));
+	? protect('state', t('sewr.core.drift.external_pending', 'An outside tool\'s rollback is pending{named, select, yes { ({tool})} other {}}, which sewr can\'t confirm or undo: mark them seen once it has ended.', { named: typeof r.external === 'string' && TOOL_NAME.test(r.external) ? 'yes' : 'no', tool: String(r.external) })) : DRIFT_PENDING()
+	: code === 'unreadable' ? protect('state', t('sewr.core.drift.sewr_couldn_t_read_so', 'sewr couldn\'t read {configs}, so nothing was marked seen.', { configs: (r.configs ?? []).join(', ') }))
+	: protect('state', t('sewr.core.drift.the_router_refused_it', 'The router refused it ({code}).', { code })));
 
 // a drift with nothing to say: nothing listed (nor anything unreadable)
 const nothing = (d: Drift) => d.watching && !d.added.length && !d.changed.length && !d.removed.length && !d.unreadable.length;
@@ -196,16 +196,16 @@ export interface DriftView {
 	short: DriftFact[];
 }
 
-export const DRIFT_OUTSIDE = () => t('sewr.core.drift.drift_outside', 'Changed outside sewr\'s Apply');
+export const DRIFT_OUTSIDE = () => protect('warning', t('sewr.core.drift.drift_outside', 'Changed outside sewr\'s Apply'));
 export const DRIFT_OUTSIDE_WHY = () => aside('explain', t('sewr.core.drift.explain.drift_outside_why', 'LuCI, the command line, a package or a restored backup can do this.'));
-export const DRIFT_MAYBE = () => t('sewr.core.drift.drift_maybe', 'Changed, maybe by sewr\'s Apply');
-export const DRIFT_UNREAD = () => t('sewr.core.drift.drift_unread', 'sewr couldn\'t read');
-export const DRIFT_UNREAD_SEEN = () => t('sewr.core.drift.drift_unread_seen', 'Mark as seen isn\'t offered while a config can\'t be read.');
-export const DRIFT_OFF = () => t('sewr.core.drift.drift_off', 'sewr isn\'t watching the configs for changes made outside its Apply.');
-export const DRIFT_STOPPED = () => t('sewr.core.drift.drift_stopped', 'sewr stopped watching the configs: it couldn\'t keep its record of them up to date, and changes made until it starts again won\'t be listed.');
+export const DRIFT_MAYBE = () => protect('warning', t('sewr.core.drift.drift_maybe', 'Changed, maybe by sewr\'s Apply'));
+export const DRIFT_UNREAD = () => protect('warning', t('sewr.core.drift.drift_unread', 'sewr couldn\'t read'));
+export const DRIFT_UNREAD_SEEN = () => protect('state', t('sewr.core.drift.drift_unread_seen', 'Mark as seen isn\'t offered while a config can\'t be read.'));
+export const DRIFT_OFF = () => protect('state', t('sewr.core.drift.drift_off', 'sewr isn\'t watching the configs for changes made outside its Apply.'));
+export const DRIFT_STOPPED = () => protect('state', t('sewr.core.drift.drift_stopped', 'sewr stopped watching the configs: it couldn\'t keep its record of them up to date, and changes made until it starts again won\'t be listed.'));
 // what the terminal asks before Seen, and before starting to watch (the web too)
-export const DRIFT_SEEN_ASK = () => t('sewr.core.drift.drift_seen_ask', 'Mark these configs as seen? sewr then watches them as they are now, and says only what changes after.');
-export const DRIFT_START_ASK = () => t('sewr.core.drift.drift_start_ask', 'Start watching the configs? sewr then says which configs change other than by its Apply. Changes made before now, or while the watch was stopped, won\'t be listed.');
+export const DRIFT_SEEN_ASK = () => protect('confirm', t('sewr.core.drift.drift_seen_ask', 'Mark these configs as seen? sewr then watches them as they are now, and says only what changes after.'));
+export const DRIFT_START_ASK = () => protect('confirm', t('sewr.core.drift.drift_start_ask', 'Start watching the configs? sewr then says which configs change other than by its Apply. Changes made before now, or while the watch was stopped, won\'t be listed.'));
 
 const named = (label: string, list: string[]): DriftLine => ({ label, names: list, text: `${label}: ${list.join(', ')}`, tone: 'warn' });
 const muted = (text: string): DriftLine => ({ text, tone: 'muted' });
@@ -240,7 +240,7 @@ export function driftView(s: DriftState, maySee: boolean, waiting = false, start
 			lines.push(named(DRIFT_OUTSIDE(), outside), muted(DRIFT_OUTSIDE_WHY()));
 		}
 		if (maybe.length) {
-			lines.push(named(DRIFT_MAYBE(), maybe), muted(t('sewr.core.drift.sewr_applied_or_tried', '{count, plural, one {sewr applied, or tried to apply, changes to this one that it couldn\'t check afterwards, so it can\'t tell what changed it.} other {sewr applied, or tried to apply, changes to these that it couldn\'t check afterwards, so it can\'t tell what changed them.}}', { count: maybe.length })));
+			lines.push(named(DRIFT_MAYBE(), maybe), muted(protect('state', t('sewr.core.drift.sewr_applied_or_tried', '{count, plural, one {sewr applied, or tried to apply, changes to this one that it couldn\'t check afterwards, so it can\'t tell what changed it.} other {sewr applied, or tried to apply, changes to these that it couldn\'t check afterwards, so it can\'t tell what changed them.}}', { count: maybe.length }))));
 		}
 		if (d.unreadable.length) {
 			lines.push(named(DRIFT_UNREAD(), [...d.unreadable].sort(byName)));
@@ -260,7 +260,7 @@ export function driftView(s: DriftState, maySee: boolean, waiting = false, start
 	return { lines, action, note: s.note, error: s.error, busy: !!s.busy, short };
 }
 
-export const DRIFT_WATCHING = () => t('sewr.core.drift.drift_watching', 'sewr watches the configs: the Overview lists those changed other than by its Apply.');
+export const DRIFT_WATCHING = () => protect('state', t('sewr.core.drift.drift_watching', 'sewr watches the configs: the Overview lists those changed other than by its Apply.'));
 export const DRIFT_ABOUT = () => aside('explain', t('sewr.core.drift.explain.drift_about', 'For the whole router, not only this login: sewr notes which configs change other than by its Apply (LuCI, the command line, a package, a restored backup).'));
 
 export interface DriftSetting {

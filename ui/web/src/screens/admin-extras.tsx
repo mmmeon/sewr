@@ -474,7 +474,7 @@ export function NewCertificateCard({ ubus, onExpired, settings, canMake, canUplo
 	const id = useId();
 	const c = useController(() => new CertificateActions(ubus), [ubus], { expired: onExpired });
 	const { cert, key, busy, result } = useStore(c);
-	if (!settings.view.loaded) return null;
+	if (!settings.view.loaded || settings.view.stale) return null;
 	const e = c.errors();
 	const read = (set: (s: string) => void) => async (ev: Event) => {
 		const f = (ev.target as HTMLInputElement).files?.[0];

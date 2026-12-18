@@ -12,6 +12,7 @@ import type { Client } from './views/common.ts';
 import { PREFLIGHT_CONFIGS } from './changes.ts';
 import { parseFw4Check, type Preflight, type PreflightConfigs, preflightNotes } from './preflight.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { formatList } from './intl.ts';
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -175,7 +176,7 @@ export function networkApplyNote(changes: UciChanges, timeout: number, site: Net
 		}
 	}
 	if (!own && !bridge) {
-		if (!risky.length && !unknown) return { text: t('sewr.core.apply-notes.reaches_the_router_through_which', '{restarts} {client, select, web {This page} other {sewr}} reaches the router through {via}, which they don\'t change.', { restarts, client: kind, via }) };
+		if (!risky.length && !unknown) return { text: protect('state', t('sewr.core.apply-notes.reaches_the_router_through_which', '{restarts} {client, select, web {This page} other {sewr}} reaches the router through {via}, which they don\'t change.', { restarts, client: kind, via })) };
 		const names = risky.map(name => {
 			const x = staged![name];
 			if (RULE_TYPES.includes(x['.type'])) return t('sewr.core.apply-notes.an_ip_rule', 'an IP rule');
@@ -310,7 +311,7 @@ export function firewallApplyNote(changes: UciChanges, timeout: number, site: Fi
 		// a host name, or an address no interface has (a port forward, a
 		// VPN): which zone carries the page can't be told
 		return {
-			text: t('sewr.core.apply-notes.which_interface_reaches_the', '{reload} Which interface {client, select, web {this page} other {sewr}} reaches the router through can\'t be told: if {client, select, web {this page} other {sewr}} is cut off, the router puts the old settings back after {timeout} s.', { reload, client: kind, timeout }),
+			text: protect('warning', t('sewr.core.apply-notes.which_interface_reaches_the', '{reload} Which interface {client, select, web {this page} other {sewr}} reaches the router through can\'t be told: if {client, select, web {this page} other {sewr}} is cut off, the router puts the old settings back after {timeout} s.', { reload, client: kind, timeout })),
 			warn: zoneChange || ruleChange || unknown,
 		};
 	}
@@ -347,7 +348,7 @@ export function firewallApplyNote(changes: UciChanges, timeout: number, site: Fi
 		text: t('sewr.core.apply-notes.a_rule_now_blocks_some', '{reload} A rule now blocks some traffic from {source} to the router, which {client, select, web {this page} other {sewr}} reaches through {via}: if {client, select, web {this page} other {sewr}} is cut off, the router puts the old settings back after {timeout} s.', { reload, source: zoneName ?? via, client: kind, via, timeout }),
 		warn: true,
 	};
-	return { text: t('sewr.core.apply-notes.reaches_through_zone_unchanged', '{reload} {client, select, web {This page} other {sewr}} reaches the router through {where}, which {policy, select, ACCEPT {accepts incoming connections} other {these changes leave as it is}}.', { reload, client: kind, where, policy }) };
+	return { text: protect('state', t('sewr.core.apply-notes.reaches_through_zone_unchanged', '{reload} {client, select, web {This page} other {sewr}} reaches the router through {where}, which {policy, select, ACCEPT {accepts incoming connections} other {these changes leave as it is}}.', { reload, client: kind, where, policy })) };
 }
 
 // --- Wi-Fi
@@ -363,8 +364,8 @@ export function wirelessApplyNote(changes: UciChanges, timeout: number, client: 
 	if (!list.length) return undefined;
 	const cuts = list.some(([op, , option]) => (op === 'remove' && option === undefined) || (typeof option === 'string' && cutting.has(option)));
 	return cuts
-		? t('sewr.core.apply-notes.these_wi_fi_changes_can', 'These Wi-Fi changes can cut devices off, this one too if it\'s on that network: reconnect with the new settings within {timeout} s so {client, select, web {this page} other {sewr}} can confirm them, or the router puts the old ones back.', { timeout, client: client.kind })
-		: t('sewr.core.apply-notes.applying_restarts_wi_fi_devices', 'Applying restarts Wi-Fi: devices on it drop for a few seconds and reconnect.');
+		? protect('warning', t('sewr.core.apply-notes.these_wi_fi_changes_can', 'These Wi-Fi changes can cut devices off, this one too if it\'s on that network: reconnect with the new settings within {timeout} s so {client, select, web {this page} other {sewr}} can confirm them, or the router puts the old ones back.', { timeout, client: client.kind }))
+		: protect('state', t('sewr.core.apply-notes.applying_restarts_wi_fi_devices', 'Applying restarts Wi-Fi: devices on it drop for a few seconds and reconnect.'));
 }
 
 // --- SSH and the web server
@@ -383,20 +384,20 @@ export function adminApplyNote(changes: UciChanges, timeout: number, page: { pro
 		const redirect = web.findLast(([op, , option]) => (op === 'set' || op === 'remove') && option === 'redirect_https');
 		if (redirect?.[0] === 'set' && redirect[3] === '1' && page.protocol === 'http:') {
 			warn = true;
-			parts.push(t('sewr.core.apply-notes.after_applying_the_router_sends', 'After applying, the router sends http to https: {client, select, web {this page} other {sewr}} can\'t confirm from http any more. {client, select, web {Open {url} and sign in there (the browser may warn about the router\'s own certificate)} other {Start sewr with {url} (-k for the router\'s own certificate) and sign in there}} within {timeout} s to keep it; otherwise the router puts the old setting back.', { client: client.kind, url: `https://${page.host}${page.pathname}`, timeout }));
-		} else parts.push(t('sewr.core.apply-notes.applying_restarts_the_web_server', 'Applying restarts the web server: {client, select, web {this page} other {sewr}} loses the router for a moment and reconnects.', { client: client.kind }));
+			parts.push(protect('warning', t('sewr.core.apply-notes.after_applying_the_router_sends', 'After applying, the router sends http to https: {client, select, web {this page} other {sewr}} can\'t confirm from http any more. {client, select, web {Open {url} and sign in there (the browser may warn about the router\'s own certificate)} other {Start sewr with {url} (-k for the router\'s own certificate) and sign in there}} within {timeout} s to keep it; otherwise the router puts the old setting back.', { client: client.kind, url: `https://${page.host}${page.pathname}`, timeout })));
+		} else parts.push(protect('state', t('sewr.core.apply-notes.applying_restarts_the_web_server', 'Applying restarts the web server: {client, select, web {this page} other {sewr}} loses the router for a moment and reconnects.', { client: client.kind })));
 		// addresses or certificate: the restart may not come back where this page is
 		if (web.some(([, section, option]) => section === 'main' && ['listen_http', 'listen_https', 'cert', 'key'].includes(String(option)))) {
 			warn = true;
-			parts.push(t('sewr.core.apply-notes.the_web_server_s_addresses', 'The web server\'s addresses or certificate change: if {client, select, web {this page} other {sewr}} can\'t reach the router at {host} afterwards (or the browser refuses a new certificate), it can\'t confirm, and the router puts the old ones back after {timeout} s.', { client: client.kind, host: page.host, timeout }));
+			parts.push(protect('warning', t('sewr.core.apply-notes.the_web_server_s_addresses', 'The web server\'s addresses or certificate change: if {client, select, web {this page} other {sewr}} can\'t reach the router at {host} afterwards (or the browser refuses a new certificate), it can\'t confirm, and the router puts the old ones back after {timeout} s.', { client: client.kind, host: page.host, timeout })));
 		}
 	}
 	if (ssh.length) {
 		const risky = ssh.some(([op, , option]) => op === 'add' || op === 'remove' || ['enable', 'Port', 'Interface', 'DirectInterface', 'PasswordAuth', 'RootPasswordAuth', 'RootLogin', 'keyfile'].includes(String(option)));
 		if (risky) warn = true;
 		parts.push(risky
-			? t('sewr.core.apply-notes.ssh_server_changes_confirms_them', 'SSH server changes: {client, select, web {this page} other {sewr}} confirms them, not SSH, so check that you can still sign in over SSH before relying on it (signed-in SSH sessions stay).', { client: client.kind })
-			: t('sewr.core.apply-notes.applying_restarts_the_ssh_server', 'Applying restarts the SSH server; signed-in SSH sessions stay.'));
+			? protect('warning', t('sewr.core.apply-notes.ssh_server_changes_confirms_them', 'SSH server changes: {client, select, web {this page} other {sewr}} confirms them, not SSH, so check that you can still sign in over SSH before relying on it (signed-in SSH sessions stay).', { client: client.kind }))
+			: protect('state', t('sewr.core.apply-notes.applying_restarts_the_ssh_server', 'Applying restarts the SSH server; signed-in SSH sessions stay.')));
 	}
 	return parts.length ? { text: parts.join(' '), warn } : undefined;
 }

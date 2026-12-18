@@ -2,8 +2,8 @@
 // the state of an apply, with the countdown to the router's rollback.
 
 import {
-	announcement, APPLY_HELD, applyHeld, applyMessage, type BarPart, BAR_HINT_MS, DismissApplied, type Changes, type ChangesState, failedChunk,
-	CHANGE_LIST_UNAVAILABLE, type HealthAsk, type HealthSample, KEEP_CLICK_MS, LazyImport, type NetworkSite, notesUnavailable, RISK, type Ubus, type UciChanges, unappliedText, WEB_CLIENT,
+	APPLY_HELD, applyHeld, secondsLeftText, keepOfferedText, type ApplyMessage, type BarPart, BAR_HINT_MS, DismissApplied, type Changes, type ChangesState, failedChunk, finished, spokenMessage,
+	around, CHANGE_LIST_UNAVAILABLE, type HealthAsk, type HealthSample, KEEP_CLICK_MS, LazyImport, type NetworkSite, notesUnavailable, protect, RISK, type Ubus, type UciChanges, unappliedText, WEB_CLIENT,
 } from '@sewr/core';
 import type { ComponentChild } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -52,10 +52,11 @@ export async function sampleHealth(ubus: Ubus, ask: HealthAsk): Promise<HealthSa
 	return applyNotesCode.state?.sampleHealth(ubus, ask) ?? { checks: {} };
 }
 
-function useNotes(wanted: boolean, reachable: boolean) {
+// (again: tried again when it changes, after a failure)
+function useNotes(wanted: boolean, reachable: boolean, again: boolean) {
 	useEffect(() => {
 		if (wanted && reachable) void applyNotesCode.want();
-	}, [wanted, reachable]);
+	}, [wanted, reachable, again]);
 	return useStore(applyNotesCode);
 }
 
@@ -96,6 +97,12 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 	const sure = asking === true;
 	const cancel = useRef<HTMLButtonElement>(null);
 	const a = state.apply;
+	// What applying does, and what's said about an apply (the notes' code):
+	// wanted while something is staged or an apply shows (nothing staged,
+	// nothing applying: no notes wanted), tried again as an apply begins
+	// or ends after it failed. A bar with nothing else in it waits for it
+	// (hidden, below).
+	const notesCode = useNotes(state.count > 0 || a.phase !== 'idle', reachable, a.phase !== 'idle');
 	useEffect(() => sureAsk.cancel(), [risk, state.count]);
 	useEffect(() => {
 		if (a.phase !== 'idle') sureAsk.cancel();
@@ -136,7 +143,10 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 	// like "apply anyway": not too soon, not a double click, not near the
 	// Apply click that brought it up. Keeping takes the offer's token, so
 	// another apply that took its place isn't kept.
-	const offer = a.phase === 'confirming' && a.keep === 'offered' && !readOnly ? a.token : undefined;
+	// (once the bar shows: not while it waits for the notes' code)
+	const offer = a.phase === 'confirming' && a.keep === 'offered' && !readOnly && notesCode !== undefined ? a.token : undefined;
+	// the question to keep them, the countdown drawn strong (as the bar's own)
+	const [offerBefore, offerLeft, offerAfter] = around(seconds => keepOfferedText(WEB_CLIENT, seconds), secondsLeftText(left));
 	const [keepAsk, { hint: keepHint }] = useConfirmState<string>(BAR_HINT_MS);
 	useEffect(() => {
 		if (!offer) return keepAsk.cancel();
@@ -147,8 +157,12 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 		if (offer && keepAsk.accept(performance.now(), e.detail, where(e))) void changes.keep(offer);
 	};
 
-	// what's said about an apply under way or just ended (core's wording)
-	const said = applyMessage(a, state.count, left, { client: WEB_CLIENT, offered: !!offer, health: applyNotesCode.state ?? undefined });
+	// what's said about an apply under way or just ended (core's wording,
+	// in the notes' code; the bar waits for it, below): if that couldn't
+	// be loaded, that it couldn't, or what made the apply fail
+	const unloaded = a.phase !== 'idle' && notesCode === null && (a.phase === 'failed' ? a.message : notesUnavailable(changes.timeout).text);
+	const said: ApplyMessage | undefined = unloaded ? { parts: [unloaded], ...(a.phase === 'failed' ? { error: true } : {}), ...(finished(a) ? { done: true } : {}) }
+		: notesCode?.applyMessage(a, state.count, left, { client: WEB_CLIENT, offered: !!offer, health: notesCode });
 
 	// This session's apply, asked about (core's health.ts): something that
 	// worked before doesn't since ("Keep anyway"), or another tab applied it
@@ -174,15 +188,13 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 	// a good result needs no click
 	useController(() => new DismissApplied(changes), [changes]);
 
-	const hidden = a.phase === 'idle' && state.count === 0 && !state.error && !outside?.node;
+	const hidden = (a.phase === 'idle' || notesCode === undefined) && state.count === 0 && !state.error && !outside?.node;
 	// While an outside tool's rollback blocks it, Apply stays (focus too)
 	// but does nothing, described by what blocks it, said beside it
 	const blocked = outside?.blocked;
 	const why = blocked && <span id="outside-blocked" class="notice" data-state="warn">{blocked}</span>;
 	const block = blocked ? { 'aria-disabled': true, 'aria-describedby': 'outside-blocked' } : {};
 	useEffect(() => setHeld(false), [hidden, a.phase]);
-	// (nothing staged, nothing applying: no notes wanted)
-	const notesCode = useNotes(!hidden && (state.count > 0 || a.phase !== 'idle'), reachable);
 	// the bar's height, so what's scrolled to (a field, Save) isn't under it
 	const bar = useRef<HTMLElement>(null);
 	useEffect(() => {
@@ -209,7 +221,9 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 	// what the checks after applying found, in a region of its own: said
 	// when it changes, not with each step of the countdown
 	const healthSaid = !hidden ? said?.health?.text ?? '' : '';
-	const live = <><p class="sr-only" role="status">{hidden ? '' : announcement(a, state.count, left, { client: WEB_CLIENT, offered: !!offer })}</p>
+	const spoken = hidden || (a.phase !== 'idle' && notesCode === undefined) ? ''
+		: spokenMessage(notesCode ? notesCode.applyMessage(a, state.count, left, { client: WEB_CLIENT, offered: !!offer }) : said, state.count);
+	const live = <><p class="sr-only" role="status">{spoken}</p>
 		<p class="sr-only" role="status">{healthSaid}</p>{outside?.live}</>;
 	if (hidden) return <>{live}</>; // a fragment both ways: the same <p>s stay
 	// what applying does (to Wi-Fi devices, this page's connection, ...);
@@ -246,7 +260,7 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 		if (go) applyAsked(staged);
 	};
 
-	const ok = <div class="actions"><button class="link" onClick={() => changes.dismiss()}>OK</button></div>;
+	const ok = <div class="actions"><button class="link" onClick={() => changes.dismiss()}>{t('sewr.web.changes.ok', 'OK')}</button></div>;
 	let body;
 	switch (a.phase) {
 		case 'idle': {
@@ -256,8 +270,8 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 			body = <>
 				<p>
 					{unappliedText(state.count)}
-					{editing && <span class="muted"> · {t('sewr.core.common.save_or_reset', 'save or reset this page\'s edits to apply')}</span>}
-					{readOnly && <span class="muted"> · {t('sewr.web.changes.applied_elsewhere', 'applied or reverted in the tab that edits settings')}</span>}
+					{editing && <span class="muted" role="status"> · {t('sewr.core.common.save_or_reset', 'save or reset this page\'s edits to apply')}</span>}
+					{readOnly && <span class="muted"> · {protect('state', t('sewr.web.changes.applied_elsewhere', 'applied or reverted in the tab that edits settings'))}</span>}
 				</p>
 				{(lines.length > 0 || risk || held || unchecked) && <ul class="changes-notes">
 					{lines.map(n => <li key={n.id ?? n.text} class={n.warn ? 'notice' : 'muted'} data-state={n.warn ? 'warn' : undefined}>
@@ -266,7 +280,7 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 					</li>)}
 					{risk && <li class="notice" data-state="warn">{RISK[risk]}</li>}
 					{held && <li class="notice" data-state="warn" role="status">{APPLY_HELD()}</li>}
-					{unchecked && <li class="notice" data-state="warn">{t('sewr.web.changes.this_browser_can_t_keep', 'This browser can\'t keep what the changes were saved against, so applying can\'t check that nothing changed since.')}</li>}
+					{unchecked && <li class="notice" data-state="warn">{t('sewr.core.views.changes.unchecked_apply', 'What the changes were saved against couldn\'t be kept, so applying can\'t check that nothing changed since.')}</li>}
 				</ul>}
 				<div class="actions">
 					{(risk !== 'changed' || readOnly || review) && <button class="link" aria-expanded={review} onClick={() => setReview(r => !r)}>{review ? t('sewr.core.common.hide', 'Hide') : t('sewr.web.changes.review', 'Review')}</button>}
@@ -277,7 +291,7 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 					</>}
 					{/* the warning's way forward is reviewing; applying anyway takes a second, deliberate step */}
 					{!readOnly && risk && <>
-						<button class="link" {...block} aria-expanded={sure} disabled={!blocked && (busy || state.staging || editing || noNotes)} onClick={blocked ? undefined : askSure}>{t('sewr.web.changes.apply_anyway', 'Apply anyway…')}</button>
+						<button class="link" {...block} aria-expanded={sure} disabled={!blocked && (busy || state.staging || editing || noNotes)} onClick={blocked ? undefined : askSure}>{t('sewr.core.common.apply_anyway', 'Apply anyway')}…</button>
 						{why}
 						<button class="secondary" disabled={busy || state.staging} onClick={revert}>{t('sewr.core.common.revert', 'Revert')}</button>
 						{risk === 'unchecked' && onCheck
@@ -300,10 +314,10 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 				{a.phase === 'confirming' && a.own && !readOnly && <div class="actions">
 					{askingOwn && <>
 						{keepOwnHint && <span class="muted" role="status">{t('sewr.web.changes.click_again_to_keep_them', 'Click again to keep them')}</span>}
-						<button class={stopped ? 'danger' : undefined} onClick={keepAnyway}>{stopped ? t('sewr.web.changes.keep_anyway', 'Keep anyway') : t('sewr.web.changes.keep_the_changes', 'Keep the changes')}</button>
+						<button class={stopped ? 'danger' : undefined} onClick={keepAnyway}>{stopped ? protect('confirm', t('sewr.web.changes.keep_anyway', 'Keep anyway')) : protect('confirm', t('sewr.core.views.changes.keep_the_changes', 'Keep the changes'))}</button>
 					</>}
 					{/* (the way forward when something stopped working) */}
-					<button class={stopped ? undefined : 'secondary'} onClick={() => void changes.rollback()}>{t('sewr.web.changes.undo_now', 'Undo now')}</button>
+					<button class={stopped ? undefined : 'secondary'} onClick={() => void changes.rollback()}>{protect('confirm', t('sewr.core.views.changes.undo_now', 'Undo now'))}</button>
 				</div>}
 				{said?.done && ok}
 			</>;
@@ -319,12 +333,12 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 				<p>{t('sewr.core.common.apply_them_anyway', 'Apply them anyway? Some may change other entries than you meant.')}</p>
 				<div class="actions">
 					{hint && <span class="muted" role="status">{t('sewr.web.confirm.click_again', 'Click again to confirm')}</span>}
-					<button ref={cancel} class="secondary" onClick={sureAsk.cancel}>{t('sewr.core.common.cancel', 'Cancel')}</button>
+					<button ref={cancel} class="secondary" onClick={sureAsk.cancel}>{t('sewr.web.confirm.cancel', 'Cancel')}</button>
 					<button class="danger" disabled={busy || state.staging || editing} onClick={applyAnyway}>{t('sewr.web.changes.yes_apply_anyway', 'Yes, apply anyway')}</button>
 				</div>
 			</div>}
 			{offer && <div class="confirm" data-state="warn" role="alertdialog" aria-label={t('sewr.web.changes.keep_changes_from_another_session', 'Keep changes from another session')}>
-				<p>{`${t('sewr.web.changes.changes_applied_from_another_session', 'Changes applied from another session are waiting for confirmation; the router undoes them in')} `}<strong>{left} s</strong>{` ${t('sewr.web.changes.unless_confirmed_keep_them_if', 'unless confirmed. Keep them if this page works as expected.')}`}</p>
+				<p>{offerBefore}<strong class="countdown">{offerLeft}</strong>{offerAfter}</p>
 				<div class="actions">
 					{keepHint && <span class="muted" role="status">{t('sewr.web.changes.click_again_to_keep_them', 'Click again to keep them')}</span>}
 					<button class="secondary" onClick={keep}>{t('sewr.core.common.keep_changes', 'Keep these changes')}</button>
@@ -348,6 +362,6 @@ export function ChangesBar({ changes, state, editing, risk, beforeApply, readOnl
 // the bar's words, the countdown strong and asides muted
 export function BarText({ parts }: { parts: BarPart[] }) {
 	return <>{parts.map((p, i) => (typeof p === 'string' ? p
-		: 'seconds' in p ? <strong key={i}>{p.seconds} s</strong>
+		: 'seconds' in p ? <strong key={i} class="countdown">{secondsLeftText(p.seconds)}</strong>
 		: <span key={i} class="muted">{p.aside}</span>))}</>;
 }

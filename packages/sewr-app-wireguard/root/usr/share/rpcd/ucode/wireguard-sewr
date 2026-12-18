@@ -382,13 +382,16 @@ function is_prefix(s) {
 }
 
 // RFC 1123 host names (underscores too); a dotted name needs a non-digit
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const HOST_LABEL = /^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$/;
 function is_hostname(s) {
 	if (type(s) != 'string' || length(s) < 1 || length(s) > 253)
 		return false;
 	if (index(s, '.') >= 0 && match(s, /^[0-9.]+$/))
 		return false;
 	for (let l in split(s, '.'))
-		if (!match(l, /^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$/))
+		if (!match(l, HOST_LABEL))
 			return false;
 	return true;
 }

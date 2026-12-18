@@ -16,7 +16,7 @@ import { type ExtFiles, extListCall, extRefusedText } from '../startup.ts';
 import { type BuiltIn, SLOTS } from '../slots.ts';
 import { guardAnswers, GUARDS_PER_CALL, guardsCall, type SlotList, STATUS_SLOT } from './ext-recheck.ts';
 import { t } from '../i18n.ts';
-import { locale, wording } from '../locale.ts';
+import { locale, protect, wording } from '../locale.ts';
 
 // a definition refused (no path), or a contribution left out (a page's:
 // its path), with why
@@ -231,7 +231,7 @@ function listOf(ext: Extensions, files: ExtFile[], reply: Json, guards: GuardAns
 	const unknownSlots = ext.definitions.flatMap(d => d.contributions.filter(c => c.left && !own(SLOTS, c.slot)).map(c => ({ file: d.file, why: c.left!, newer: !!c.newer })));
 	// the router refused ext.d as a whole (AUDIT A-7)
 	const dir: ExtNote[] = typeof reply?.refused === 'string'
-		? [{ file: 'ext.d', text: (reply.refused === 'unsafe_dir' ? t('sewr.core.views.ext-list.no_definitions_unsafe', 'The router hands out no definitions: /usr/share/sewr/ext.d is not a directory only root may change.') : t('sewr.core.views.ext-list.the_router_hands_out_no', 'The router hands out no definitions: refused ({refusal}).', { refusal: String(reply.refused) })) }] : [];
+		? [{ file: 'ext.d', text: (reply.refused === 'unsafe_dir' ? protect('state', t('sewr.core.views.ext-list.no_definitions_unsafe', 'The router hands out no definitions: /usr/share/sewr/ext.d is not a directory only root may change.')) : protect('state', t('sewr.core.views.ext-list.the_router_hands_out_no', 'The router hands out no definitions: refused ({refusal}).', { refusal: String(reply.refused) }))) }] : [];
 	const notes: ExtNote[] = [
 		...dir,
 		...ext.refused.map(r => ({ file: r.file, text: extRefusedText(r.file, r.error) })), ...skipped,
@@ -268,12 +268,12 @@ export function slotPartsOf<C>(slot: string, list: SlotList, newer: string, buil
 // a note on a definition, which quotes what the definition or the router
 // gave (a file's name, a value it refused): held once here, as both lists'
 // notes go through these two ends
-const heldNote = (tv: string) => (shownLine(tv) ? tv : t('sewr.core.views.ext-list.an_addition_isn_t_shown', 'An addition isn\'t shown: what\'s said of it isn\'t plain text.'));
+const heldNote = (tv: string) => (shownLine(tv) ? tv : protect('state', t('sewr.core.views.ext-list.an_addition_isn_t_shown', 'An addition isn\'t shown: what\'s said of it isn\'t plain text.')));
 
 // what's said of a contribution left out: a page's at its address, any
 // other where its slot is
 export const extLeftText = (file: string, why: string, page: boolean) =>
-	t('sewr.core.views.ext-list.from_usr_share_sewr_ext', '{page, select, yes {A page from /usr/share/sewr/ext.d/{file} isn\'t shown: {why}.} other {An addition from /usr/share/sewr/ext.d/{file} isn\'t shown: {why}.}}', { page: page ? 'yes' : 'no', file, why });
+	protect('state', t('sewr.core.views.ext-list.from_usr_share_sewr_ext', '{page, select, yes {A page from /usr/share/sewr/ext.d/{file} isn\'t shown: {why}.} other {An addition from /usr/share/sewr/ext.d/{file} isn\'t shown: {why}.}}', { page: page ? 'yes' : 'no', file, why }));
 
 // The list again (reply: the router's; key: the list shown's, if any):
 // keep when it's the same as before (the pages, and what's typed in them,
@@ -302,12 +302,12 @@ export function sewrVersionNote(version: string | undefined, floor: string, buil
 	const f = triple(floor, /^(\d+)\.(\d+)\.(\d+)$/);
 	const b = triple(built, /^(\d+)\.(\d+)\.(\d+)$/);
 	if (!v || !f || !b) return undefined;
-	if ((v[0] - f[0] || v[1] - f[1] || v[2] - f[2]) < 0) return t('sewr.core.views.ext-list.the_router_s_sewr_is', 'The router\'s sewr ({version}) is older than this terminal needs ({floor} or later): some pages may not work.', { version, floor });
+	if ((v[0] - f[0] || v[1] - f[1] || v[2] - f[2]) < 0) return protect('warning', t('sewr.core.views.ext-list.the_router_s_sewr_is', 'The router\'s sewr ({version}) is older than this terminal needs ({floor} or later): some pages may not work.', { version, floor }));
 	if (v[0] > b[0] || (b[0] === 0 && v[0] === 0 && v[1] > b[1]))
-		return t('sewr.core.views.ext-list.the_routers_sewr_is', 'The router\'s sewr ({version}) is newer than this terminal knows: a newer sewr terminal may be needed for what it adds.', { version });
+		return protect('warning', t('sewr.core.views.ext-list.the_routers_sewr_is', 'The router\'s sewr ({version}) is newer than this terminal knows: a newer sewr terminal may be needed for what it adds.', { version }));
 	return undefined;
 }
 
 // the list not there (an older sewr) or not allowed
-export const EXT_MISSING = () => t('sewr.core.views.ext-list.ext_missing', 'The router\'s sewr has no extensions (sewr-ext): it\'s older than this terminal, so other packages\' pages aren\'t shown.');
-export const EXT_DENIED = () => t('sewr.core.views.ext-list.ext_denied', 'Your account may not list the pages other packages add (sewr-ext list in the sewr group), or the router\'s sewr is too old to have them.');
+export const EXT_MISSING = () => protect('state', t('sewr.core.views.ext-list.ext_missing', 'The router\'s sewr has no extensions (sewr-ext): it\'s older than this terminal, so other packages\' pages aren\'t shown.'));
+export const EXT_DENIED = () => protect('state', t('sewr.core.views.ext-list.ext_denied', 'Your account may not list the pages other packages add (sewr-ext list in the sewr group), or the router\'s sewr is too old to have them.'));

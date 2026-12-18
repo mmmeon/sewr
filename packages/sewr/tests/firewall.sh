@@ -167,6 +167,8 @@ if [ -n "${ROUTER_SH:-}" ]; then
 	for f in $OLD $HIST $ROLL $STAGE; do $ROUTER_SH "echo 'counter' > $f && chmod 600 $f && touch -d '2000-01-01 00:00:00' $f"; done
 	# (a history record naming one, as an include's old path; rpcd's copy of
 	# the firewall config an apply waiting for its confirm rolls back to)
+	# (neither directory is there on a fresh router, or after rpcd restarted)
+	$ROUTER_SH "umask 077; mkdir -p /etc/sewr/history /var/run/rpcd/snapshot-files"
 	$ROUTER_SH "printf '%s' '{\"format\":1,\"time\":0,\"login\":\"test\",\"changes\":[{\"config\":\"firewall\",\"op\":\"changed\",\"section\":\"x\",\"options\":{\"path\":[\"$HIST\",\"/x.nft\"]}}]}' > $FAKE_RECORD && chmod 600 $FAKE_RECORD"
 	$ROUTER_SH "[ -e $SNAP ] || { printf \"config include\\n\\toption path '%s'\\n\" $ROLL > $SNAP && touch $SNAP.sewr-test; }"
 	call "$S" uci add '{"config":"firewall","type":"include"}'; SI=$(printf '%s' "$REPLY" | jq -r '.result[1].section')

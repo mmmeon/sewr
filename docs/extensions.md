@@ -1119,7 +1119,8 @@ prepare hook (`Hooks/Prepare/Pre`), so a package's own `Build/Prepare` or
 Translation isn't built, but format 2 takes it: every label, help and
 message, a definition's or a plugin reply's (`notes`, `error`, an
 import's `why`), may be a string or `{ "text": "…", "key":
-"speedtest-monitor.run" }` (both required; another key in it is unknown). `key` is
+"speedtest-monitor.run" }` (both required; a definition's may also say
+its `kind`, Kinds of text below; another key in it is unknown). `key` is
 at most 64 of a-z 0-9 `.` `_` `-`: by convention the definition's id, a
 dot and a name of its own (sewr's own definitions' begin `sewr.`), which
 `sewr-ext-check` warns about otherwise. A client shows `text`. A later
@@ -1136,10 +1137,12 @@ which every client shows until it has words for the key (one from before
   `[value, label, short]`) and each label of a `map` (`labels`,
   `splitLabels`, `exit`) take `{ text, key }` as any label does. Not
   new: every client since 0.1.0 checks them as labels, so no floor is
-  needed. A form field's `default` and `placeholder` and a state's
-  `ok`, `warning` and `problem` lists are values, not text: a key there
-  isn't asked for. Make a placeholder an example of a value (`eth0.2`)
-  and put its words in `help`.
+  needed. A form field's `default` and a state's `ok`, `warning` and
+  `problem` lists are values, not text: a key there isn't asked for. A
+  form field's `placeholder` written as a string is a value too: make it
+  an example of a value (`eth0.2`) and put its words in `help`. One that
+  has to be words is `{ "text": "Phone", "key": "wireguard.phone" }`,
+  an example (Kinds of text, below), which needs the floor there.
 - **Each place its own key.** A translation will word a text where the
   checker reads it, by its key, so one English text may have a key per
   place. Keys are a flat namespace: no key is also the start of another
@@ -1155,6 +1158,71 @@ which every client shows until it has words for the key (one from before
   packages and the examples have a key on every text with a letter.
 
 The plan for it, and for the wording around it, is in [i18n.md](i18n.md).
+
+### Kinds of text
+
+What a text is decides whether a user may hide it, as sewr's own texts
+do (i18n.md, Kinds of text): sewr's settings page has a switch for each
+of the four asides, `explain` (what something is or does), `hint` (how
+to use the UI, a value's syntax), `example` (a sample value) and
+`advice` (what one may want to do), all off until turned on. The others
+are never hidden: `warning` (a risk, what can't be undone), `error`,
+`state` (what is so now: nothing to show, read-only, done) and `confirm`
+(a question); `text` is anything else.
+
+Each place has a kind, so most texts need none:
+
+| Place | Kind |
+|---|---|
+| `intro`, `help` (a field's, a section's, a protocol's children's, a named list's, a panel field's), a block's `note` | `explain` |
+| `empty` of a block, a list section or a protocol's children; `readOnlyNote`; a button's `done` and `unavailable` | `state` |
+| a button's `confirm` | `confirm` |
+| a button's `exit` labels; a check's `message` | `error`; `warning` for a check of `level` `hint` (said where a warning is, not blocking) |
+| a `placeholder` (an input's, a filter's, a named list's, a panel field's; a form field's in words) | `example` |
+| a text block's `text`; labels, titles, choices, `map` values, a column's or a value's `empty` | `text` |
+
+- **A text of another kind than its place's says so**: `{ "text": "At
+  least 5 minutes in all.", "key": "ddns.at_least_5_minutes_in_all",
+  "kind": "hint" }`. The key is required with a kind, as it is in `{
+  text, key }`. A label, a title, a choice, a `map` value and a check's
+  message are shown whatever their kind.
+- **A text that mixes kinds is parts**, said one after another (joined
+  as the UI's language joins sentences) with the hidden ones left out:
+  an array of 1 to 4 `{ text, key, kind }`, each part with its own key,
+  one without a kind of its place's. Only where a text may be several
+  sentences: `help`, `note`, `intro`, a block's, a list's or children's
+  `empty`, `confirm`, a text block's `text` and `readOnlyNote`; at most
+  the place's length in all, with a space between. A help that warns:
+
+  ```json
+  "help": [
+  	{ "text": "One file per period.", "key": "nlbwmon.one_file_per_period" },
+  	{ "text": "The default under /var is in RAM: emptied on reboot.", "key": "nlbwmon.the_default_under_var_is_ram", "kind": "warning" },
+  	{ "text": "A path on flash or USB storage keeps the history.", "key": "nlbwmon.a_path_on_flash_or_usb", "kind": "advice" }
+  ]
+  ```
+
+  and a question naming its risk: `"confirm": [{ "text": "Stop pbr?",
+  "key": "pbr.stop_pbr" }, { "text": "Its policies no longer apply: …",
+  "key": "pbr.its_policies_no_longer_apply", "kind": "warning" }]`.
+- **Hidden** is left out where the clients draw it: a help or a note
+  hidden takes no room, a text block made an explanation isn't drawn, a
+  card of hidden text isn't shown. A read-only section says so
+  (`readOnlyNote`) whether its help is shown or not. Put what must stay
+  in a protected part: an `empty` made only advice would leave nothing
+  saying there's nothing, a `confirm` made an aside no question.
+- **`sewr-ext-check`** refuses an unknown kind (the clients leave out
+  what has it) and warns on a kind the place has anyway, on a text a
+  user may hide all of where the place's kind is never hidden (an
+  `empty`, a `confirm`, a `done` … of asides only), on parts that are
+  one, and on a key that parts of different kinds share.
+- **A floor**: a client from before kinds leaves out what has a `kind`
+  (an unknown key in a text) and refuses the whole definition for parts
+  or a form field's placeholder in words (not the string it wants), so
+  a package that uses them conflicts with the sewr-web releases before
+  kinds, `!sewr-web (<0.3.1)` ([versioning.md](versioning.md)). An
+  older terminal can't be held off: it leaves out what has a `kind`,
+  and refuses a definition with parts.
 
 ## Built-ins and first users
 
@@ -1275,7 +1343,9 @@ page loads and checks access for only those its blocks and form name, and
 those they name in turn (`then`, `needs`, `busyWhile`, `refresh`). Any
 label, help or message may be a string or `{ "text": "…", "key":
 "speedtest.run" }` (`key`: at most 64 of a-z 0-9 `.` `_` `-`, for later
-translation); the text is shown.
+translation); the text is shown. It may say its `kind`, and a help, a
+note, an intro, an empty, a confirm, a text block's text or a
+readOnlyNote may be parts of different kinds (Kinds of text).
 
 - **Sources** are ubus calls made when the page opens (one request for
   all), on `poll` (3–3600 s, while visible), when an input they take

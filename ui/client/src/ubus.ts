@@ -191,6 +191,31 @@ export interface UbusOptions {
 	fetch?: Fetch;
 	timeoutMs?: number;
 	sid?: string;
+	/**
+	 * Batches asked for in the same moment (before the event loop's next
+	 * turn: a render's loads) sent as one request, each caller given its
+	 * own replies. uhttpd before 2026-08 (OpenWrt 25.12 and older) leaves
+	 * Nagle on, so every reply on a reused connection ends some 40 ms late
+	 * (the client's delayed ACK; longer on Windows and macOS), and a
+	 * browser opens at most six connections to it: one request is one
+	 * wait. But uhttpd runs a batch's calls one after the other, so a slow
+	 * call (apart) goes in a request of its own, as does a large batch (an
+	 * upload's chunk). Off unless given.
+	 */
+	merge?: { apart?: (call: Call) => boolean };
+}
+
+// a merged request's most bytes of body (uhttpd refuses a /ubus body
+// over 64 KiB), and a batch's most to be merged at all
+const MERGE_MAX_BYTES = 32 * 1024;
+const MERGE_ALONE_BYTES = 16 * 1024;
+
+interface Queued {
+	calls: Call[];
+	body: object[];
+	ids: number[];
+	bytes: number;
+	waiting: { from: number; n: number; resolve: (r: Result<any>[]) => void; reject: (e: unknown) => void }[];
 }
 
 interface RpcResponse {
@@ -213,17 +238,21 @@ export class Ubus {
 	// the session, shared with the clients with() made: a login (again)
 	// reaches them too
 	#session: { sid: string };
+	#merge?: UbusOptions['merge'];
+	// the batches waiting to go as one request (merge)
+	#queue?: Queued;
 
 	constructor(opts: UbusOptions) {
 		this.url = opts.url;
 		this.#session = { sid: opts.sid ?? ANONYMOUS_SID };
 		this.#fetch = opts.fetch ?? ((input, init) => globalThis.fetch(input, init));
 		this.#timeoutMs = opts.timeoutMs ?? 20000;
+		this.#merge = opts.merge;
 	}
 
 	/** One call: its data, or a UbusError thrown. */
-	async call<T = unknown>(object: string, method: string, params: Record<string, unknown> = {}): Promise<T> {
-		const [r] = await this.batch<T>([{ object, method, params }]);
+	async call<T = unknown>(object: string, method: string, params: Record<string, unknown> = {}, opts?: { alone?: boolean }): Promise<T> {
+		const [r] = await this.batch<T>([{ object, method, params }], opts);
 		if (!r.ok) throw r.error;
 		return r.data;
 	}
@@ -231,8 +260,10 @@ export class Ubus {
 	/**
 	 * Several calls in one HTTP request. uhttpd runs them one after the other
 	 * and answers each on its own, so one failing doesn't fail the rest.
+	 * With merge, in one request with the others asked for in the same
+	 * moment (alone: never).
 	 */
-	async batch<T = unknown>(calls: Call[]): Promise<Result<T>[]> {
+	async batch<T = unknown>(calls: Call[], opts?: { alone?: boolean }): Promise<Result<T>[]> {
 		if (calls.length === 0) return [];
 
 		const ids = calls.map(() => this.#nextId++);
@@ -242,7 +273,33 @@ export class Ubus {
 			method: 'call',
 			params: [this.sid, c.object, c.method, c.params ?? {}],
 		}));
+		const merge = this.#merge;
+		if (!merge || opts?.alone || (merge.apart && calls.some(merge.apart))) return this.#send<T>(calls, ids, body);
+		const bytes = JSON.stringify(body).length;
+		if (bytes > MERGE_ALONE_BYTES) return this.#send<T>(calls, ids, body);
+		if (this.#queue && this.#queue.bytes + bytes > MERGE_MAX_BYTES) this.#flush();
+		return new Promise<Result<T>[]>((resolve, reject) => {
+			const q = this.#queue ??= (setTimeout(() => this.#flush(), 0), { calls: [], body: [], ids: [], bytes: 0, waiting: [] });
+			// (the timer of a queue flushed early finds another, or none)
+			q.waiting.push({ from: q.calls.length, n: calls.length, resolve, reject });
+			q.calls.push(...calls);
+			q.body.push(...body);
+			q.ids.push(...ids);
+			q.bytes += bytes;
+		});
+	}
 
+	// sends the batches waiting as one request, each caller its replies
+	#flush() {
+		const q = this.#queue;
+		if (!q) return;
+		this.#queue = undefined;
+		this.#send(q.calls, q.ids, q.body).then(
+			rs => q.waiting.forEach(w => w.resolve(rs.slice(w.from, w.from + w.n))),
+			e => q.waiting.forEach(w => w.reject(e)));
+	}
+
+	async #send<T>(calls: Call[], ids: number[], body: object[]): Promise<Result<T>[]> {
 		let res: Response;
 		try {
 			res = await this.#fetch(this.url, {
@@ -306,7 +363,7 @@ export class Ubus {
 
 	// the same, on the session as it is now, whatever this one signs into later
 	#detached(timeoutMs = this.#timeoutMs): Ubus {
-		const u = new Ubus({ url: this.url, fetch: this.#fetch, timeoutMs, sid: this.sid });
+		const u = new Ubus({ url: this.url, fetch: this.#fetch, timeoutMs, sid: this.sid, merge: this.#merge });
 		u.#watchers = this.#watchers;
 		return u;
 	}
@@ -334,7 +391,7 @@ export class Ubus {
 		this.sid = ANONYMOUS_SID;
 		let r: { ubus_rpc_session: string; expires: number; data?: { username?: string } };
 		try {
-			r = await this.call('session', 'login', { username, password, timeout });
+			r = await this.call('session', 'login', { username, password, timeout }, { alone: true });
 		} catch (e) {
 			if (e instanceof UbusError && e.hasStatus(UbusStatus.PERMISSION_DENIED))
 				throw ubusError('status', e.code, undefined, { reason: 'login' });
@@ -353,7 +410,7 @@ export class Ubus {
 		const mine = this.#detached();
 		this.sid = ANONYMOUS_SID;
 		try {
-			await mine.call('session', 'destroy');
+			await mine.call('session', 'destroy', {}, { alone: true });
 		} catch {
 			// already expired, or no ACL for destroy: dropping the id is enough
 		}

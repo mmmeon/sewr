@@ -293,7 +293,7 @@ test('Channel scan: the interface picked, a scan when asked; bars per band with 
 	const { t } = page('/wireless/scan', r);
 	try {
 		let f = await t.until('[ Scan ]');
-		assert.match(f, /done: sewr, LuCI and other tools wait/);
+		assert.match(f, /nothing else: sewr, LuCI and other\s+tools wait/);
 		assert.match(f, /Interface +phy0-ap0/);
 		assert.equal(seen.length, 0, 'never by itself');
 		await t.press(KEY.enter, 'phy1', KEY.enter); // picked by typing

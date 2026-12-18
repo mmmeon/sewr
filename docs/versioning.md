@@ -81,6 +81,15 @@ out by it: the whole definition is refused, and an older terminal client
 loses all of the package's pages. A package that uses it needs the
 `!sewr-web (<A.B.C)` floor of the release that has it.
 
+A text's kind and parts (docs/extensions.md, Kinds of text) are of
+both: a `kind` in a text is a key an older checker doesn't know, so it
+leaves out what has it; parts, an array where it wants a string, and a
+form field's placeholder in words, it refuses with the whole definition.
+A package that uses either conflicts with the sewr-web releases before
+the one that knows kinds, `!sewr-web (<0.3.1)`: sewr-app-ddns,
+sewr-app-pbr, sewr-app-wireguard, sewr-app-nlbwmon, sewr-app-vnstat2 and
+sewr-def-speedtest-monitor do.
+
 A package whose page has an `upload` block (docs/extensions.md, An
 upload block) has its plugin import `sewr.upload`, so it depends on the
 sewr that installs `/usr/share/ucode/sewr/upload.uc` (every release has:

@@ -63,9 +63,9 @@ test('kinds: every id has one; an aside by its id\'s segment, a protected kind b
 	for (const k of ['error', 'warning', 'state', 'confirm'] as const) assert.ok([...c.kinds.values()].includes(k), `some ${k}`);
 	// a few by where they're said
 	assert.equal(c.kinds.get('sewr.web.shell.this_page_couldn_t_be'), 'error');   // <p class="error">
-	assert.equal(c.kinds.get('sewr.tui.keys.keep_changes'), 'confirm');           // confirmKey
+	assert.equal(c.kinds.get('sewr.tui.keys.keep_changes_again'), 'confirm');     // confirmKey
 	assert.equal(c.kinds.get('sewr.tui.keys.cancel'), 'confirm');                 // the question's keys
-	assert.equal(c.kinds.get('sewr.core.common.cant_change_later'), 'text');      // split from a field's help: said always
+	assert.equal(c.kinds.get('sewr.core.common.cant_change_later'), 'warning');   // split from a field's help: protect('warning', …)
 	assert.equal(c.kinds.get('sewr.core.aside-settings.about'), 'text');
 });
 
@@ -114,4 +114,82 @@ const e = t('sewr.tui.x.hint.bare', 'bare');`;
 	const core = `import { t } from './i18n.ts';
 export const F = { help: aside('explain', t('sewr.core.x.explain.help', 'What it does')), validate: rule(() => true, aside('example', t('sewr.core.x.example.bad', 'e.g. 1'))) };`;
 	assert.deepEqual(problems(core, 'x.ts'), ['sewr.core.x.example.bad: a example where a error is said (never hidden)']);
+});
+
+// The rules that find the protected kinds (docs/i18n-review/rules.json),
+// and protect(kind, …), on code written for them
+test('kinds: the rules, protect() over them, an aside over a name', async () => {
+	const { kindAt, messagesIn } = await import('../../web/dev/i18n.ts');
+	const kinds = (code: string, file = 'x.tsx') => Object.fromEntries(messagesIn(code, file).map(m => [m.id, kindAt(m)]));
+	const core = `import { t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
+const a = () => new PageError(t('x.new_error', 'Failed.'));
+const b = () => new UpgradeRefused(t('x.refused_class', 'Refused.'));
+function nameError() { return t('x.error_name', 'Bad name.'); }
+const zone: Validator = s => (s ? undefined : t('x.validator', 'Not a zone.'));
+function checkThing() { return t('x.check_fn', 'Clashes.'); }
+const S = { check: () => t('x.check_prop', 'Clashes too.'), get checkAgain() { return t('x.check_getter', 'Check again'); } };
+function hintSpace() { return t('x.hint_fn', 'Has a space.'); }
+const F = { option: 'name', note: t('x.field_note', 'Restarts it.') };
+const V = { note: t('x.view_note', 'A note.') };
+const NO_ROWS = () => t('x.no_rows', 'None yet.');
+function lockOf(): Lock | undefined { return { reason: t('x.lock', 'Held by another page.') }; }
+const P = { parent: { section: 's', add: () => t('x.add', 'Only one.') } };
+const O = [{ ok: false, text: t('x.ok_false', 'It failed.') }, { ok: true, text: t('x.ok_true', 'Saved.') }, { tone: 'warn', title: t('x.tone', 'Careful.') }, { tone: cond ? 'bad' : 'ok', text: t('x.tone_computed', 'Who knows.') }];
+const Q = { ask: t('x.ask', 'Remove it?'), label: t('x.ask_label', 'Remove'), detail: t('x.ask_detail', 'It can\\'t be undone.') };
+const Y = { onYes: () => {}, text: t('x.on_yes', 'Leave?') };
+failed(t('x.failed', 'Couldn\\'t.'));
+const W = ({ empty: t('x.table_empty', 'an empty archive') })[code];
+const M1 = protect('state', t('x.marked', 'Done.'));
+const M2 = { error: protect('warning', t('x.marked_over_rule', 'Risky.')) };
+function hintOf() { return aside('hint', t('x.hint.in_name', 'Press r')); }
+`;
+	assert.deepEqual(kinds(core, 'x.ts'), {
+		'x.new_error': 'error', 'x.refused_class': 'error', 'x.error_name': 'error', 'x.validator': 'error',
+		'x.check_fn': 'error', 'x.check_prop': 'error', 'x.check_getter': 'text', 'x.hint_fn': 'warning',
+		'x.field_note': 'warning', 'x.view_note': 'text', 'x.no_rows': 'state', 'x.lock': 'state', 'x.add': 'state',
+		'x.ok_false': 'error', 'x.ok_true': 'state', 'x.tone': 'warning', 'x.tone_computed': 'text',
+		'x.ask': 'confirm', 'x.ask_label': 'confirm', 'x.ask_detail': 'warning', 'x.on_yes': 'confirm', 'x.failed': 'error',
+		'x.table_empty': 'text', 'x.marked': 'state', 'x.marked_over_rule': 'warning', 'x.hint.in_name': 'hint',
+	});
+	const web = `import { protect, t } from '@sewr/core';
+export const A = () => <div>
+	<p class="error">{t('x.class_error', 'Failed.')} <button>{t('x.retry', 'Retry')}</button></p>
+	<p class={n.warn ? 'warn' : 'muted'}>{t('x.class_expr', 'Open.')}</p>
+	<p data-state="disabled">{t('x.state_disabled', 'Off')}</p>
+	<p data-state={s}>{t('x.state_expr', 'Saved.')}</p>
+	<div role="alertdialog"><p>{t('x.question', 'Leave?')}</p><button>{t('x.leave', 'Leave')}</button></div>
+	<p role="status" title={t('x.title', 'Checks')}>{t('x.status', 'Checking…')}</p>
+</div>;`;
+	assert.deepEqual(kinds(web), {
+		'x.class_error': 'error', 'x.retry': 'text', 'x.class_expr': 'text', 'x.state_disabled': 'text', 'x.state_expr': 'state',
+		'x.question': 'confirm', 'x.leave': 'confirm', 'x.title': 'text', 'x.status': 'state',
+	});
+	// a local function named protect isn't core's marker
+	assert.deepEqual(kinds(`import { t } from '@sewr/core';\nconst protect = (k, s) => s;\nconst a = protect('state', t('x.local', 'Local.'));`), { 'x.local': 'text' });
+});
+
+test('protect(): only a protected kind, never around an aside', async () => {
+	const { kindProblems, messagesIn } = await import('../../web/dev/i18n.ts');
+	const problems = (code: string) => messagesIn(code, 'x.ts').flatMap(m => kindProblems(m).map(p => `${m.id}: ${p}`));
+	assert.deepEqual(problems(`import { t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
+const a = protect('explain', t('x.plain', 'Plain.'));
+const b = protect('warning', aside('explain', t('x.explain.inside', 'What it is.')));
+const c = protect('warning', t('x.explain.bare', 'What it is.'));
+const d = sentences(aside('explain', t('x.explain.ok', 'What it is.')), protect('warning', t('x.risk', 'It can\\'t change later.')));`), [
+		'x.plain: protect(\'explain\', …): not a protected kind (warning, error, state, confirm)',
+		'x.explain.inside: a explain inside protect(\'warning\', …) (never hidden)',
+		'x.explain.bare: a explain outside aside(\'explain\', …)',
+		'x.explain.bare: a explain inside protect(\'warning\', …) (never hidden)',
+	]);
+});
+
+test('compile: protect(kind, text) as (text), the calls in it compiled', () => {
+	const code = `import { t } from '@sewr/core';\nimport { protect } from '@sewr/core';\nexport const f = (x) => protect('state', t('x.y', 'Saved {x}.', { x })).length;\n`;
+	const out = compile(code, new Map([['Saved {x}.', 'x.y']]))!;
+	assert.doesNotMatch(out, /protect\(/);
+	assert.match(out, /=> \(t`Saved \{x\}\.\$\{x\}`\)\.length;/);
+	// with no t to compile, the marker still goes
+	assert.match(compile(code, new Map())!, /=> \(t\('x\.y', 'Saved \{x\}\.', \{ x \}\)\)\.length;/);
 });

@@ -17,8 +17,8 @@ import { instanceOf, leasesShare, servedTwiceOrNot } from './dhcp-instances.ts';
 import { SET_UP_DHCP_SERVER } from './dhcp-link.ts';
 import { withGroups } from './field-groups.ts';
 import { formatList } from './intl.ts';
-import { perLocale, t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 // --- dnsmasq's values
@@ -41,7 +41,7 @@ const leaseIP = rule(s => isIPv4(s) || s === 'ignore', () => t('sewr.core.dhcp.n
 const rangeStart = rule(s => /^[1-9]\d*$/.test(s) || isIPv4(s), () => t('sewr.core.dhcp.not_range_start', 'Not a whole number from 1, or an IPv4 address'));
 
 // dnsmasq's dhcp-host: * for any byte
-const hostMAC = rule(s => /^([0-9a-fA-F]{2}|\*)(:([0-9a-fA-F]{2}|\*)){5}$/.test(s), t('sewr.core.dhcp.not_a_mac_address_e', 'Not a MAC address (e.g. 00:11:22:33:44:55; * matches any byte)'));
+const hostMAC = rule(s => /^([0-9a-fA-F]{2}|\*)(:([0-9a-fA-F]{2}|\*)){5}$/.test(s), () => t('sewr.core.dhcp.not_a_mac_address_e', 'Not a MAC address (e.g. 00:11:22:33:44:55; * matches any byte)'));
 
 // a static lease's DUID, as hex (LuCI's rule: 10 to 130 bytes), with
 // odhcpd's optional %IAID (1 to 8 hex digits) for one of the host's
@@ -170,13 +170,13 @@ const pool = [off, { dhcpv4: 'server' }];
 const poolShown = ({ values, context }: { values: FormValues; context?: DhcpContext }) => !!context?.maindhcp || text(values.ignore) !== '1';
 
 // odhcpd's modes for RA and DHCPv6 (unset: off); NDP proxying has no server
-const ipv6Modes: [string, string][] = perLocale((): [string, string][] => ([
+const ipv6Modes: [string, string][] = perLocaleList((): [string, string][] => ([
 	['disabled', t('sewr.core.common.off', 'Off')],
 	['server', t('sewr.core.dhcp.server', 'Server')],
 	['relay', t('sewr.core.dhcp.relay_from_the_designated_master', 'Relay (from the designated master)')],
 	['hybrid', t('sewr.core.dhcp.hybrid_relay_if_the_master', 'Hybrid (relay if the master is up, else server)')],
 ]));
-const ndpModes: [string, string][] = perLocale((): [string, string][] => ([['disabled', t('sewr.core.common.off', 'Off')], ['relay', t('sewr.core.dhcp.relay_from_the_designated_master', 'Relay (from the designated master)')], ['hybrid', t('sewr.core.dhcp.hybrid_relay_if_the', 'Hybrid (relay if the master is up, else off)')]]));
+const ndpModes: [string, string][] = perLocaleList((): [string, string][] => ([['disabled', t('sewr.core.common.off', 'Off')], ['relay', t('sewr.core.dhcp.relay_from_the_designated_master', 'Relay (from the designated master)')], ['hybrid', t('sewr.core.dhcp.hybrid_relay_if_the', 'Hybrid (relay if the master is up, else off)')]]));
 // on the master itself, hybrid relays what comes from upstream (LuCI's words)
 const onMaster = (modes: [string, string][]) => (ctx: { values: FormValues }): [string, string][] =>
 	(ctx.values.master === '1' ? modes.map(([m, l]): [string, string] => [m, m === 'hybrid' ? t('sewr.core.dhcp.hybrid_relay_if_an_upstream', 'Hybrid (relay if an upstream prefix is present, else off)') : l]) : modes);
@@ -194,7 +194,7 @@ const serverSubnet = (v: FormValues, ctx?: DhcpContext) => (v.ignore === '1' || 
 // odhcpd's IPv6 modes a server has on
 const ipv6On = (v: FormValues) => [['ra', 'RA'], ['dhcpv6', 'DHCPv6'], ['ndp', t('sewr.core.dhcp.ndp_proxy', 'NDP proxy')]].flatMap(([o, label]) => {
 	const mode = text(v[o]);
-	return mode && mode !== 'disabled' ? [`${label} ${mode === 'server' ? '' : `${mode} `}`.trim()] : [];
+	return mode && mode !== 'disabled' ? [t('sewr.core.dhcp.ipv6_mode_on', '{mode, select, server {{service}} relay {{service} relay} hybrid {{service} hybrid} other {{service} {mode}}}', { service: label, mode })] : [];
 });
 
 // IPv4 off: dnsmasq's ignore (or dhcpv4 disabled), or with odhcpd as the
@@ -202,7 +202,7 @@ const ipv6On = (v: FormValues) => [['ra', 'RA'], ['dhcpv6', 'DHCPv6'], ['ndp', t
 const v4Off = (v: FormValues, ctx?: DhcpContext) => (ctx?.maindhcp ? text(v.dhcpv4) !== 'server' : v.ignore === '1' || text(v.dhcpv4) === 'disabled');
 
 // its IPv6 in a column: the modes on, the master
-const serverV6 = (v: FormValues) => [...ipv6On(v), v.master === '1' ? 'master' : ''].filter(Boolean).join(', ');
+const serverV6 = (v: FormValues) => [...ipv6On(v), v.master === '1' ? t('sewr.core.dhcp.ipv6_column_master', 'master') : ''].filter(Boolean).join(', ');
 
 // the addresses it hands out (DHCP off: says so)
 function serverRange(v: FormValues, ctx?: DhcpContext): string {
@@ -213,7 +213,7 @@ function serverRange(v: FormValues, ctx?: DhcpContext): string {
 
 function serverSummary(v: FormValues, ctx?: DhcpContext): string {
 	const ipv6 = ipv6On(v);
-	const v6 = [ipv6.length ? `IPv6: ${ipv6.join(', ')}` : '', v.master === '1' ? t('sewr.core.dhcp.ipv6_master', 'IPv6 master') : ''].filter(Boolean).join(', ');
+	const v6 = [ipv6.length ? t('sewr.core.dhcp.ipv6_modes', 'IPv6: {modes}', { modes: ipv6.join(', ') }) : '', v.master === '1' ? t('sewr.core.dhcp.ipv6_master', 'IPv6 master') : ''].filter(Boolean).join(', ');
 	return [v4Off(v, ctx) ? t('sewr.core.dhcp.dhcp_off', 'DHCP off') : t('sewr.core.dhcp.leases', '{range}, {lease_time} leases', { range: serverRange(v, ctx), lease_time: text(v.leasetime) }), v6].filter(Boolean).join(' · ');
 }
 
@@ -461,7 +461,7 @@ export const dhcpSettings: FormDef<DhcpContext> = perLocale((): FormDef<DhcpCont
 					help: aside('explain', t('sewr.core.dhcp.explain.first_address_help', 'Offset in the subnet (100 is .100 in a /24), or the address')),
 				},
 				{ option: 'limit', label: t('sewr.core.dhcp.number_of_addresses', 'Number of addresses'), type: 'number', min: 1, default: '150', depends: pool, offered: poolShown, writeOnAdd: true },
-				{ option: 'leasetime', label: t('sewr.core.dhcp.lease_time', 'Lease time'), type: 'text', validate: leaseTime, default: '12h', depends: pool, offered: poolShown, writeOnAdd: true, help: 'e.g. 12h, 30m, 7d or infinite' },
+				{ option: 'leasetime', label: t('sewr.core.dhcp.lease_time', 'Lease time'), type: 'text', validate: leaseTime, default: '12h', depends: pool, offered: poolShown, writeOnAdd: true, help: aside('example', t('sewr.core.dhcp.example.lease_time_help', 'e.g. 12h, 30m, 7d or infinite')) },
 				// (odhcpd's too, so also with DHCP for IPv4 off)
 				{
 					option: 'dynamicdhcp', label: t('sewr.core.dhcp.addresses_for_any_device', 'Addresses for any device'), type: 'flag', default: '1',
@@ -474,7 +474,7 @@ export const dhcpSettings: FormDef<DhcpContext> = perLocale((): FormDef<DhcpCont
 				{ option: 'force', label: t('sewr.core.dhcp.start_despite_another_server', 'Start despite another server'), type: 'flag', default: '0', depends: off, help: aside('explain', t('sewr.core.dhcp.explain.force_help', 'dnsmasq checks for another DHCP server first and doesn\'t start DHCP here if one answers. On: it starts anyway.')) },
 				{
 					option: 'dhcp_option', label: t('sewr.core.dhcp.dhcp_options', 'DHCP options'), type: 'list', validate: dhcpOption, placeholder: '6,192.168.1.53', depends: off,
-					help: sentences(aside('explain', t('sewr.core.dhcp.explain.dhcp_option_help', 'Sent to devices that ask for them (dnsmasq): a number or option:name, then values.')), aside('example', t('sewr.core.dhcp.example.dhcp_option', '6,192.168.1.53 announces another DNS server; 0.0.0.0 stands for the router.')), t('sewr.core.dhcp.dhcp_option_unreadable_stops', 'An option dnsmasq can\'t read stops it, and DNS and DHCP with it.')),
+					help: sentences(aside('explain', t('sewr.core.dhcp.explain.dhcp_option_help', 'Sent to devices that ask for them (dnsmasq): a number or option:name, then values.')), aside('example', t('sewr.core.dhcp.example.dhcp_option', '6,192.168.1.53 announces another DNS server; 0.0.0.0 stands for the router.')), protect('warning', t('sewr.core.dhcp.dhcp_option_unreadable_stops', 'An option dnsmasq can\'t read stops it, and DNS and DHCP with it.'))),
 				},
 				{
 					option: 'dhcp_option_force', label: t('sewr.core.dhcp.dhcp_options_force', 'DHCP options sent unasked'), type: 'list', validate: dhcpOption, placeholder: 'option:mtu,1400', depends: off,
@@ -527,7 +527,7 @@ export const dhcpSettings: FormDef<DhcpContext> = perLocale((): FormDef<DhcpCont
 				{ option: 'ra_retranstime', label: t('sewr.core.dhcp.retransmission_timer_ms', 'Retransmission timer (ms)'), type: 'number', min: 0, max: 60000, placeholder: '0', depends: raServer, help: aside('explain', t('sewr.core.dhcp.explain.retransmission_timer_help', 'Time between neighbour solicitations; 0: unspecified')) },
 				{ option: 'ra_lifetime', label: t('sewr.core.dhcp.router_lifetime_seconds', 'Router lifetime (seconds)'), type: 'number', min: 0, max: 9000, placeholder: '2700', depends: raServer, help: aside('explain', t('sewr.core.dhcp.explain.how_long_devices_use_the', 'How long devices use the router as default; 0: not a default router')) },
 				{ option: 'ra_mtu', label: t('sewr.core.dhcp.advertised_mtu', 'Advertised MTU'), type: 'number', min: 1280, max: 65535, placeholder: t('sewr.core.common.the_interfaces', 'the interface\'s'), depends: raServer },
-				{ option: 'ra_hoplimit', label: t('sewr.core.dhcp.advertised_hop_limit', 'Advertised hop limit'), type: 'number', min: 0, max: 255, placeholder: t('sewr.core.dhcp.hop_limit_placeholder', 'the interface\'s (usually 64)'), depends: raServer, help: '0: unspecified' },
+				{ option: 'ra_hoplimit', label: t('sewr.core.dhcp.advertised_hop_limit', 'Advertised hop limit'), type: 'number', min: 0, max: 255, placeholder: t('sewr.core.dhcp.hop_limit_placeholder', 'the interface\'s (usually 64)'), depends: raServer, help: aside('explain', t('sewr.core.dhcp.explain.hop_limit_help', '0: unspecified')) },
 				{
 					option: 'max_preferred_lifetime', label: t('sewr.core.dhcp.prefix_preferred_lifetime_at_most', 'Prefix preferred lifetime (at most)'), type: 'text', validate: lifetime, placeholder: '45m', depends: raServer,
 					suggestions: [['5m', t('sewr.core.dhcp.duration_choice', '{unit, select, m {{count, plural, one {# minute} other {# minutes}}} h {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# day} other {# days}}}}', { count: 5, unit: 'm' })], ['45m', t('sewr.core.dhcp.minutes_default', '{count} minutes (default)', { count: 45 })], ['3h', t('sewr.core.dhcp.duration_choice', '{unit, select, m {{count, plural, one {# minute} other {# minutes}}} h {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# day} other {# days}}}}', { count: 3, unit: 'h' })], ['12h', t('sewr.core.dhcp.duration_choice', '{unit, select, m {{count, plural, one {# minute} other {# minutes}}} h {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# day} other {# days}}}}', { count: 12, unit: 'h' })], ['7d', t('sewr.core.dhcp.duration_choice', '{unit, select, m {{count, plural, one {# minute} other {# minutes}}} h {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# day} other {# days}}}}', { count: 7, unit: 'd' })]],
@@ -575,7 +575,7 @@ export const dhcpSettings: FormDef<DhcpContext> = perLocale((): FormDef<DhcpCont
 					help: aside('explain', t('sewr.core.dhcp.explain.ra_dns_help', 'The DNS servers and search domains (RDNSS and DNSSL, RFC 8106). Off: DHCPv6 announces them alone; encrypted ones go in both')),
 				},
 				{
-					option: 'ntp', label: t('sewr.core.dhcp.announced_ntp_servers', 'Announced NTP servers'), type: 'list', validate: 'host', placeholder: t('sewr.core.common.placeholder_address_or_name', '{address} or {name}', { address: 'fd00::123', name: 'ntp.example.com' }),
+					option: 'ntp', label: t('sewr.core.dhcp.announced_ntp_servers', 'Announced NTP servers'), type: 'list', validate: 'host', placeholder: aside('example', t('sewr.core.common.example.placeholder_address_or_name', '{address} or {name}', { address: 'fd00::123', name: 'ntp.example.com' })),
 					depends: [{ dhcpv6: 'server' }, { dhcpv6: 'hybrid', master: '0' }], help: aside('explain', t('sewr.core.dhcp.explain.ntp_servers_help', 'DHCPv6 option 56 (RFC 5908)')),
 				},
 				{ option: 'ndp', label: t('sewr.core.dhcp.ndp_proxy', 'NDP proxy'), type: 'select', choices: onMaster(ndpModes), default: 'disabled', help: aside('explain', t('sewr.core.dhcp.explain.ndp_proxy_help', 'Only for relaying a /64 from the uplink')) },
@@ -617,7 +617,7 @@ export const dhcpSettings: FormDef<DhcpContext> = perLocale((): FormDef<DhcpCont
 				{ option: 'mac', label: t('sewr.core.dhcp.mac_addresses', 'MAC addresses'), type: 'list', validate: hostMAC, placeholder: '00:11:22:33:44:55', help: aside('explain', t('sewr.core.dhcp.explain.more_than_one_the_same', 'More than one: the same address for whichever is on the network')) },
 				{
 					option: 'duid', label: t('sewr.core.dhcp.duids', 'DUIDs'), type: 'list', validate: duidIaid, placeholder: '000100012c4f7a1b3c22fb112233',
-					help: sentences(aside('explain', t('sewr.core.dhcp.explain.duid_help_odhcpd', 'For DHCPv6: the host\'s DUID, or DUID%IAID for one of its interfaces (odhcpd, OpenWrt\'s DHCPv6 server). More than one: the same IPv6 addresses for whichever is on the network.')), t('sewr.core.dhcp.duid_dnsmasq_never_matches', 'dnsmasq-full serving DHCPv6 instead reads a DUID written so as text and never matches it.')),
+					help: sentences(aside('explain', t('sewr.core.dhcp.explain.duid_help_odhcpd', 'For DHCPv6: the host\'s DUID, or DUID%IAID for one of its interfaces (odhcpd, OpenWrt\'s DHCPv6 server). More than one: the same IPv6 addresses for whichever is on the network.')), protect('warning', t('sewr.core.dhcp.duid_dnsmasq_never_matches', 'dnsmasq-full serving DHCPv6 instead reads a DUID written so as text and never matches it.'))),
 				},
 				{ option: 'ip', label: t('sewr.core.dhcp.ipv4_address', 'IPv4 address'), type: 'text', validate: leaseIP, help: aside('explain', t('sewr.core.dhcp.explain.ignore_no_dhcp_answers_for', '“ignore”: no DHCP answers for this host')) },
 				{

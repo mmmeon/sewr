@@ -1,0 +1,411 @@
+{
+ "rules": [
+  {
+   "name": "new-error",
+   "match": "t(…) anywhere in the arguments of a NewExpression whose callee name ends in `Error` (AdminError, BackupError, DefError, … and plain Error), or is `UpgradeRefused` (extends FirmwareError). Better than the name list: a class declared in the sources that extends one ending in `Error` (catalogue() reads every file once; `Unavailable` doesn't, so it stays out).",
+   "kind": "error",
+   "precedence": 1,
+   "covers": 284,
+   "replaces": [
+    "extend `new X(…)` where X ends in `Error` to classes that extend one under another name: UpgradeRefused (extends FirmwareError, core/src/firmware.ts:28); not Unavailable (core/src/plugin-page.ts:142, a state)",
+    "t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+    "t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+    "t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system): BackupError, RecheckError, OutsideError, FirmwareError, ConfigRecheckError, ConfigOutsideError, CronError, DiagError, DefError, PageError, PackageError, RcLocalError, plain Error"
+   ],
+   "overreach_checked": "Every `new X(…)` in core, web and tui (20 classes, 371 places). No wrong kind. `new Unavailable(…)` (plugin-page.ts:142, a state) and `new Set(…)` don't match. Fragments built outside params (packages.other_packages) are swept, harmless."
+  },
+  {
+   "name": "error-name",
+   "match": "t(…) inside a declaration (function declaration, const/let declarator and its arrow, class method or field) whose name matches /(Error|Errors|ErrorText|Refusal|RefusedText|Problems)$/ or /(^|_)ERRORS$/ or /_ASKED_CHANGED$/ or is `errorText`; or an object property whose key matches /[a-z]Error$/ (saveError, stopError, infoError). Not a name /^on[A-Z]/ (an event handler: onChunkError).",
+   "kind": "error",
+   "precedence": 7,
+   "covers": 219,
+   "replaces": [
+    "a property whose name ends in `Error` (existing, views-system): saveError",
+    "a property whose name ends in `Error` (stopError, …) → error, as ERROR_PROPS",
+    "a property whose name ends in `Error` → error (existing, views-system)",
+    "t(…) in a const named `*_ASKED_CHANGED` → error (a confirmation that no longer matches: nothing was done)",
+    "t(…) in a const named `*_ASKED_CHANGED` → error (existing, views-system)",
+    "t(…) in a const or object named `*_ERRORS` (existing, views-other): FILE_ERRORS",
+    "t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+    "t(…) inside a function named `*Problems` → error",
+    "t(…) inside a function named `*RefusedText` → error (uploadRefusedText, extRefusedText)",
+    "t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+    "t(…) inside a function or const arrow whose name ends in `ErrorText` (the views' load and action error wordings; extends the `*Error`/`*Errors` name rule)",
+    "t(…) inside a function or const arrow whose name ends in `Error` (existing, admin-system): fileError",
+    "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+    "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system): keepLineError, uploadError, configError, imageError, choiceError, cronFieldError, cronCommandError, targetError, includeTextError, firmwareError, packageNameError, searchTermError, feedLineError, packageUrlError, pemErrors, callError, adminError …",
+    "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+    "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …) (existing, admin-system)"
+   ],
+   "overreach_checked": "Every declaration and property with such a name (219 changed messages, 230 places). Excluded: handlers (web/src/pwa.ts:53 onChunkError, whose `gone` is a console line). `*Refusal` added for services.ts orderRefusal (5, no wrong hit). No other wrong kind."
+  },
+  {
+   "name": "validator",
+   "match": "t(…) inside a declarator or function whose type annotation or return type mentions `Validator` (`: Validator`, `Record<…, Validator>`, returns Validator), a value cast `as Validator`, a function or const named /^validate/ or /Validators$/, or a property `validate` (as today).",
+   "kind": "error",
+   "precedence": 6,
+   "covers": 104,
+   "replaces": [
+    "t(…) in a const typed `Record<…, Validator>` / `Partial<Record<…, Validator>>` (extends the `: Validator` rule)",
+    "t(…) inside a function named `validate*` (validateField: a field's own error; the `validate:` property rule doesn't reach it) → error",
+    "t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+    "t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+    "t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)"
+   ],
+   "overreach_checked": "All 98 typed places plus validate*/as. No wrong kind. zoneName and addressMatch (firewall.ts:157,167) have no type: the batch's call-site fix (declare `: Validator`) is kept, then this rule covers them."
+  },
+  {
+   "name": "form-check",
+   "match": "t(…) inside a function declaration or const arrow named /^check[A-Z]/ (not a getter or property of an object: FIRMWARE_WORDS.checkEarlier, checkAgain are button labels), or the value of an init property `check` or `checkRemove` (FormSection.check; not a getter: INCLUDE_WORDS.check is a button).",
+   "kind": "error",
+   "precedence": 9,
+   "covers": 95,
+   "replaces": [
+    "a property `checkRemove` (FormSection.checkRemove, when an inline arrow rather than a named check* function) → error, alongside the `check` property rule",
+    "a property `check` (FormSection.check) → error (existing, admin-system)",
+    "a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+    "t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+    "t(…) inside a function named `check*` (existing, firewall)"
+   ],
+   "overreach_checked": "Every check* function (45) and check/checkRemove property. Excluded: getters in WORDS objects (checkEarlier, checkAgain, INCLUDE_WORDS.check). Left, harmless: fragments fed to oneOf in checkInput/checkAction (plugin-page.ts:1769,1983, already a leak) and the four `left` reasons assigned in checkExtensions (ext.ts:322-326, row values): they turn error though they are text; never hidden either way. Moving those four into a helper of their own (call site) makes them text."
+  },
+  {
+   "name": "form-warning",
+   "match": "t(…) inside a function named /^hint[A-Z]/ or /[a-z]Hint$/ or `removeNote`, or a const named /(^|_)RISK$/; or the value of a property `hint`, `warning`, `warnings`, `risk` (as today), `heldHint`, `removeNote`; or of a property `note` in an object literal that also has `option` (a Field).",
+   "kind": "warning",
+   "precedence": 10,
+   "covers": 73,
+   "replaces": [
+    "a property `note` (Field.note) → warning (existing, firewall)",
+    "a property `note` (Field.note: form.ts:1013 says it among the field's hints, i.e. as a warning)",
+    "a property `removeNote`, or a function named `removeNote` (FormSection.removeNote: form-state.ts:177 makes it the removed row's note, web/src/form.tsx:229 shows it data-state=\"warn\") → warning",
+    "a property `removeNote`, or a function named `removeNote` → warning (existing, dhcp)",
+    "t(…) in a const or object named `RISK` or `*_RISK` → warning",
+    "t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+    "t(…) inside a function named `hint*` (existing, firewall)",
+    "t(…) inside a function named `hint*` (existing, firewall): imageNameHint",
+    "t(…) inside a property `heldHint` (RepeatedSection.parent.heldHint) → warning"
+   ],
+   "overreach_checked": "All hint*/…Hint functions (59 places), RISK consts, removeNote/heldHint. `note` was the worst over-reach: limited to an object with `option` (Field), which leaves out StatusView/zoneForwardings/BandUse/plugin-page/graphs notes, the terminal's Entry notes, routing's aside notes and add.note (state-slot). No wrong kind left. keyHint is a call (the wrapper), never a declaration here."
+  },
+  {
+   "name": "state-name",
+   "match": "t(…) inside a declaration named /^(NO|NOTHING)_[A-Z0-9_]+$/, /^no[A-Z]\\w*Text$/, /(^|_)READ_ONLY(_|$)/, /Withheld$/ or /Blocked$/; or the value of a property or getter `readOnly` or `noRead`.",
+   "kind": "state",
+   "precedence": 8,
+   "covers": 48,
+   "replaces": [
+    "a property or getter named `readOnly` or `noRead` (a view's WORDS object) → state",
+    "t(…) in a const named `NOTHING_*` → state (extends the `NO_*` rule)",
+    "t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (an empty list, or what the account may not do); a protect() inside wins",
+    "t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+    "t(…) inside a function named `*Blocked` → state",
+    "t(…) inside a function named `*Withheld` (fixWithheld, sshWithheld: why a Health fix isn't offered now, said muted after \"No fix:\") → state"
+   ],
+   "overreach_checked": "31 NO_*/no*Text/READ_ONLY consts, 15 *Withheld/*Blocked places. Wrong kind at 8 NO_* and 3 *Blocked places, each settled by a protect() that wins (nearest marker): firmware.ts:230-233 NO_KEEP/NO_CONFIG/NO_PACKAGES/NO_ROM and views/firmware.ts:33 NO_SYSUPGRADE are thrown/shown as errors → protect(error); views/wireless.ts:95 NO_WIRELESS_CONFIG → protect(warning); external.ts:274-275 externalBlocked → protect(warning); health-page.ts:152 config_has_staged is its split-id. Two labels need a rename (call site), as protect() can't make text: views/health-page.ts:27 NO_FIX ('No fix offered:') and views/overview.ts:130 NO_SSID ('(no SSID)'), e.g. FIX_LABEL, SSID_MISSING."
+  },
+  {
+   "name": "state-slot",
+   "match": "t(…) inside a function whose return type is `Lock` / `Lock | undefined` or starts with `ApplyMessage`; the value of an init property `locked`; the value of a property `add` in an object that has `section` or `of` (RepeatedSection.parent.add: the string it returns), or of `note` directly inside a property `add`; `reason` beside a literal `status: 'unavailable'`. Wins over form-warning's `note` (nearer).",
+   "kind": "state",
+   "precedence": 4,
+   "covers": 32,
+   "replaces": [
+    "`reason` of an object literal with `status: 'unavailable'` → state",
+    "a property `locked` (FormSection.locked: its `reason` says why a row is read-only) → state",
+    "t(…) in a string returned by a RepeatedSection's `parent.add` function, or inside its `add.note` → state (why no row can be added now; wins over the `note` rule)",
+    "t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+    "t(…) inside a function whose return type is `Lock` / `Lock | undefined` (existing, firewall)",
+    "t(…) inside a function whose return type is `Lock` / `Lock | undefined` (its `reason`, said as the row's `locked`)"
+   ],
+   "overreach_checked": "Lock (5 places), ApplyMessage (23), locked, parent.add (3), add.note (1), unavailable (3). Wrong: ApplyMessage's three risks (changes.ts:70,73,75) take protect(warning) as the batch proposed; load.ts:16 not_available is its split-id (state). `the_option` (firewall.ts:452, routes.ts:156) is a fragment of a lock reason, swept to state: harmless."
+  },
+  {
+   "name": "outcome-shape",
+   "match": "t(…) in the value of a property `text`, `title`, `detail`, `lines` or `message` of an object literal with a literal sibling, first that applies: `ok: false` → error, `ok: true` → state; `error: true` or `refused: true` → error; `tone: 'warn'|'bad'|'ok'` → warning|error|state; `warn: true` or `notice: true` → warning; `bad: true` → error; a `severity` property → warning; `color: 'red'|'yellow'` (the terminal's Entry) → error|warning; a literal `state`: 'failed'|'error' → error, any other → state. Only literals count (a computed tone gives nothing).",
+   "kind": "error | warning | state (by the sibling)",
+   "precedence": 3,
+   "covers": 147,
+   "replaces": [
+    "`lines` or `message` of an object literal with `ok: false` → error (extends views-system's `text` beside ok: false)",
+    "`text` beside `warn: true` → warning (existing, views-system)",
+    "`text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system)",
+    "`text` beside literal `warn: true` (existing, views-system): ApplyNote / FirewallNote and configNotes",
+    "`text` of an object literal with `error: true` → error (existing, views-other)",
+    "`text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+    "`text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+    "`text` of an object literal with `ok: false` → error, with `ok: true` → state (a PageActions `result`: the clients show it role=alert, or data-state=\"ok\" role=status)",
+    "`text` of an object literal with `warn: true`, `notice: true` or `tone: 'warn'` → warning; with `bad: true` or `tone: 'bad'` → error; with `tone: 'ok'` → state (literal values only)",
+    "`text` of an object literal with a `severity` property ('problem' | 'warning': a Health or preflight Finding, core/src/preflight.ts:30) → warning; both severities are risks or settings that won't work, never a failed action",
+    "`text` of an object literal with a `severity` property → warning (existing, core-a)",
+    "`text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+    "`title` (and `detail`) beside a literal `tone` (extends views-system's `text` beside warn/notice/tone/bad)",
+    "`title` beside a literal `tone` (existing, core-b)",
+    "the terminal's colours: `text` of an object literal with a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"> → error, color=\"yellow\" → warning (wins over the `note` rule; `dim: true` gives nothing)"
+   ],
+   "overreach_checked": "147 changed messages. Wrong at 3 places, all with a protect() that wins: firewall-include.ts:201-202 `bad: true` drawn data-state=warn → protect(warning); session-job.ts:138 couldnt_stop in a tone 'warn' line → protect(error). Router notices with tone 'bad' that are risks (root password, initramfs) keep error by place, as core-b chose. Dropped from the colour proposal: the JSX <Text color> form (see dropped)."
+  },
+  {
+   "name": "question-shape",
+   "match": "In an object literal with a non-boolean `ask` (the views' questions, notice actions): `label` → confirm, `detail` → warning; `ask` and `confirm` themselves → confirm (as today). In an object literal with `onYes` (the terminal's Question): `text` and `yes` → confirm. In one with a boolean `ask` (PackageRisk, ActionRisk): `text` → warning (`refused: true` → error first, by outcome-shape). Inside a function returning `SaveQuestion`: what no nearer property claims → warning.",
+   "kind": "confirm | warning",
+   "precedence": 2,
+   "covers": 102,
+   "replaces": [
+    "`text` of an object literal with a boolean `ask` property (PackageRisk, ActionRisk) → warning; with `refused: true` → error",
+    "in an object literal (or object of getters) that has an `ask` property: `label` → confirm, `detail` (and all inside it) → warning; the SaveQuestion rule by shape, for the views' *Question functions and STOP_*/LAST_ADMIN_QUESTION",
+    "in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+    "in an object literal with an `onYes` property (the terminal's Question, tui/src/keys.ts:22): `text` and `yes` → confirm",
+    "t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning"
+   ],
+   "overreach_checked": "102 changed messages. Wrong at 6 places of a boolean-ask risk whose detail informs (packages.ts:331,366; services.ts:133,163,165×2) → protect(confirm), as the batches proposed. A notice action's label (router-notices.ts:168 'Seen') becomes confirm: it is the question's yes (notices.ts:18 'the action's label is its yes'), so kept confirm. tui/src/changes.tsx:93 makes sewr.core.common.revert confirm: a split-id (conflicts)."
+  },
+  {
+   "name": "call-arg",
+   "match": "t(…) in the arguments (an arrow argument's body included) of a call to `failed` / `#failed` / `setProblem` / `unknown` (ext-check.ts: a definition fault) / `conflicts.push` → error; in the callback passed to `#act` (the views' action runner: its string is the success result) → state. Today's `rule(…)` → error and `confirmKey` / `hintParts` → confirm stay.",
+   "kind": "error | state",
+   "precedence": 1,
+   "covers": 43,
+   "replaces": [
+    "t(…) in an argument of a call to `setProblem` → error (the terminal's save/upload problem, drawn as the field's error)",
+    "t(…) in an argument, or an arrow argument, of a call to a method named `failed` or `#failed` → error",
+    "t(…) pushed onto an array named `conflicts` → error"
+   ],
+   "overreach_checked": "43 changed messages. `unknown(…)` (19 places) and `#act` (9) are new, from the uncovered changes. Wrong: admin.ts:501 options_of_set/removed, fragments built outside the result's params, swept to state: harmless."
+  },
+  {
+   "name": "jsx-place",
+   "match": "At a JSX element, first that applies: a question box (ConfirmBox, SaveQuestion, or a literal class word `confirm` or literal role `alertdialog`) → confirm, its buttons and attributes included; a <button> or <a> elsewhere → text and stop (a box's kind doesn't reach a button); a literal class/role word error|alert → error, warn|warning|risk → warning (a class given as an expression counts for nothing); a literal data-state: warn → warning, bad → error, ok|empty → state, any other value (disabled, …) nothing; a data-state given as an expression → state (a run-time outcome); role=\"status\" → state. A t() in an attribute (aria-label, title) of an element is that element's label: only a question box gives it a kind.",
+   "kind": "confirm | text | error | warning | state",
+   "precedence": 1,
+   "covers": 23,
+   "replaces": [
+    "a literal data-state value on a JSX element: \"warn\" → warning, \"bad\" → error, \"ok\"/\"empty\" → state; today any data-state gives state",
+    "an element with role=\"alertdialog\" → confirm (its own attributes included); a role=\"status\" element inside it → state (nearest wins)"
+   ],
+   "overreach_checked": "All 23 changed JSX places, and every JSX place whose kind moves (checked against the current kinds: no message whose kind is right today moves, but for the two flagged below). Wrong: web/src/changes.tsx:303,306 (keep/undo buttons of the unconfirmed apply, not in a question box) → protect(confirm) as proposed; screens/system.tsx:58 restarting and tabs.tsx:58 has_errors → protect(state/error) as proposed; settings.tsx:144 common.saving in a busy button turns text there, the id stays state elsewhere. ConfirmBox's and changes.tsx:322's Cancel turn confirm: split-id (conflicts)."
+  },
+  {
+   "name": "existing (kept)",
+   "match": "Unchanged: sewr.client.* → error; property error|errors|refused|failure|failed|loadError → error; warning|warnings|risk|hint → warning (in form-warning); empty|loading|saving|checking → state; ask|confirm → confirm; rule(…) → error; confirmKey(…), hintParts(…) → confirm. Every property-name rule skips a table of words keyed by data values (extractor_fixes: words-table).",
+   "kind": "as today",
+   "precedence": 5,
+   "covers": 0,
+   "replaces": [],
+   "overreach_checked": "Checked by reproducing today's extractor on the same syntax trees: 0 differences over 4,966 places."
+  }
+ ],
+ "dropped": [
+  {
+   "pattern": "t(…) inside a function named `*Outcome` in package-job.ts (jobOutcome, owutOutcome, fetchOutcome) → error; a protect() inside wins",
+   "batch": "core-b",
+   "why": "`*Outcome` functions say successes as well as failures: 9 of 43 places (exit status 0, done, simulated, owut handed the image) aren't errors, and the name says nothing about the kind (rubric: an outcome is judged per t() call).",
+   "ids_to_protect": [
+    "sewr.core.packages.stopped_it_was_only_a",
+    "sewr.core.packages.another_apk_over_ssh_or",
+    "sewr.core.packages.it_couldn_t_run",
+    "sewr.core.packages.apk_would_fail_exit_status",
+    "sewr.core.packages.stopped_before_apk_was_done",
+    "sewr.core.packages.stopped_before_apk_was",
+    "sewr.core.packages.it_ended_without_saying_how",
+    "sewr.core.packages.apk_ended_with_exit_status",
+    "sewr.core.packages.owut_handed_the_image_to_sysupgrade",
+    "sewr.core.packages.stopped_before_owut_flashed_anything",
+    "sewr.core.packages.owut_handed_the_image_to_sysupgrade_which",
+    "sewr.core.packages.it_ended_without_saying",
+    "sewr.core.packages.it_couldnt_run",
+    "sewr.core.packages.owut_ended_with_exit_status",
+    "sewr.core.packages.fetch_stopped",
+    "sewr.core.packages.fetch_lost",
+    "sewr.core.packages.fetch_too_big",
+    "sewr.core.packages.fetch_empty",
+    "sewr.core.packages.fetch_no_connection",
+    "sewr.core.packages.fetch_certificate",
+    "sewr.core.packages.fetch_http_error",
+    "sewr.core.packages.fetch_failed"
+   ]
+  },
+  {
+   "pattern": "t(…) inside a function named `*Warning` → warning",
+   "batch": "views-other",
+   "why": "`*Warning` names a function, not a slot: web/src/shell.tsx LeaveWarning holds the question, its button labels (Sign out, Leave the page) and its title, which would all turn warning; only core's leaveWarning (2 messages) is a warning.",
+   "ids_to_protect": [
+    "sewr.core.views.changes.leaving_unconfirmed",
+    "sewr.core.views.changes.leaving_under_way"
+   ]
+  },
+  {
+   "pattern": "ext.d check: a check's message takes its kind from its level (\"error\" → error, \"hint\" → warning), not from the field name message",
+   "batch": "extd",
+   "why": "Package definitions (ext.d), not a place kindAt reads: belongs to the ext.d kind format (out/extd.json `format`).",
+   "ids_to_protect": []
+  },
+  {
+   "pattern": "ext.d empty: state on a block, list section or children; text on an item, a column or a row value",
+   "batch": "extd",
+   "why": "Package definitions (ext.d), as above.",
+   "ids_to_protect": []
+  },
+  {
+   "pattern": "a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note",
+   "batch": "admin-system",
+   "why": "Not a rule: the protect(kind, t(…)) marker itself, kept (read like aside(); nearest marker wins).",
+   "ids_to_protect": []
+  },
+  {
+   "pattern": "protect(kind, t(…)) marker (existing, admin-system)",
+   "batch": "dhcp",
+   "why": "Not a rule: the protect() marker, as above.",
+   "ids_to_protect": []
+  },
+  {
+   "pattern": "a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (existing, admin-system)",
+   "batch": "views-system",
+   "why": "Not a rule: the protect() marker, as above.",
+   "ids_to_protect": []
+  },
+  {
+   "pattern": "the terminal's JSX <Text color=\"red\"|\"yellow\"> (the JSX half of the colour proposal; the Entry `color` property is kept in outcome-shape)",
+   "batch": "web-tui-client",
+   "why": "One right hit (tui/src/form.tsx:412 unsaved_edits) against one wrong (shell.tsx:770 'DEMO', a yellow badge): a colour on a Text is styling, not a slot.",
+   "ids_to_protect": [
+    "sewr.tui.form.unsaved_edits"
+   ]
+  }
+ ],
+ "extractor_fixes": [
+  {
+   "name": "jsx-literal-class",
+   "what": "The class/role match reads only literal attribute values (a string, or a template without expressions); `class={n.warn ? 'notice' : 'muted'}` or `class={said?.error ? 'error' : undefined}` gives nothing (web/src/changes.tsx:263,294: changes.open, kept_elsewhere). The word match stays \\b-based, so `field-error` still counts.",
+   "where": "ui/web/dev/i18n.ts placeOf, attrText"
+  },
+  {
+   "name": "jsx-data-state",
+   "what": "data-state by value: a literal warn → warning, bad → error, ok|empty → state, any other literal (disabled: cron.task_off) nothing; an expression → state (it is a run-time outcome; settings.tsx:115-116 stay state).",
+   "where": "ui/web/dev/i18n.ts placeOf"
+  },
+  {
+   "name": "jsx-button-stops",
+   "what": "A <button> or <a> stops the walk: its text is `text`, so a box's kind doesn't sweep Retry, Reload, Try again, Open, History's row buttons; inside a question box (ConfirmBox, SaveQuestion, class word `confirm`, role alertdialog) it is `confirm` (a confirmation's keys). The question box is tested before class and data-state, so ConfirmBox's data-state no longer makes its question state.",
+   "where": "ui/web/dev/i18n.ts placeOf"
+  },
+  {
+   "name": "jsx-attribute-label",
+   "what": "A t() in an attribute (aria-label, title) is that element's label: it takes a kind only from a question box (screens/firmware.tsx:229 'Checks' inside role=status stays text).",
+   "where": "ui/web/dev/i18n.ts placeOf"
+  },
+  {
+   "name": "words-table",
+   "what": "The property-name rules skip an object literal that is a table of words keyed by data values: one indexed at once (`({…})[k]`), one cast `as const`, or a const typed `Record<…>` (backup.ts INVALID.empty, views/admin.ts userPasswordText's empty/locked, views/health-page.ts SEVERITY_SAID.warning).",
+   "where": "ui/web/dev/i18n.ts placeOf (Property branch)"
+  },
+  {
+   "name": "note-is-field",
+   "what": "The `note` property rule (now in form-warning) reads only a Field's note (an object with `option`).",
+   "where": "ui/web/dev/i18n.ts placeOf"
+  },
+  {
+   "name": "protect-marker",
+   "what": "Read `protect(kind, …)` as a protected place, like aside() for wrappers (only when imported from core/src/locale.ts: backup.ts:64 and views/plugin-page.ts:750 have local functions named protect). Nearest marker wins over any rule farther out; an aside() always wins.",
+   "where": "core/src/locale.ts (new), ui/web/dev/i18n.ts placeOf and tNames-like import check"
+  }
+ ],
+ "conflicts": [
+  {
+   "id": "sewr.core.common.cancel",
+   "decision": "split-id. The id is a form button in core (page-actions CANCEL, admin USER_WORDS/OPTIONS_WORDS, LOGIN_WORDS): text. ConfirmBox's Cancel (web/src/confirm.tsx:47) and the apply-anyway question's Cancel (web/src/changes.tsx:322) move to a new id, sewr.web.confirm.cancel, which jsx-place makes confirm (a question's no). The terminal's question no is already its own id (tui keys.cancel, confirmKey)."
+  },
+  {
+   "id": "sewr.core.common.leave",
+   "decision": "confirm, one id: both places answer a question (web/src/shell.tsx:864 in LeaveWarning's role=alertdialog box; tui/src/shell.tsx:526 the ask's yes). Covered by jsx-place and question-shape; no split."
+  },
+  {
+   "id": "sewr.web.shell.stay",
+   "decision": "confirm, one id: only used as the leave question's no (web/src/shell.tsx:863). Covered by jsx-place."
+  },
+  {
+   "id": "ui/core/src/views/firmware.ts:223",
+   "decision": "confirm (core-a), not text (views-system): the end of the flash question's detail, '(SHA-256 {hash}; now {version}.)', is one message that informs, so protect(confirm) around its t() (inside `detail` the question-shape rule would make it warning). The fallback 'unknown' becomes a t() of its own passed in the params (text)."
+  },
+  {
+   "id": "sewr.core.common.revert",
+   "decision": "found here: split-id. A plain button in the web bar (web/src/changes.tsx:274,282: text) and the terminal's revert question's yes (tui/src/changes.tsx:93, confirm by question-shape). New id sewr.tui.changes.revert_yes for the terminal's place. Added to changes-final.json."
+  },
+  {
+   "id": "sewr.core.router-notices.seen",
+   "decision": "confirm by question-shape (the notice action's label is its question's yes, notices.ts:18); no batch listed it. Owner may prefer a split-id as for revert if the Seen button reads as a plain button."
+  },
+  {
+   "id": "sewr.core.views.firewall-include.include_words.checking",
+   "decision": "kept the batch's call-site rename (busy label → text). Owner: other busy labels said through `saving`/`checking`/`loading` properties (common.saving, common.checking) stay state by today's rule, so busy labels are split between text and state."
+  }
+ ],
+ "counts": {
+  "changes": 1897,
+  "by_action": {
+   "rekind-protected": 1721,
+   "unhide": 1,
+   "rekind-aside": 54,
+   "literal": 2,
+   "split-id": 6,
+   "leak": 81,
+   "split": 32
+  },
+  "rekind_protected_in_tree": 1720,
+  "covered_by_rule": 1173,
+  "covered_by_rule_per_rule": {
+   "new-error": 284,
+   "error-name": 219,
+   "validator": 104,
+   "form-check": 95,
+   "question-shape": 102,
+   "state-slot": 32,
+   "outcome-shape": 147,
+   "words-table": 3,
+   "call-arg": 43,
+   "jsx-place": 23,
+   "state-name": 48,
+   "form-warning": 73
+  },
+  "need_protect": 535,
+  "need_protect_by_kind": {
+   "warning": 193,
+   "state": 207,
+   "error": 108,
+   "confirm": 27
+  },
+  "protect_overriding_a_rule": 22,
+  "call_site_kept": 12,
+  "other_actions": 176,
+  "how_prefix": {
+   "rule": 1177,
+   "protect": 536,
+   "other": 184
+  },
+  "note": "covered_by_rule counts rekind-protected changes in ui/{core,web,tui}/src (not demo) whose every place gets the `to` kind from the final rules (to=text: no place protected). need_protect counts changes whose how is protect(…) (some at one place only, where a rule gives another kind). Other actions: new ids for asides, splits, split-ids, leaks, literals, ext.d, kept call-site changes."
+ },
+ "precedence": "Markers first: aside()/keyHint and protect() always win (nearest marker). Otherwise the nearest ancestor of the t() call that any rule reads decides, as placeOf does now; one ancestor is one kind of node, so at most these orders matter: at a JSX element jsx-place's own order; at a property question-shape > outcome-shape > state-slot > the property-name rules (existing, error-name, form-check, form-warning, state-name); at a declaration validator > state-slot (Lock, ApplyMessage) > error-name > state-name > form-check > form-warning > question-shape (SaveQuestion); at a call call-arg / new-error. sewr.client.* last. A t() in another's params is part of that message (unchanged).",
+ "owner_settled": [
+  {
+   "id": "sewr.core.router-notices.seen",
+   "decision": "confirm: the label of an action with an ask (question-shape rule), as decided after views-system"
+  },
+  {
+   "id": "busy labels",
+   "decision": "state (docs/i18n.md lists saving and loading as state); text only where it is a plain button"
+  },
+  {
+   "id": "NO_FIX",
+   "decision": "no rename: \"No fix offered:\" is a state"
+  },
+  {
+   "id": "NO_SSID",
+   "decision": "rename the constant (e.g. SSID_MISSING): \"(no SSID)\" is a value in a row, text"
+  },
+  {
+   "id": "ext.ts checkExtensions reasons",
+   "decision": "leave: error vs state are both protected"
+  }
+ ]
+}

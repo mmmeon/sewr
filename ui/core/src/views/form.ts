@@ -6,6 +6,7 @@
 import { type FormDef, type FormValues, isRepeated, type RepeatedSection, type ShownField } from '../form.ts';
 import type { FormView, RowView } from '../form-state.ts';
 import { t } from '../i18n.ts';
+import { aside, protect } from '../locale.ts';
 
 // a new row, or one with errors to show, shows its fields
 export const mustOpen = (r: RowView) => r.name === undefined || Object.keys(r.errors).length > 0;
@@ -13,7 +14,7 @@ export const mustOpen = (r: RowView) => r.name === undefined || Object.keys(r.er
 // a closed row's errors, as its line says them
 export function errorsText(r: RowView): string | undefined {
 	const n = Object.keys(r.errors).length;
-	return n === 0 ? undefined : t('sewr.core.views.form.errors', '{count, plural, one {an error} other {# errors}}', { count: n });
+	return n === 0 ? undefined : protect('error', t('sewr.core.views.form.errors', '{count, plural, one {an error} other {# errors}}', { count: n }));
 }
 
 // a list of some of a field's choices with c turned on or off, in the
@@ -25,18 +26,18 @@ export function toggleChoice(f: ShownField, items: string[], c: string): string[
 	return (f.choices ?? []).map(([x]) => x).filter(x => x === c || kept.includes(x));
 }
 
-export const NOT_CONFIGURED = () => t('sewr.core.views.form.not_configured', 'Not configured on this router.');
+export const NOT_CONFIGURED = () => protect('state', t('sewr.core.views.form.not_configured', 'Not configured on this router.'));
 // a config sewr --demo has no recording of
-export const NOT_IN_DEMO_SETTINGS = () => t('sewr.core.views.form.not_in_demo_settings', 'Not in the demo.');
+export const NOT_IN_DEMO_SETTINGS = () => protect('state', t('sewr.core.views.form.not_in_demo_settings', 'Not in the demo.'));
 export const READ_ONLY_ACCOUNT = () => t('sewr.core.views.form.read_only_account', 'Your account can view these settings but not change them.');
-export const REMOVED_ON_SAVE = () => t('sewr.core.views.form.removed_on_save', 'Removed when you save.');
-export const SAVE_STAGES = () => t('sewr.core.views.form.save_stages', 'Save stages the changes; they take effect when you apply them.');
+export const REMOVED_ON_SAVE = () => protect('state', t('sewr.core.views.form.removed_on_save', 'Removed when you save.'));
+export const SAVE_STAGES = () => aside('explain', t('sewr.core.views.form.explain.save_stages', 'Save stages the changes; they take effect when you apply them.'));
 export const settingsLoadErrorText = (error: string) => t('sewr.core.views.form.can_t_load_the_settings', 'Can\'t load the settings: {error}', { error });
 
 // a repeated section without rows (missing: its config, when the file isn't there)
 // (demo: the demo has no recording of the config)
 export const emptyText = (s: Pick<RepeatedSection, 'empty'>, missing?: string, demo = false) =>
-	`${s.empty ?? 'None.'}${demo ? ` ${NOT_IN_DEMO_SETTINGS()}` : missing ? ` ${t('sewr.core.views.form.there_s_no_etc_config', 'There\'s no /etc/config/{missing} on this router.', { missing })}` : ''}`;
+	`${s.empty ?? protect('state', t('sewr.core.common.none_listed', 'None.'))}${demo ? ` ${NOT_IN_DEMO_SETTINGS()}` : missing ? ` ${protect('state', t('sewr.core.views.form.there_s_no_etc_config', 'There\'s no /etc/config/{missing} on this router.', { missing }))}` : ''}`;
 
 // A page's note around its form: text, and links to other pages (path:
 // the page's) that a client shows as links where it has them.

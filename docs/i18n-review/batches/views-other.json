@@ -1,0 +1,3785 @@
+{
+ "batch": "views-other",
+ "changes": [
+  {
+   "id": "sewr.core.views.backup-flash.stopped",
+   "en": "Stopped: nothing was saved.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/backup-flash.ts:21",
+   "why": "shown in the row's error slot (class=error role=alert, web/src/screens/backup.tsx:377): the place wins",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-flash.leave",
+   "en": "A flash partition is downloading: leaving stops it, and nothing is saved.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/backup-flash.ts:22",
+   "why": "the shell's leave-the-page question's detail: names the loss (nothing is saved)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-flash.downloading",
+   "en": "Downloading… {size}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/backup-flash.ts:23",
+   "why": "progress, role=status",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-flash.no_read",
+   "en": "Your account may list the partitions but not download them (the private-sewr-secret-backup group).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: a property or getter named `readOnly` or `noRead` (a view's WORDS object) → state",
+   "why": "what the account may not do; data-state=read-only in the web",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-flash.saved",
+   "en": "Saved {name} ({size}).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/backup-flash.ts:35",
+   "why": "success, role=status",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-flash.download_error",
+   "en": "Couldn't download mtd{index}: {why}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "flashErrorText, class=error role=alert",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-flash.load_error",
+   "en": "Can't list the flash partitions: {why}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "flashLoadErrorText, class=error role=alert",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.read_only",
+   "en": "Your account may not install packages (the sewr-packages group's write grant).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: a property or getter named `readOnly` or `noRead` (a view's WORDS object) → state",
+   "why": "what the account may not do; data-state=read-only",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.asked_changed",
+   "en": "What's ticked changed since you were asked: ask again.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/backup-packages.ts:34",
+   "why": "set as `error`: nothing was sent (as *_ASKED_CHANGED)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.list_changed",
+   "en": "The list changed since you were asked: ask again.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/backup-packages.ts:36",
+   "why": "set as `error`: nothing was sent (as *_ASKED_CHANGED)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.after_install",
+   "en": "The install went through: forget the list now?",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/backup-packages.ts:35",
+   "why": "an outcome with a question, role=status (web/src/screens/backup.tsx:294); place wins over the question mark",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.install_label",
+   "en": "{simulate, select, yes {{count, plural, one {Simulate installing {name}} other {Simulate installing # packages}}} other {{count, plural, one {Install {name}} other {Install # packages}}}}",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "protect(confirm) at core/src/views/backup-packages.ts:89 (the question's `label` is a shorthand of this variable, which the `ask` shape rule doesn't reach)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.question_detail_simulate",
+   "en": "{simulate, select, yes {{names}. apk says what it would install, with what they need, at the versions the package lists have now; nothing changes.} other {{names}. apk installs what they need too, at the versions the package lists have now; their scripts run as root.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: scripts run as root (the simulate branch only informs)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.forget_label",
+   "en": "Forget the list",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.forget_detail",
+   "en": "/etc/backup/installed_packages.txt goes from the router, and this offer with it. Nothing installed changes; a backup made with the list later writes a new one.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail; reads as reassurance, swept to warning by the shape rule as in views-system",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.backup-packages.load_error",
+   "en": "Can't read the list of installed packages: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "reinstallLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.checking_that_what_worked_before",
+   "en": "Checking that what worked before still works…",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.staged_waits",
+   "en": "Anything staged here waits until that's done.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.applying",
+   "en": "{count, plural, one {Applying # change…} other {Applying # changes…}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.keeping_the_changes_applied",
+   "en": "Keeping the changes applied from another session: confirming once the router allows it (it undoes them in {seconds} otherwise)…",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.offered",
+   "en": "Changes applied from another session: the router undoes them in {seconds} unless they're kept.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.other_changes_from_another",
+   "en": "Other changes (from another tab or session) are being applied: unless they're confirmed there, the router undoes them in {seconds}. Anything staged here waits until that's done.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.no_answer_asking",
+   "en": "Applied, and the router doesn't answer now. Unless the changes are confirmed in time, it puts the old settings back in {seconds}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.check_then_keep",
+   "en": "Applied. Check that everything works, then keep the changes: the router puts the old settings back in {seconds} unless you do.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.no_answer_yet",
+   "en": "No answer from the router yet. If {client, select, web {this page} other {sewr}} can't reach it, the router puts the old settings back in {seconds}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.checking_what_worked",
+   "en": "Applied. Checking that what worked before still works; the router puts the old settings back in {seconds} unless {client, select, web {this page} other {sewr}} confirms.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.checking_answers",
+   "en": "Applied. Checking that the router still answers; it puts the old settings back in {seconds} unless {client, select, web {this page} other {sewr}} confirms.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.checking_how_it_ended",
+   "en": "The router answered; checking how the apply ended…",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.waiting_kept_if_restarted",
+   "en": "The router didn't answer in time, so it puts the old settings back, unless it restarted meanwhile: then the applied changes stay. Waiting for it to answer again…",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.applied",
+   "en": "Changes applied.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.the_other_sessions_changes",
+   "en": "The other session's changes weren't confirmed in time, so the router put the old settings back.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.the_other_session_undid",
+   "en": "The other session undid its changes; the old settings are back.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.not_kept",
+   "en": "The changes weren't kept in time, so the router put the old settings back.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.not_confirmed",
+   "en": "The changes weren't confirmed in time ({client, select, web {this page} other {sewr}} couldn't reach the router after applying them), so the router put the old settings back.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.settings_back",
+   "en": "The old settings are back.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.still_staged",
+   "en": "The changes are still staged: fix them and apply again, or revert them.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "why": "the changes bar's line about an apply: where it is now (drawn plainly; role=status region)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.stopped_working",
+   "en": "Applied, but something stopped working since. Keep the changes only if you meant that: the router puts the old settings back in {seconds} otherwise.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:75",
+   "why": "something stopped working since applying: keep only if meant",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.rolls_back_itself",
+   "en": "If {client, select, web {this page} other {sewr}} quits or loses the connection first, the router rolls back by itself.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:70",
+   "why": "says the router rolls back by itself",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.kept_if_restarted",
+   "en": "If the router restarts before {who, select, you {you confirm} other {{client, select, web {this page confirms} other {sewr confirms}}}}, these changes are kept.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:73",
+   "why": "a restart keeps changes rollback would have undone; needed to act safely",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.changes.leaving_unconfirmed",
+   "en": "{leaving, select, quit {Quitting} other {Signing out}} now leaves the applied changes unconfirmed: the router undoes them in {seconds}.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `*Warning` → warning",
+   "why": "leaveWarning: shown in the leave question (class=warning role=alertdialog, web/src/shell.tsx:860)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.leaving_under_way",
+   "en": "An apply is under way; {leaving, select, quit {quitting} other {signing out}} leaves it to the router, which undoes changes nobody confirms.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `*Warning` → warning",
+   "why": "leaveWarning: the router undoes changes nobody confirms",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.applying_failed",
+   "en": "Applying failed: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/changes.ts:131",
+   "why": "what the live region says for a failed apply",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.change_list_unavailable",
+   "en": "The list didn't load (part of the page is missing): open it again, or reload the page.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/changes.ts:138",
+   "why": "class=error role=alert (web/src/changes.tsx:336)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.what_applying_does_to_this",
+   "en": "What applying does to this page's connection couldn't be worked out (part of the page didn't load: reload it to see). If applying cuts this page off, the router puts the old settings back after {timeout} s.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: `text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system)",
+   "why": "ApplyNote with warn: true",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.risk.changed",
+   "en": "Settings changed on the router since you saved. Your saved changes may now apply to different entries — review them or revert before applying.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `RISK` or `*_RISK` → warning",
+   "why": "the warnings before applying (data-state=warn)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.risk.unchecked",
+   "en": "Couldn't check that the router's settings are still what your saved changes were made against. Check again before applying.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `RISK` or `*_RISK` → warning",
+   "why": "the warnings before applying (data-state=warn)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.apply_held",
+   "en": "Not applied: this page's edits changed while the changes were checked. Apply again once they're saved or reset.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:157",
+   "why": "drawn class=notice data-state=warn (web/src/changes.tsx:268), warn: true in the terminal; reads as a refusal but the place wins",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.the_router_was_unreachable_and",
+   "en": "The router was unreachable and your session ended (it may have restarted).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:188-194 (sessionEndedText's returns and its `ended`)",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.your_session_ended",
+   "en": "Your session ended.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:188-194 (sessionEndedText's returns and its `ended`)",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.under_way_kept_if_restarted",
+   "en": "{ended} An apply was under way: the router puts the old settings back unless it's confirmed in time (if the router or rpcd restarted meanwhile, the applied changes stay instead). Sign in again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:188-194 (sessionEndedText's returns and its `ended`)",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.sign_in_again",
+   "en": "{ended} Sign in again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:188-194 (sessionEndedText's returns and its `ended`)",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.the_router_dropped_its_unapplied",
+   "en": "{ended} The router dropped its unapplied changes with it. Sign in again: they're staged again if the router's settings are as they were.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:188-194 (sessionEndedText's returns and its `ended`)",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.changes_that_weren_t_applied",
+   "en": "{ended} Changes that weren't applied are gone with it. Sign in again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:188-194 (sessionEndedText's returns and its `ended`)",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.changes.new_session_rolls_back",
+   "en": "The apply wasn't confirmed before your session ended, and this is a new session: the router puts the old settings back when its timer runs out (if the router or rpcd restarted meanwhile, the applied changes stay instead).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/changes.ts:199",
+   "why": "a rollback to come; the terminal raises it tone: warn",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.clients.no_clients",
+   "en": "No clients connected.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_CLIENTS: the empty list",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.clients.more_clients_not_charted_eight",
+   "en": "{more} more clients not charted (eight at most).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/clients.ts:144",
+   "why": "the protected half of the chart note's sentences(aside, t)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.common.loading",
+   "en": "Loading…",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/common.ts:39",
+   "why": "LOADING: a section being read",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.common.not_shown",
+   "en": "Not shown: {reason}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/common.ts:56",
+   "why": "sectionNote: why a section shows nothing",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.common.can_t_reach_the_router",
+   "en": "Can't reach the router: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "loadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.common.couldn_t_check_what_this",
+   "en": "Couldn't check what this account may see: {message}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "accessErrorText's text",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.common.trying_again",
+   "en": "(trying again in {seconds} s)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "accessErrorText's `again`, said after the error (state by wording; harmless either way)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.common.not_shown_this_account_has",
+   "en": "Not shown: this account has no access to it (the {group} ACL group).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "noAccessText: what the account may not see",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.trust_root",
+   "en": "A task can do anything root can: only add commands you trust. Changes take effect at once (cron restarts).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/cron.ts:20",
+   "why": "the protected half of the page note's sentences(aside, t): anything root can, takes effect at once",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.trust_user",
+   "en": "A task can do anything {user} can, through /bin/sh whatever that user's shell is: only add commands you trust. Changes take effect at once (cron restarts).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/cron.ts:21",
+   "why": "the protected half of sentences(aside, t): only add commands you trust",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.can_t_list_the_users",
+   "en": "Can't list the users, so only root's crontab is shown: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "cronUsersErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.no_tasks",
+   "en": "No scheduled tasks.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_TASKS: the empty list",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.cron_rules",
+   "en": "Busybox crond: no @reboot or other @ times, no variables (PATH, MAILTO) and no # in a command; a % is passed as it is. Times are the router's (System page: time zone).",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.cron.explain.cron_rules, aside('explain', …) at core/src/views/cron.ts:30",
+   "why": "what busybox crond takes and whose time it uses: syntax plus explanation, so explain (not hint); the % and # limits may surprise, hence low",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.cron.explain.cron_steps_help",
+   "en": "* is every; 1-5 a range, */15 a step, 1,15 a list.",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.cron.hint.cron_steps_help, aside('hint', …) at core/src/views/cron.ts:34",
+   "why": "purely the schedule field's syntax",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.remove_task.label",
+   "en": "Remove task",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.remove_task.detail",
+   "en": "Cron stops running it at once. (\"Turn off\" keeps it in the file, commented out.)",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail; informs (at once) more than warns",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.cron.can_t_read_the_crontab",
+   "en": "Can't read the crontab: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "cronLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.the_task_you_were_editing",
+   "en": "The task you were editing isn't there any more (changed or removed elsewhere): your edit was dropped.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "result ok: false",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.task_added",
+   "en": "Task added.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/cron.ts:203-221 (the `done` passed to #write, said as an ok: true result)",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.task_saved",
+   "en": "Task saved.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/cron.ts:203-221 (the `done` passed to #write, said as an ok: true result)",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.task_switched_off",
+   "en": "Task switched off.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/cron.ts:203-221 (the `done` passed to #write, said as an ok: true result)",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.task_switched_on",
+   "en": "Task switched on.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/cron.ts:203-221 (the `done` passed to #write, said as an ok: true result)",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.task_removed",
+   "en": "Task removed.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/cron.ts:203-221 (the `done` passed to #write, said as an ok: true result)",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.cron.cron_didn_t_restart_so",
+   "en": "{done} Cron didn't restart, so it runs the old list until it does (Startup page: restart cron).",
+   "now": "text",
+   "to": "state + warning",
+   "action": "split",
+   "how": "sentences(protect('state', done), protect('warning', t(…))) at core/src/views/cron.ts:256; drop {done} from the message",
+   "why": "a success carrying a warning: cron runs the old list",
+   "confidence": "high",
+   "split": [
+    {
+     "en": "{done}",
+     "kind": "state"
+    },
+    {
+     "en": "Cron didn't restart, so it runs the old list until it does (Startup page: restart cron).",
+     "kind": "warning"
+    }
+   ]
+  },
+  {
+   "id": "sewr.core.views.leases.no_leases6",
+   "en": "No active DHCPv6 leases.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_LEASES6: the empty list",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.leases.dhcp_left_to_luci_dns",
+   "en": "Left to LuCI: the DNS settings of dnsmasq instances after the first (the DNS page sets the first one's).",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.leases.explain.dhcp_left_to_luci_dns, aside('explain', …) at core/src/views/dhcp-leases.ts:78",
+   "why": "a \"Left to LuCI\" note",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/dhcp-leases.ts:65,73",
+   "en": "static",
+   "now": "(not put through t())",
+   "to": "text",
+   "action": "leak",
+   "how": "put through t() (e.g. sewr.core.views.leases.static, or reuse a static-lease word)",
+   "why": "`{ text: 'static' }`: the lease action column's word, shown untranslated when the page can't edit",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.no_diag_tools",
+   "en": "This router has none of the tools (ping, traceroute, nslookup).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_DIAG_TOOLS: none to show",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.diag_read_only",
+   "en": "Your account may see the tools but not run them (the sewr-diag group's write grant).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "DIAG_READ_ONLY",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.can_t_load_the_tools",
+   "en": "Can't load the tools: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "diagLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.echo_requests_1_s_apart",
+   "en": "{count} echo requests, 1 s apart",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.diagnostics.explain.echo_requests_1_s_apart, aside('explain', …) in diagToolHelp (core/src/views/diagnostics.ts:22-23)",
+   "why": "what the chosen tool does: shown class=\"help muted\" (web/src/screens/diagnostics.tsx:47) and as the field's help in the terminal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.up_to_hops_numeric",
+   "en": "up to {hops} hops, numeric",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.diagnostics.explain.up_to_hops_numeric, aside('explain', …) in diagToolHelp (core/src/views/diagnostics.ts:22-23)",
+   "why": "what the chosen tool does: shown class=\"help muted\" (web/src/screens/diagnostics.tsx:47) and as the field's help in the terminal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.through_the_router_s_resolver",
+   "en": "through the router's resolver",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.diagnostics.explain.through_the_router_s_resolver, aside('explain', …) in diagToolHelp (core/src/views/diagnostics.ts:22-23)",
+   "why": "what the chosen tool does: shown class=\"help muted\" (web/src/screens/diagnostics.tsx:47) and as the field's help in the terminal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.target_example",
+   "en": "e.g. {name}",
+   "now": "text",
+   "to": "example",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.diagnostics.example.target_example, aside('example', …) in diagPlaceholder (core/src/views/diagnostics.ts:26-27)",
+   "why": "a placeholder showing a sample host",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.target_example_or",
+   "en": "e.g. {name} or {address}",
+   "now": "text",
+   "to": "example",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.diagnostics.example.target_example_or, aside('example', …) in diagPlaceholder (core/src/views/diagnostics.ts:26-27)",
+   "why": "a placeholder showing a sample host",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.to_s",
+   "en": "{tool} to {target}… {seconds} s",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/diagnostics.ts:33",
+   "why": "a run under way, beside the spinner",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.diagnostics.output_cut",
+   "en": "The output was cut short.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/diagnostics.ts:38",
+   "why": "what the result is: truncated",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.earlier-upload.you_uploaded_earlier_is_still",
+   "en": "{kind, select, image {An image you uploaded earlier ({size}) is still on the router.} package {A package you uploaded earlier ({size}) is still on the router.} other {A file you uploaded earlier ({size}) is still on the router.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/earlier-upload.ts:14",
+   "why": "what is on the router now",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.earlier-upload.you_uploaded_earlier_is",
+   "en": "{kind, select, image {An image you uploaded earlier is still on the router, {received} of {size}, incomplete: it can't be checked. Upload it again, or remove it.} package {A package you uploaded earlier is still on the router, {received} of {size}, incomplete: it can't be checked. Upload it again, or remove it.} other {A file you uploaded earlier is still on the router, {received} of {size}, incomplete: it can't be checked. Upload it again, or remove it.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/earlier-upload.ts:15",
+   "why": "an incomplete upload on the router: can't be checked",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.earlier-upload.another_session_has_on_the",
+   "en": "{kind, select, image {Another session has an image on the router; uploading one replaces it.} package {Another session has a package upload on the router; uploading one replaces it.} other {Another session has a file uploaded on the router; uploading one replaces it.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/earlier-upload.ts:23",
+   "why": "uploading replaces another session's upload (a loss to someone else)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.earlier-upload.another_session_has_size",
+   "en": "{kind, select, image {Another session has an image on the router ({size} in RAM); uploading one replaces it.} package {Another session has a package upload on the router ({size}); uploading one replaces it.} other {Another session has a file uploaded on the router ({size}); uploading one replaces it.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/earlier-upload.ts:24",
+   "why": "as above",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.earlier-upload.upload_cancelled",
+   "en": "Upload cancelled.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/earlier-upload.ts:27",
+   "why": "set as the upload's `error` (core/src/views/firmware.ts:465, packages.ts:634): the place wins over its wording (a state)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.ext-list.no_definitions_unsafe",
+   "en": "The router hands out no definitions: /usr/share/sewr/ext.d is not a directory only root may change.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/ext-list.ts:234",
+   "why": "an ExtNote: why no package page shows (drawn muted in the menu); a refusal by wording, so error is arguable",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.ext-list.the_router_hands_out_no",
+   "en": "The router hands out no definitions: refused ({refusal}).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/ext-list.ts:234",
+   "why": "as above",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.ext-list.an_addition_isn_t_shown",
+   "en": "An addition isn't shown: what's said of it isn't plain text.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/ext-list.ts:271",
+   "why": "an ExtNote: what isn't shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.ext-list.from_usr_share_sewr_ext",
+   "en": "{page, select, yes {A page from /usr/share/sewr/ext.d/{file} isn't shown: {why}.} other {An addition from /usr/share/sewr/ext.d/{file} isn't shown: {why}.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/ext-list.ts:276",
+   "why": "extLeftText: a contribution left out, why",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.ext-list.the_router_s_sewr_is",
+   "en": "The router's sewr ({version}) is older than this terminal needs ({floor} or later): some pages may not work.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/ext-list.ts:305",
+   "why": "raised tone: 'warn' (tui/src/shell.tsx:301): some pages may not work",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.ext-list.the_routers_sewr_is",
+   "en": "The router's sewr ({version}) is newer than this terminal knows: a newer sewr terminal may be needed for what it adds.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/ext-list.ts:307",
+   "why": "raised tone: 'warn'",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.ext-list.ext_missing",
+   "en": "The router's sewr has no extensions (sewr-ext): it's older than this terminal, so other packages' pages aren't shown.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/ext-list.ts:312",
+   "why": "what the router lacks; raised tone: 'info'",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.ext-list.ext_denied",
+   "en": "Your account may not list the pages other packages add (sewr-ext list in the sewr group), or the router's sewr is too old to have them.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/ext-list.ts:313",
+   "why": "what the account may not do; raised tone: 'info'",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.include_words.checking",
+   "en": "Checking…",
+   "now": "state",
+   "to": "text",
+   "action": "rekind-protected",
+   "how": "call site: the property `checking` here is a button's busy label (web/src/screens/firewall.tsx:152); rename the getter (e.g. `checkingLabel`) so STATE_PROPS doesn't take it",
+   "why": "a protected kind that is really a label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.include_words.no_check",
+   "en": "fw4's check of a file as edited needs a login that may change settings (nft reads what the file includes, as root).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firewall-include.ts:40",
+   "why": "what the login may not do (drawn muted in place of the check)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.include_words.unsaved",
+   "en": "Changed here, not staged yet: stage the new file to keep it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firewall-include.ts:41",
+   "why": "class=notice data-state=warn (web/src/screens/firewall.tsx:141), yellow in the terminal: the text is lost unless staged",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.script_unchecked",
+   "en": "fw4's check doesn't cover it: nothing checks a script.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firewall-include.ts:47",
+   "why": "the protected half of sentences(aside, t): nothing checks a script run as root",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.risk",
+   "en": "A wrong rule can cut you off from the router. The text goes into a new file this include then names: save the page and apply. If the apply isn't confirmed in time, the rollback names the old file again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `RISK` or `*_RISK` → warning",
+   "why": "INCLUDE_RISK: cut off from the router, rollback; data-state=warn",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.close_label",
+   "en": "Close",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.close_detail",
+   "en": "The text changed here isn't staged: it's lost.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: the text is lost",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.asked_changed",
+   "en": "The text or its check changed since you were asked: nothing was staged. Ask again.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const named `*_ASKED_CHANGED` → error (existing, views-system)",
+   "why": "INCLUDE_ASKED_CHANGED, an ok: false result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.row_gone",
+   "en": "The include this text is for is gone (removed, or a reset dropped it): undo its removal to stage the text, or close the editor.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firewall-include.ts:172",
+   "why": "drawn data-state=warn role=status: the kept text can't be staged",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.path_differs",
+   "en": "The include names another file now: this text is still from {path}. Stage it, or undo these changes to read the other file.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firewall-include.ts:177",
+   "why": "drawn data-state=warn role=status",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.no_path",
+   "en": "This include names no file yet: the text staged here becomes its file.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firewall-include.ts:200",
+   "why": "fileNote with bad: false, drawn muted: what the include names now",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.not_there",
+   "en": "{path} isn't there: fw4 skips this include until it is. Text staged here makes a file for it.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firewall-include.ts:203",
+   "why": "fileNote with bad: false",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.refused_path",
+   "en": "The router doesn't show {path} here (only files sewr wrote, those in /etc/nftables.d and those the applied config names). Text staged here replaces it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firewall-include.ts:201 (the `bad: true` tone rule would make it error: said must win)",
+   "why": "fileNote bad: true is drawn class=notice data-state=warn (web/src/screens/firewall.tsx:132), yellow in the terminal: a file staged replaces one not shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.refused_unreadable",
+   "en": "The router doesn't show {path}: it isn't a file only root may change, or it's longer than {kib} KiB. Text staged here replaces it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firewall-include.ts:202 (as above)",
+   "why": "as above",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_script",
+   "en": "Not checked: fw4's check doesn't cover a script.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_none",
+   "en": "Not checked yet.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_stale",
+   "en": "Checked before the last edit: check again.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_unknown",
+   "en": "The router couldn't check it (fw4 or nft didn't run, or the router's sewr is older).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_busy",
+   "en": "Another check was running: nothing was checked. Check again.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_left_out",
+   "en": "fw4 leaves this include out as edited (off, or missing what its position needs: see fw4's warnings), so this file wouldn't be used.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_passed",
+   "en": "nft takes the firewall's ruleset with this file.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_no_nft",
+   "en": "fw4 made the firewall's ruleset with this file, but nft can't check it on this router (no access to the kernel's firewall here).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "the last check as it stands; drawn dim, or green for passed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_error",
+   "en": "The check didn't run: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "a check that failed or didn't run; drawn bad / red",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.check_failed",
+   "en": "nft refuses the firewall's ruleset with this file: applied, the running rules would stay, and at the next boot the router would start without a firewall.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "why": "a check that failed or didn't run; drawn bad / red",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.stage_size",
+   "en": "{lines, plural, one {One line ({bytes} bytes), into a new file in place of {path}.} other {# lines ({bytes} bytes), into a new file in place of {path}.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail (informs: size and file)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.stage_size_first",
+   "en": "{lines, plural, one {One line ({bytes} bytes), into a new file, the include's first.} other {# lines ({bytes} bytes), into a new file, the include's first.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail (informs)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.stage_risk",
+   "en": "Once applied, a wrong rule can cut you off from the router; if the apply isn't confirmed in time, the rollback names the old file again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: cut off, rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall-include.staged",
+   "en": "Written to a new file, now this include's file: save the page and apply. If the apply isn't confirmed in time, the rollback names the old file again.",
+   "now": "text",
+   "to": "state + warning",
+   "action": "split",
+   "how": "sentences(protect('state', t(…)), protect('warning', t(…))) at core/src/views/firewall-include.ts:282, as the ok: true result",
+   "why": "a success carrying a rollback note",
+   "confidence": "high",
+   "split": [
+    {
+     "en": "Written to a new file, now this include's file: save the page and apply.",
+     "kind": "state"
+    },
+    {
+     "en": "If the apply isn't confirmed in time, the rollback names the old file again.",
+     "kind": "warning"
+    }
+   ]
+  },
+  {
+   "id": "sewr.core.views.firewall-include.couldnt_stage",
+   "en": "Couldn't stage it: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "result ok: false",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall.left_to_luci_ipset_rename",
+   "en": "Left to LuCI: renaming an IP set.",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.firewall.explain.left_to_luci_ipset_rename, aside('explain', …) at core/src/views/firewall.ts:38",
+   "why": "a \"Left to LuCI\" note",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall.once_this_zone_is_saved",
+   "en": "Once this zone is saved, choose here which zones it may forward to.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firewall.ts:67 (it sits in a property `note`, which the Field.note rule would make a warning: said must win)",
+   "why": "why the forwardings list is empty (docs/i18n.md, Left over)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall.connections_from_may_go_on",
+   "en": "Connections from {zone} may go on to these zones (e.g. lan to wan: the internet).",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.firewall.explain.connections_from_may_go_on, aside('explain', t(…)) at the group(…) call, core/src/views/firewall.ts:86",
+   "why": "a group's help, drawn class=\"help muted\" (web/src/screens/firewall.tsx:209) and as the field's help in the terminal; passed to a helper as a plain argument",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firewall.connections_from_these_zones_may",
+   "en": "Connections from these zones may go on to {zone}.",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.firewall.explain.connections_from_these_zones_may, aside('explain', t(…)) at core/src/views/firewall.ts:87",
+   "why": "as above",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.errors",
+   "en": "{count, plural, one {an error} other {# errors}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) in errorsText, core/src/views/form.ts:16",
+   "why": "a closed row's error count, drawn class=field-error (web/src/form.tsx:215)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.not_configured",
+   "en": "Not configured on this router.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/form.ts:28",
+   "why": "data-state=empty (web/src/settings.tsx:127)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.not_in_demo_settings",
+   "en": "Not in the demo.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/form.ts:30",
+   "why": "shown in place of an absent config",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.read_only_account",
+   "en": "Your account can view these settings but not change them.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: a property or getter named `readOnly` or `noRead` (a view's WORDS object) → state",
+   "why": "READ_ONLY_ACCOUNT: what the account may not do",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.removed_on_save",
+   "en": "Removed when you save.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/form.ts:32",
+   "why": "a removed row's status",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.save_stages",
+   "en": "Save stages the changes; they take effect when you apply them.",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.form.explain.save_stages, aside('explain', …) at core/src/views/form.ts:33",
+   "why": "how Save and apply work; drawn muted small under the form (web/src/settings.tsx:146)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.can_t_load_the_settings",
+   "en": "Can't load the settings: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "settingsLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.form.there_s_no_etc_config",
+   "en": "There's no /etc/config/{missing} on this router.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/form.ts:39",
+   "why": "part of the empty section's text",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/form.ts:39",
+   "en": "None.",
+   "now": "(not put through t())",
+   "to": "state",
+   "action": "leak",
+   "how": "t(…) (e.g. reuse a common \"None.\" id) with protect(state)",
+   "why": "emptyText's fallback `'None.'` is English not put through t()",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.too_many_packages",
+   "en": "At most {max} packages each to add and to remove",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.not_a_package_name",
+   "en": "\"{name}\" isn't a package name",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.package_twice",
+   "en": "{name} is there twice",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.add_and_remove",
+   "en": "{name} can't be both added and removed",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.add_configured",
+   "en": "The owut section of /etc/config/attendedsysupgrade adds packages already ({names}), and owut takes them only once: change them there, or add none here",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.remove_configured",
+   "en": "The owut section of /etc/config/attendedsysupgrade removes packages already ({names}), and owut takes them only once: change them there, or remove none here",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.rootfs_whole",
+   "en": "The root size is a whole number of MB, at least 1",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.rootfs_recheck",
+   "en": "The firmware check doesn't say what kind of image owut builds yet: run it again before choosing a root size",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "why": "owutOptionsError: shown class=field-error role=alert, blocks the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.rootfs_no",
+   "en": "A root size changes nothing on this router: its image has a fixed flash layout ({sutype}), not a partition table",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system); also rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system) at :264",
+   "why": "owutOptionsError, and a refusal thrown as OwutError",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.rootfs_max",
+   "en": "The sysupgrade server builds a root of at most {max} MB",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system); also rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system) at :265",
+   "why": "as above",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.rootfs_note",
+   "en": "A root size other than the current one changes the disk's partition table: sysupgrade then writes the whole disk image, keeping only the settings, and anything else on the disk after the root partition is lost. A later upgrade without the size goes back to the default one, the same way.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firmware-owut.ts:90",
+   "why": "the disk's other contents are lost; drawn class=notice data-state=warn (web/src/screens/firmware-owut.tsx:182), and in the question's detail",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.configured_add",
+   "en": "The owut section of /etc/config/attendedsysupgrade adds {names} to every image owut builds.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) in owutConfiguredText, core/src/views/firmware-owut.ts:150-152",
+   "why": "what the owut section sets now (muted, above the options; also in the question's detail)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.configured_remove",
+   "en": "The owut section of /etc/config/attendedsysupgrade leaves {names} out of every image owut builds.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) in owutConfiguredText, core/src/views/firmware-owut.ts:150-152",
+   "why": "what the owut section sets now (muted, above the options; also in the question's detail)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.configured_rootfs",
+   "en": "The owut section of /etc/config/attendedsysupgrade sets the root size to {size} MB.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) in owutConfiguredText, core/src/views/firmware-owut.ts:150-152",
+   "why": "what the owut section sets now (muted, above the options; also in the question's detail)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.remove_hint",
+   "en": "{count, plural, one {Or leave it out of the new image: name it under Packages to remove.} other {Or leave them out of the new image: list them under Packages to remove.}}",
+   "now": "text",
+   "to": "advice",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.firmware-owut.advice.remove_hint, aside('advice', …) at core/src/views/firmware-owut.ts:157",
+   "why": "what the user may do to unblock the release; drawn muted small under the blocked notice",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.the_daily_firmware_check_is",
+   "en": "The daily firmware check is off: the notices' opt-in, or LuCI's Attended Sysupgrade setting, turns it on.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firmware-owut.ts:194",
+   "why": "owutOfferText without a tone: the check is off",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.the_firmware_check_hasn_t",
+   "en": "The firmware check hasn't worked yet: {failed}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/firmware-owut.ts:195 (its tone is a conditional spread, which the literal tone rule doesn't read)",
+   "why": "drawn with tone warn: the check failed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.no_firmware_check_has_run",
+   "en": "No firmware check has run yet: it runs daily once turned on.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firmware-owut.ts:195",
+   "why": "no check yet",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.is_the_newest_release_on",
+   "en": "{installed} is the newest release on this branch{checked, select, none {} other { (checked {checked})}}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system)",
+   "why": "tone: 'ok'",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.is_available_runs_now",
+   "en": "{version} is available ({installed} runs now){checked, select, none {} other { (checked {checked})}}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/firmware-owut.ts:197",
+   "why": "what's available now (no tone)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.is_available_but_owut_s",
+   "en": "{version} is available, but owut's checks would block the upgrade{checked, select, none {} other { (checked {checked})}}: {reason}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: `text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system)",
+   "why": "tone: 'warn': the upgrade would be blocked",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.installed_package_has_no_build",
+   "en": "{count, plural, one {# installed package has no build in it: {names}. Remove it (Packages), or wait for the builds, then check again.} other {# installed packages have no build in it: {names}. Remove them (Packages), or wait for the builds, then check again.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: `text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system) (in the params of is_available_but_owut_s)",
+   "why": "part of the blocked notice",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_check_over_ssh_says",
+   "en": "owut check over SSH says why.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: `text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system) (in the params of is_available_but_owut_s)",
+   "why": "part of the blocked notice",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_asks_openwrt_s_sysupgrade",
+   "en": "owut asks OpenWrt's sysupgrade server for {version} built with the packages installed here (sewr included), downloads it and checks it; that takes a few minutes, and Stop ends it until then.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail (informs)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.question_add",
+   "en": "Added to it: {names}.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail (informs)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.question_remove",
+   "en": "Left out of it: {names}.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail (informs)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.question_rootfs",
+   "en": "Its root is {size} MB.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail (informs)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.then_sysupgrade_flashes_it_keeping",
+   "en": "Then sysupgrade flashes it, keeping the settings, and the router restarts: it's unreachable for a few minutes. Don't power it off meanwhile.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: unreachable, don't power off",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.upgrade_and_restart",
+   "en": "Upgrade and restart",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/firmware-owut.ts:222",
+   "en": " (Now {installed}.)",
+   "now": "(not put through t())",
+   "to": "warning",
+   "action": "leak",
+   "how": "t(…) for ` (Now {installed}.)`, inside the detail",
+   "why": "English \"Now\" in the owut question's detail, not put through t()",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_refused.unchecked",
+   "en": "The router has no firmware check to upgrade by: run the check again",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/firmware-owut.ts:237-238 (OWUT_REFUSED's getters, thrown as OwutError at :266)",
+   "why": "a refusal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_refused.current",
+   "en": "The router already runs that release, or a newer one",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/firmware-owut.ts:237-238 (OWUT_REFUSED's getters, thrown as OwutError at :266)",
+   "why": "a refusal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.upgrading_the_firmware_takes_the",
+   "en": "Upgrading the firmware takes the firmware page's grant to flash (sewr-firmware's write) too",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_isn_t_on_the",
+   "en": "owut isn't on the router (or start-stop-daemon): install owut again",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.options_refused",
+   "en": "The router doesn't take these options (package names, each once, not both added and removed; a root size from 1 MB), or it's an older owut-sewr that takes none",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.the_router_s_check_now",
+   "en": "The router's check now says {version}: look again before upgrading",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_blocks_no_build",
+   "en": "owut's checks would block it: no build of {packages}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.owut_s_checks_would_block",
+   "en": "owut's checks would block it",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.configured_refused",
+   "en": "The owut section of /etc/config/attendedsysupgrade sets {option, select, add {packages to add} other {packages to remove}} already ({names}), and owut takes them only once",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.not_installed",
+   "en": "{count, plural, one {{names} isn't installed, so owut can't remove it} other {{names} aren't installed, so owut can't remove them}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "why": "thrown as OwutError: the router refused the upgrade",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.firmware-owut.asked_changed",
+   "en": "What you were asked about changed since: nothing was started. Ask again.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const named `*_ASKED_CHANGED` → error (existing, views-system)",
+   "why": "OWUT_ASKED_CHANGED, set as `error`",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/graphs.ts:205,210",
+   "en": "used / busy",
+   "now": "(not put through t())",
+   "to": "text",
+   "action": "leak",
+   "how": "t(…) for the series labels",
+   "why": "series('mem', 'used', 1) and series('cpu', 'busy', 1): English series labels (a chart's legend / screen-reader label) not put through t(), while traffic's and load's are",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.health-page.no_findings",
+   "en": "Nothing wrong that sewr can tell.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_FINDINGS: the empty list",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.health-page.fix_staged",
+   "en": "Staged: apply it from the bar.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/health-page.ts:26",
+   "why": "success, said as a result when staged",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.health-page.can_t_check_the_router",
+   "en": "Can't check the router's health: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "healthLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.health-page.warning",
+   "en": "Warning:",
+   "now": "warning",
+   "to": "text",
+   "action": "rekind-protected",
+   "how": "call site: SEVERITY_SAID is keyed by severity values; the extractor's WARN_PROPS shouldn't read a property `warning` there (or key it by `problem`/`warn…` names it ignores)",
+   "why": "a label (the screen reader's prefix \"Warning:\"), as its sibling \"Problem:\" is text",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.health-page.couldn_t_stage_it",
+   "en": "Couldn't stage it: {error}.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "result ok: false",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.errors._n_o__d_e_v_i_c_e",
+   "en": "its device isn't there",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "why": "netifd's error codes, joined into InterfaceStatus.errors",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.errors._d_e_v_i_c_e__c_l_a_i_m__f_a_i_l_e_d",
+   "en": "its device couldn't be set up",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "why": "netifd's error codes, joined into InterfaceStatus.errors",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.errors._s_e_t_u_p__f_a_i_l_e_d",
+   "en": "setting it up failed",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "why": "netifd's error codes, joined into InterfaceStatus.errors",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.errors._p_r_o_t_o__h_a_n_d_l_e_r__f_a_i_l_e_d",
+   "en": "its protocol failed",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "why": "netifd's error codes, joined into InterfaceStatus.errors",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.errors._i_n_v_a_l_i_d__a_d_d_r_e_s_s",
+   "en": "an address isn't valid",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "why": "netifd's error codes, joined into InterfaceStatus.errors",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.errors._n_o__t_u_n_n_e_l__d_e_v_i_c_e",
+   "en": "no tunnel device",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "why": "netifd's error codes, joined into InterfaceStatus.errors",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.no_live_state",
+   "en": "Live state unknown.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:180",
+   "why": "the live state unknown (the row's `state`, drawn quiet)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.not_running",
+   "en": "Not running: settings not applied yet, or switched off.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:181",
+   "why": "not running: a situation, not a value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.live_state_not_shown",
+   "en": "Live state not shown: {reason}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:183",
+   "why": "why there's no live state",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.this_happens_at_once_not",
+   "en": "This happens at once, not when you apply. {warning}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: at once, not staged",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.it_s_the_router_s",
+   "en": "It's the router's internet connection: every device loses the internet until it's started again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.its_the_routers_internet",
+   "en": "It's the router's internet connection: every device loses the internet while it restarts.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.reaches_the_router_through_stopping",
+   "en": "{client, select, web {This page} other {sewr}} reaches the router through {name} ({host}): stopping it cuts {client, select, web {this page} other {sewr}} off, and nothing brings it back by itself — there's no rollback. You'd need another way in (another interface, or restarting the router).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.its_connections_end_and_it",
+   "en": "Its connections end, and it stays down until started again (or the router restarts).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.which_interface_reaches_the_router",
+   "en": "Which interface {client, select, web {this page} other {sewr}} reaches the router through ({host}) can't be told: if it's {name}, stopping it cuts {client, select, web {this page} other {sewr}} off, with no rollback.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.reaches_the_router_through_the",
+   "en": "{client, select, web {This page} other {sewr}} reaches the router through {name} ({host}): the connection drops while it restarts, and if it doesn't come back up, {client, select, web {this page} other {sewr}} can't reach the router any more — there's no rollback.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.its_connections_drop_for_a",
+   "en": "Its connections drop for a moment.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.which_interface_reaches_the",
+   "en": "Which interface {client, select, web {this page} other {sewr}} reaches the router through ({host}) can't be told: if it's {name}, {client, select, web {this page} other {sewr}} loses the connection too, and if it doesn't come back up, there's no rollback.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:231-238 (the `warning` and `internet` consts, put into the detail outside its params)",
+   "why": "the question's detail: loses the internet / cuts the client off, no rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.it_comes_up_with_the",
+   "en": "It comes up with the settings as applied.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/interfaces.ts:239",
+   "why": "the start question's detail; informs",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.interfaces.action_label",
+   "en": "{action, select, start {Start {name}} stop {Stop {name}} other {Restart {name}}}",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.stopped",
+   "en": "Stopped.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:284",
+   "why": "an action's success result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.restarted",
+   "en": "Restarted.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:284",
+   "why": "an action's success result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.couldn_t",
+   "en": "{action, select, start {Couldn't start {name}: {error}} stop {Couldn't stop {name}: {error}} other {Couldn't restart {name}: {error}}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+   "why": "a result with error: true",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.couldn_t_set_the_zone",
+   "en": "Couldn't set the zone: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+   "why": "a result with error: true",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.in_no_zone_once_applied",
+   "en": "In no zone once applied.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:338",
+   "why": "the zone staged: success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.in_zone_once_applied",
+   "en": "In zone {zone} once applied.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:338",
+   "why": "the zone staged: success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.in_zones_now",
+   "en": "It's in {zones} now.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:357",
+   "why": "the protected half of the zone field's help sentences(aside, t)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.left_to_luci_protocols_vrf",
+   "en": "Left to LuCI: other protocols (VPNs, mobile) unless a package adds them here, and VRF devices.",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.interfaces.explain.left_to_luci_protocols_vrf, aside('explain', …) at core/src/views/interfaces.ts:365",
+   "why": "a \"Left to LuCI\" note",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.ra_on_dhcp_page",
+   "en": "Router advertisements and DHCPv6 for an interface are set on the {page} page.",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.interfaces.explain.ra_on_dhcp_page, aside('explain', …) inside linked(…) at core/src/views/interfaces.ts:366",
+   "why": "where the rest is set: a page note (muted small)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.zone_on_firewall_page",
+   "en": "A zone's own settings are on the {page} page.",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.interfaces.explain.zone_on_firewall_page, aside('explain', …) at core/src/views/interfaces.ts:367",
+   "why": "as above",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.state_not_shown",
+   "en": "{status, select, loading {{label}: state not shown: loading.} other {{label}: state not shown: {reason}.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:469 (it sits in StatusView.note: the Field.note → warning rule must not take it)",
+   "why": "why a protocol's state isn't shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.interfaces.no_state_for_it_now",
+   "en": "No {label} state for it now: not running, or settings not applied yet.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/interfaces.ts:472 (as above)",
+   "why": "no state for it now",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/interfaces.ts:194-197",
+   "en": "up / error / starting / down",
+   "now": "(not put through t())",
+   "to": "text",
+   "action": "leak",
+   "how": "t(…) for the dot's labels ('not running' at :193 already is)",
+   "why": "InterfaceStatus.dot labels 'up', 'error', 'starting', 'down' are English, passed to <Dot label> (web/src/screens/interfaces.tsx:83)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.leases.no_leases",
+   "en": "No active leases.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_LEASES: the empty list",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/leases.ts:36",
+   "en": "never",
+   "now": "(not put through t())",
+   "to": "text",
+   "action": "leak",
+   "how": "t(…) for \"never\"",
+   "why": "expiresText's 'never' (a lease that never expires) is English in the Expires column",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.list-extras.a_column_from_isn_t",
+   "en": "A column from {file} isn't shown: a list takes {list_columns} from packages.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/list-extras.ts:160",
+   "why": "a note under the list: what isn't shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.overview.no_wireless",
+   "en": "No wireless networks.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_WIRELESS: the empty list",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.package-install.none",
+   "en": "No translation of it for the languages here.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/package-install.ts:30",
+   "why": "no translations for the languages here",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.package-install.install_label",
+   "en": "{simulate, select, yes {{count, plural, =0 {Simulate installing {name}} one {Simulate installing {name} and its translation} other {Simulate installing {name} and its translations}}} other {{count, plural, =0 {Install {name}} one {Install {name} and its translation} other {Install {name} and its translations}}}}",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "protect(confirm) at core/src/views/package-install.ts:42 (the question's `label` is a shorthand of this variable, which the `ask` shape rule doesn't reach)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.panels.save_first",
+   "en": "Save first: it reads the settings as saved",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/panels.ts:19",
+   "why": "a button's reason for being off (proto-actions.ts:54); also returned as `error` when pressed (:102), so error is arguable",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.panels.row_gone",
+   "en": "The row isn't there any more.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/panels.ts:22",
+   "why": "said with error: true / refused (panels.ts:226,264; proto-actions.ts:91,110)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.panels.nothing_was_taken_from_it",
+   "en": "Nothing was taken from it:",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+   "why": "error: true",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.panels.couldn_t",
+   "en": "Couldn't {action}: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+   "why": "error: true",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.added_alongside_the_there_was",
+   "en": "{count, plural, one {{title}: {added} added, alongside the # there was.} other {{title}: {added} added, alongside the # there were.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/proto-actions.ts:134-166",
+   "why": "what a fill did (said under the button as an outcome)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.set",
+   "en": "Set: {fields}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/proto-actions.ts:134-166",
+   "why": "what a fill did (said under the button as an outcome)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.switched_to_the_other",
+   "en": "Switched to {label} (the other protocol's settings go on Save).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/proto-actions.ts:134-166",
+   "why": "what a fill did (said under the button as an outcome)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.set_though_not_shown_with",
+   "en": "Set, though not shown with these settings: {fields}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/proto-actions.ts:134-166",
+   "why": "what a fill did (said under the button as an outcome)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.kept_as_they_were",
+   "en": "Kept as they were: {fields}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/proto-actions.ts:134-166",
+   "why": "what a fill did (said under the button as an outcome)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.left_out_a_new_interface",
+   "en": "{title}: {count} left out: a new interface takes them once it's saved (as {label}). Save, then do this again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/proto-actions.ts:127",
+   "why": "part of the fill wasn't taken: save, then do it again",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.proto-actions.of_them_has_a_value",
+   "en": "{count, plural, one {# of them has a value another row has, or the interface's own: see its errors before saving.} other {# of them have a value another row has, or the interface's own: see their errors before saving.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/proto-actions.ts:135",
+   "why": "rows added with conflicting values: see their errors before saving",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.restart_note",
+   "en": "Restarts the router at once: every connection through it drops until it's back up.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:9",
+   "why": "a help sentence that says every connection drops; drawn muted beside Restart (web/src/screens/system.tsx:55), so explain is arguable",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.restart.apply_kept",
+   "en": "{apply, select, applying {The changes being applied will be kept: let the apply finish, then confirm or undo it first.} own {The waiting apply's changes will be kept: confirm or undo it first.} other {The waiting apply's changes will be kept: wait for it to be confirmed or undone first.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:16 (applyKeptText, joined into the question's detail)",
+   "why": "a restart keeps changes the rollback would undo",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.everything_connected_to_it_included",
+   "en": "Everything connected to it, {client, select, web {this page} other {sewr}} included, loses the connection for a minute or two; signed-in sessions end.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: loses the connection",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.your_unapplied_changes_are",
+   "en": "{count, plural, one {Your unapplied change is lost: it's kept only until the router restarts.} other {Your # unapplied changes are lost: they're kept only until the router restarts.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "why": "question detail: unapplied changes lost",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.the_router_is_restarting_waits",
+   "en": "The router is restarting. {client, select, web {This page} other {sewr}} waits for it to come back (usually a minute or two) and then asks you to sign in again.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/restart.ts:32",
+   "why": "beside the spinner",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.still_up_text",
+   "en": "The router still answers after three minutes: the restart may not have happened.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:34",
+   "why": "data-state=warn (web/src/screens/system.tsx:53), yellow in the terminal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.couldn_t_restart_the_router",
+   "en": "Couldn't restart the router: {why}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "restartErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.the_settings_are_restored",
+   "en": "The settings are restored. {restarting}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/restart.ts:41",
+   "why": "beside the spinner",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.resetting_text",
+   "en": "The router is erasing its settings and restarting. It comes back as new: at OpenWrt's default address (usually 192.168.1.1) with no root password, Wi-Fi off.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/restart.ts:42",
+   "why": "beside the spinner (yellow in the terminal)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.if_the_backup_has_another",
+   "en": "If the backup has another LAN address, the router comes back there instead, and {client, select, web {this page} other {sewr}} can't follow: {client, select, web {open that address and sign in there} other {start sewr with that address and sign in there}}.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:44",
+   "why": "the client can't follow the router; needed to get back in (drawn muted)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.restart.can_t_follow_it_to",
+   "en": "{client, select, web {This page} other {sewr}} can't follow it to another address: once your device has an address from the router again, {client, select, web {open {url} and sign in there} other {start sewr with {url} and sign in there}}.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:48",
+   "why": "as above",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.restart.restored_sign_in",
+   "en": "The router restarted with the restored settings. Sign in again (with the backup's root password).",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:49",
+   "why": "the sign-in page's notice, data-state=warn (web/src/screens/login.tsx:38): the place wins",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.restart.reset_sign_in",
+   "en": "The router restarted with its default settings. Sign in again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/restart.ts:50",
+   "why": "as above",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.nothing_to_show",
+   "en": "Nothing to show.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const named `NOTHING_*` → state (extends the `NO_*` rule)",
+   "why": "an empty block or table",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.nothing_to_chart",
+   "en": "Nothing to chart in this period.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const named `NOTHING_*` → state (extends the `NO_*` rule)",
+   "why": "an empty block or table",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.nothing_kept_yet",
+   "en": "Nothing to chart yet: the line is drawn from each poll while this is open.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const named `NOTHING_*` → state (extends the `NO_*` rule)",
+   "why": "an empty block or table",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.nothing_matches",
+   "en": "Nothing matches.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const named `NOTHING_*` → state (extends the `NO_*` rule)",
+   "why": "an empty block or table",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.rates_next_poll",
+   "en": "Shown from the next poll: a rate takes two.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:46",
+   "why": "why a rate block is empty",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.rates_none",
+   "en": "No row has a rate since the poll before.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:47",
+   "why": "why a rate block is empty",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.can_t_load_this",
+   "en": "Can't load this: {plain}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "sourceErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.not_shown",
+   "en": "Not shown: {plain}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:50",
+   "why": "unavailableText: a source the router hasn't got",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.said_above",
+   "en": "Not loaded: see above.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:52 (returned as a property `note`, :591, which the Field.note → warning rule must not take)",
+   "why": "a failed source's other blocks",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.what_s_shown_as_running",
+   "en": "What's shown as running started {minutes} min ago and may have stopped without clearing up: you can start again.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/plugin-page.ts:54",
+   "why": "drawn class=notice data-state=warn (web/src/screens/plugin-page.tsx:211)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.log_cut",
+   "en": "Its start is no longer shown.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:126",
+   "why": "the log's start is cut",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.file_mark",
+   "en": "The text has a replacement character (�): take it out to save.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-page.ts:129",
+   "why": "said with error: true (:940): blocks the save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.file_saves_now",
+   "en": "Saving writes the file on the router at once. It isn't staged with the settings, and there's no rollback.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/plugin-page.ts:130",
+   "why": "no rollback, written at once",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.file_changed",
+   "en": "The file changed on the router since it was loaded. Your text is still here: load the file again to see it, which drops your text.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-page.ts:131",
+   "why": "said with error: true (:952), a refused save; the place wins over its warning-like wording",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.file_not_yours",
+   "en": "This account may read the file, not write it.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:132",
+   "why": "what the account may not do",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.log_none",
+   "en": "Nothing has run yet.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:134",
+   "why": "nothing has run yet",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.ended_with_exit_status",
+   "en": "Ended with exit status {code}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:136",
+   "why": "a job's outcome",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.type_to_see_this",
+   "en": "Type {label} to see this.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:139",
+   "why": "what a block waits for (shown in place of its content)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.row_calls_past",
+   "en": "Values per row are shown for the first {count} rows.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:152 (given as a `note`, web/src/screens/plugin-page.tsx:235: the note rule must not take it)",
+   "why": "rows past the first 32 have no values",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.saved_on_the_router",
+   "en": "Saved on the router.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:961",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.the_form_isn_t_loaded",
+   "en": "The form isn't loaded: nothing was taken.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+   "why": "error: true",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.set",
+   "en": "Set: {set}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:1139",
+   "why": "what a fill did",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-page.too_long_for_a_qr",
+   "en": "Too long for a QR code (at least {cell_max} characters).",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-page.ts:1288",
+   "why": "said in place of the QR code",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/plugin-page.ts:136",
+   "en": "Ended. / Finished.",
+   "now": "(not put through t())",
+   "to": "state",
+   "action": "leak",
+   "how": "t(…) for \"Ended.\" and \"Finished.\"",
+   "why": "logOutcome's 'Ended.' and 'Finished.' are English beside a translated \"Ended with exit status\"",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.upload_block_words.choose_first",
+   "en": "Choose a file first",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-upload.ts:40",
+   "why": "said with error: true (:187)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.upload_block_gone",
+   "en": "The upload is no longer on the router.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-upload.ts:43",
+   "why": "said when the held upload went (:174)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.upload_block_failed",
+   "en": "The file failed the router's check.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-upload.ts:44",
+   "why": "said with error: true (:118)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.upload_block_not_passed",
+   "en": "The router's check didn't say that the file passed.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-upload.ts:45",
+   "why": "said with error: true (:118)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.upload_block_passed",
+   "en": "It passed the router's check.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-upload.ts:46",
+   "why": "success",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.couldn_t_upload_the_file",
+   "en": "Couldn't upload the file: {why}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "block*ErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.couldn_t_check_the_file",
+   "en": "Couldn't check the file: {why}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "block*ErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.couldn_t_remove_the_file",
+   "en": "Couldn't remove the file: {why}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "block*ErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.is_on_the_router",
+   "en": "{named, select, no {The file uploaded earlier ({size}) is on the router.} other {{name} ({size}) is on the router.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/plugin-upload.ts:53",
+   "why": "what the router holds now",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.the_upload_isn_t_complete",
+   "en": "The upload isn't complete: upload it again.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-upload.ts:114 (an argument of no(…), which says it with error: true)",
+   "why": "a refused check",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.the_router_refused_the_check",
+   "en": "The router refused the check.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/plugin-upload.ts:114",
+   "why": "a refused check",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.plugin-upload.can_t_tell_what_the",
+   "en": "Can't tell what the router has: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property whose name ends in `Error` → error (existing, views-system)",
+   "why": "uploadView's infoError",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.routing.the_tables_are_longer_than",
+   "en": "The tables are longer than the router hands over; only the start is shown.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/routing.ts:131",
+   "why": "`truncated`, drawn class=notice data-state=warn (web/src/screens/routing.tsx:31,40,52): only the start is shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.routing.more_than_the_router_hands",
+   "en": "More than the router hands over; only the start is shown.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/routing.ts:139",
+   "why": "`truncated`, drawn class=notice data-state=warn (web/src/screens/routing.tsx:31,40,52): only the start is shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.routing.more_neighbours_than_the_router",
+   "en": "More neighbours than the router hands over; only the start is shown.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/routing.ts:145",
+   "why": "`truncated`, drawn class=notice data-state=warn (web/src/screens/routing.tsx:31,40,52): only the start is shown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.routing.ipv4_s_tables_besides_main",
+   "en": "IPv4's tables besides main and local (the router's own addresses).",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.routing.explain.ipv4_s_tables_besides_main, aside('explain', …) at core/src/views/routing.ts:137",
+   "why": "tablesNote: what the list holds, drawn muted small under its heading",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.routing.not_shown_the_neighbour_table",
+   "en": "Not shown: the neighbour table lists every device on the LAN, which needs the",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/routing.ts:147; best made one message with {group} (see leak)",
+   "why": "what the account may not see; half a sentence, its end (\" grant.\") left in English",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.routing.static_routes_are_set_on",
+   "en": "Static routes are set on the",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.views.routing.explain.static_routes_are_set_on, aside('explain', …) at core/src/views/routing.ts:148, ideally one message with {page} as interfaces.ra_on_dhcp_page has",
+   "why": "where static routes are set; drawn muted small after the routes' explain note (web/src/screens/routing.tsx:30). docs/i18n.md (Left over) keeps it unsplit, which this doesn't change",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/routing.ts:147-148",
+   "en": " grant. / page.",
+   "now": "(not put through t())",
+   "to": "state",
+   "action": "leak",
+   "how": "one message each with {group} and {page} (as interfaces.ra_on_dhcp_page), the link or code put in by the client",
+   "why": "the sentence ends ' grant.' and ' page.' are English, and the halves can't be reordered by a translator",
+   "confidence": "high"
+  },
+  {
+   "id": "core/src/views/routing.ts:176",
+   "en": "· table {table}",
+   "now": "(not put through t())",
+   "to": "text",
+   "action": "leak",
+   "how": "t(…) for \"table {table}\"",
+   "why": "`· table ${r.table}` in a live route's Interface cell is English",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.scan.scan_note",
+   "en": "A scan takes a few seconds on 2.4 GHz and can take 20 s or more on 5 GHz (many channels, some only listened on), and the router answers nothing else until it's done: {client, select, web {this page} other {sewr}}, LuCI and other tools wait. Where the driver can't scan beside a running access point, the router takes that radio's networks down for the scan and brings them back: every client on that radio disconnects and has to reconnect. At most one scan every 30 s.",
+   "now": "text",
+   "to": "explain + warning",
+   "action": "split",
+   "how": "sentences(aside('explain', …), protect('warning', …)) at core/src/views/scan.ts:18, new id for the explain part: sewr.core.views.scan.explain.scan_note",
+   "why": "what a scan takes (explain) and that the router answers nothing else and clients may disconnect (warning)",
+   "confidence": "high",
+   "split": [
+    {
+     "en": "A scan takes a few seconds on 2.4 GHz and can take 20 s or more on 5 GHz (many channels, some only listened on). At most one scan every 30 s.",
+     "kind": "explain"
+    },
+    {
+     "en": "Until it's done the router answers nothing else: {client, select, web {this page} other {sewr}}, LuCI and other tools wait. Where the driver can't scan beside a running access point, the router takes that radio's networks down for the scan and brings them back: every client on that radio disconnects and has to reconnect.",
+     "kind": "warning"
+    }
+   ]
+  },
+  {
+   "id": "sewr.core.views.scan.no_scan_devices",
+   "en": "No wireless interface is up: a radio scans through one of its interfaces.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "why": "NO_SCAN_DEVICES: none to scan through",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.scan.can_t_list_the_radios",
+   "en": "Can't list the radios: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "scanLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.scan.scan_failed",
+   "en": "Scan failed: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "scanErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.scan.this_radio_is_on",
+   "en": "This radio is on {own}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/scan.ts:110 (in BandUse.note: the Field.note → warning rule must not take the sentences)",
+   "why": "the protected half of sentences(aside, t), as docs/i18n.md names it",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.scan.scanned_at_the_router_s",
+   "en": "Scanned at {time}. The router's own networks may be among them (through its other radio).",
+   "now": "text",
+   "to": "state + explain",
+   "action": "split",
+   "how": "sentences(protect('state', …), aside('explain', …)) at core/src/views/scan.ts:120, new id: sewr.core.views.scan.explain.own_networks_among_them",
+   "why": "when it was scanned (state), and why the router's own networks may show (explain)",
+   "confidence": "low",
+   "split": [
+    {
+     "en": "Scanned at {time}.",
+     "kind": "state"
+    },
+    {
+     "en": "The router's own networks may be among them (through its other radio).",
+     "kind": "explain"
+    }
+   ]
+  },
+  {
+   "id": "sewr.core.views.services.actions_at_once",
+   "en": "Actions take effect at once; nothing is staged or undone.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/views/services.ts:20",
+   "why": "the protected half of sentences(aside, t): at once, nothing undone",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.can_t_list_the_services",
+   "en": "Can't list the services: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "servicesLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.action_label",
+   "en": "{action, select, start {Start {name}} stop {Stop {name}} restart {Restart {name}} reload {Reload {name}} enable {Enable {name}} other {Disable {name}}}",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "protect(confirm) at core/src/views/services.ts:44 (passed to question(…) as a plain argument)",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.action_done",
+   "en": "{name} {action, select, start {started} stop {stopped} restart {restarted} reload {reloaded} enable {enabled} other {disabled}}.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/services.ts:48",
+   "why": "an ok: true result (success)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.the_router_didn_t_answer",
+   "en": "{name}: the router didn't answer in time (it may still be busy with it); the list shows how it is now.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "ok: true result; reads as a warning, but the place (role=status) wins",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.services.couldn_t",
+   "en": "{action, select, start {Couldn't start {name}: {error}} stop {Couldn't stop {name}: {error}} restart {Couldn't restart {name}: {error}} reload {Couldn't reload {name}: {error}} enable {Couldn't enable {name}: {error}} other {Couldn't disable {name}: {error}}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "ok: false result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.can_t_tell_which_scripts_order_can_change",
+   "en": "Can't tell which scripts' order can change: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "orderLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.order_changed_here_package",
+   "en": "{which, select, both {Its order was changed here: the package's is start {start} and stop {stop}.} start {Its order was changed here: the package's is start {start}.} other {Its order was changed here: the package's is stop {stop}.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/services.ts:103",
+   "why": "the order now differs from the package's",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.order_line_fixed",
+   "en": "{option, select, STOP {Its stop order ({order}) can't be changed here: the script has no plain STOP= line at its top, or sets it elsewhere too.} other {Its start order ({order}) can't be changed here: the script has no plain START= line at its top, or sets it elsewhere too.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/services.ts:140",
+   "why": "what can't be changed here (orderDraftView's `fixed`)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.order_set",
+   "en": "{enabled, select, yes {Order set: {name} takes its new place at the next boot.} other {Order set: {name} is disabled, and takes its new place once it's enabled.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/services.ts:144",
+   "why": "an ok: true result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.new_script_in_place_old_runs",
+   "en": "{kept, select, yes {The new {name} script is in place, with your order.} other {The new {name} script is in place, with the package's order.}} If it's running, it runs the old script until it or the router restarts.",
+   "now": "text",
+   "to": "state + warning",
+   "action": "split",
+   "how": "sentences(protect('state', …), protect('warning', …)) at core/src/views/services.ts:145",
+   "why": "a success carrying a warning: the old script runs until a restart",
+   "confidence": "high",
+   "split": [
+    {
+     "en": "{kept, select, yes {The new {name} script is in place, with your order.} other {The new {name} script is in place, with the package's order.}}",
+     "kind": "state"
+    },
+    {
+     "en": "If it's running, it runs the old script until it or the router restarts.",
+     "kind": "warning"
+    }
+   ]
+  },
+  {
+   "id": "sewr.core.views.services.replaced_kept_at",
+   "en": "The script it replaced is kept at {path}, readable by root only.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/services.ts:146",
+   "why": "joined into the ok: true result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.use_new_label",
+   "en": "Use the new {name} script",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "protect(confirm) at core/src/views/services.ts:147 (passed to question(…))",
+   "why": "the question's label",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.couldn_t_use_new_script",
+   "en": "Couldn't put the new {name} script in place: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "ok: false result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.couldn_t_change_order",
+   "en": "Couldn't change the order of {name}: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: `text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "why": "ok: false result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.rc_local_exit",
+   "en": "Put them before 'exit 0'. Saved at once; they run at the next boot.",
+   "now": "text",
+   "to": "hint + warning",
+   "action": "split",
+   "how": "sentences(aside('explain', intro), aside('hint', …), protect('warning', …)) at core/src/views/services.ts:283, new id: sewr.core.views.services.hint.rc_local_exit",
+   "why": "\"Put them before 'exit 0'\" is how to use the file (hint); \"Saved at once\" is a warning; now the protected half of sentences(aside, t) with no kind. Commands after exit 0 never run, so keeping it all warning is defensible",
+   "confidence": "low",
+   "split": [
+    {
+     "en": "Put them before 'exit 0'.",
+     "kind": "hint"
+    },
+    {
+     "en": "Saved at once; they run at the next boot.",
+     "kind": "warning"
+    }
+   ]
+  },
+  {
+   "id": "sewr.core.views.services.rc_local_words.saved",
+   "en": "Saved. It runs at the next boot.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/services.ts:284",
+   "why": "an ok: true result",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.can_t_read_etc_rc",
+   "en": "Can't read /etc/rc.local: {error}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "why": "rcLocalLoadErrorText",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.services.rc_local_unreadable",
+   "en": "Can't read /etc/rc.local (not a file, or too long for this page).",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error) at core/src/views/services.ts:286",
+   "why": "drawn class=error data-state=bad (web/src/screens/services.tsx:241)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.views.wireless.no_wireless_config",
+   "en": "This router has no /etc/config/wireless: the system found no Wi-Fi hardware, so there's nothing to set up here.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: `text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system) (FormNote notice: true)",
+   "why": "the form's notice slot; reads as a state (no hardware), but the place wins",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.views.wireless.no_radio_answered",
+   "en": "No radio answered (switched off, or not found): channels, widths and powers are the usual ones for each band, which the hardware may not all support.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "protect(state) at core/src/views/wireless.ts:96",
+   "why": "no radio answered (a FormNote without notice, which form.ts calls \"an aside\"; it holds a caveat, so protected)",
+   "confidence": "low"
+  }
+ ],
+ "rules": [
+  {
+   "pattern": "a property or getter named `readOnly` or `noRead` (a view's WORDS object) → state",
+   "kind": "state",
+   "ids": [
+    "sewr.core.views.backup-flash.no_read",
+    "sewr.core.views.backup-packages.read_only",
+    "sewr.core.views.form.read_only_account"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (declaration or getter name), beside the `*_READ_ONLY` rule; core/src/views/backup-flash.ts:26 (noRead), backup-packages.ts:31 (readOnly), form.ts:31 (READ_ONLY_ACCOUNT: also extend `*_READ_ONLY` to `READ_ONLY_*`)"
+  },
+  {
+   "pattern": "t(…) inside a function or const arrow whose name ends in `ErrorText` (existing, views-system)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.backup-flash.download_error",
+    "sewr.core.views.backup-flash.load_error",
+    "sewr.core.views.backup-packages.load_error",
+    "sewr.core.views.common.can_t_reach_the_router",
+    "sewr.core.views.common.couldn_t_check_what_this",
+    "sewr.core.views.common.trying_again",
+    "sewr.core.views.cron.can_t_list_the_users",
+    "sewr.core.views.cron.can_t_read_the_crontab",
+    "sewr.core.views.diagnostics.can_t_load_the_tools",
+    "sewr.core.views.form.can_t_load_the_settings",
+    "sewr.core.views.health-page.can_t_check_the_router",
+    "sewr.core.views.restart.couldn_t_restart_the_router",
+    "sewr.core.views.plugin-page.can_t_load_this",
+    "sewr.core.views.plugin-upload.couldn_t_upload_the_file",
+    "sewr.core.views.plugin-upload.couldn_t_check_the_file",
+    "sewr.core.views.plugin-upload.couldn_t_remove_the_file",
+    "sewr.core.views.scan.can_t_list_the_radios",
+    "sewr.core.views.scan.scan_failed",
+    "sewr.core.views.services.can_t_list_the_services",
+    "sewr.core.views.services.can_t_tell_which_scripts_order_can_change",
+    "sewr.core.views.services.can_t_read_etc_rc"
+   ],
+   "where": "existing (views-system); core/src/views/backup-flash.ts:36-37, backup-packages.ts:183, common.ts:69,92-95, cron.ts:28,31, diagnostics.ts:18, form.ts:34, health-page.ts:31, plugin-page.ts:48, plugin-upload.ts:48-50, restart.ts:36, scan.ts:23-24, services.ts:23,97,285"
+  },
+  {
+   "pattern": "in an object literal that has an `ask` property: `label` → confirm, `detail` → warning (existing, views-system)",
+   "kind": "confirm (label) | warning (detail)",
+   "ids": [
+    "sewr.core.views.backup-packages.question_detail_simulate",
+    "sewr.core.views.backup-packages.forget_label",
+    "sewr.core.views.backup-packages.forget_detail",
+    "sewr.core.views.cron.remove_task.label",
+    "sewr.core.views.cron.remove_task.detail",
+    "sewr.core.views.firewall-include.close_label",
+    "sewr.core.views.firewall-include.close_detail",
+    "sewr.core.views.firewall-include.stage_size",
+    "sewr.core.views.firewall-include.stage_size_first",
+    "sewr.core.views.firewall-include.stage_risk",
+    "sewr.core.views.firmware-owut.owut_asks_openwrt_s_sysupgrade",
+    "sewr.core.views.firmware-owut.question_add",
+    "sewr.core.views.firmware-owut.question_remove",
+    "sewr.core.views.firmware-owut.question_rootfs",
+    "sewr.core.views.firmware-owut.then_sysupgrade_flashes_it_keeping",
+    "sewr.core.views.firmware-owut.upgrade_and_restart",
+    "sewr.core.views.interfaces.this_happens_at_once_not",
+    "sewr.core.views.interfaces.action_label",
+    "sewr.core.views.restart.everything_connected_to_it_included",
+    "sewr.core.views.restart.your_unapplied_changes_are"
+   ],
+   "where": "existing (views-system); core/src/views/backup-packages.ts:96,104-106, cron.ts:35, firewall-include.ts:84-86,260-263, firmware-owut.ts:214-224, interfaces.ts:241-243, restart.ts:24-25"
+  },
+  {
+   "pattern": "t(…) inside a function returning `ApplyMessage` (applyMessage, healthLine: the bar's apply line) → state; a protect() inside wins",
+   "kind": "state",
+   "ids": [
+    "sewr.core.views.changes.checking_that_what_worked_before",
+    "sewr.core.views.changes.staged_waits",
+    "sewr.core.views.changes.applying",
+    "sewr.core.views.changes.keeping_the_changes_applied",
+    "sewr.core.views.changes.offered",
+    "sewr.core.views.changes.other_changes_from_another",
+    "sewr.core.views.changes.no_answer_asking",
+    "sewr.core.views.changes.check_then_keep",
+    "sewr.core.views.changes.no_answer_yet",
+    "sewr.core.views.changes.checking_what_worked",
+    "sewr.core.views.changes.checking_answers",
+    "sewr.core.views.changes.checking_how_it_ended",
+    "sewr.core.views.changes.waiting_kept_if_restarted",
+    "sewr.core.views.changes.applied",
+    "sewr.core.views.changes.the_other_sessions_changes",
+    "sewr.core.views.changes.the_other_session_undid",
+    "sewr.core.views.changes.not_kept",
+    "sewr.core.views.changes.not_confirmed",
+    "sewr.core.views.changes.settings_back",
+    "sewr.core.views.changes.still_staged"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (function return type `ApplyMessage`); core/src/views/changes.ts:34-108"
+  },
+  {
+   "pattern": "t(…) inside a function named `*Warning` → warning",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.views.changes.leaving_unconfirmed",
+    "sewr.core.views.changes.leaving_under_way"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (function name); core/src/views/changes.ts:115-119 (leaveWarning)"
+  },
+  {
+   "pattern": "`text` beside `warn`/`notice`/`tone`/`bad` (existing, views-system)",
+   "kind": "warning | state",
+   "ids": [
+    "sewr.core.views.changes.what_applying_does_to_this",
+    "sewr.core.views.firmware-owut.is_the_newest_release_on",
+    "sewr.core.views.firmware-owut.is_available_but_owut_s",
+    "sewr.core.views.firmware-owut.installed_package_has_no_build",
+    "sewr.core.views.firmware-owut.owut_check_over_ssh_says",
+    "sewr.core.views.wireless.no_wireless_config"
+   ],
+   "where": "existing (views-system); core/src/views/changes.ts:140-143, firmware-owut.ts:196-202, wireless.ts:103"
+  },
+  {
+   "pattern": "t(…) in a const or object named `RISK` or `*_RISK` → warning",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.views.changes.risk.changed",
+    "sewr.core.views.changes.risk.unchecked",
+    "sewr.core.views.firewall-include.risk"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (declaration name); core/src/views/changes.ts:146-149 (RISK), firewall-include.ts:51 (INCLUDE_RISK)"
+  },
+  {
+   "pattern": "t(…) in a const or function named `NO_*`, `no*Text` or `*_READ_ONLY` → state (existing, views-system)",
+   "kind": "state",
+   "ids": [
+    "sewr.core.views.clients.no_clients",
+    "sewr.core.views.common.not_shown_this_account_has",
+    "sewr.core.views.cron.no_tasks",
+    "sewr.core.views.leases.no_leases6",
+    "sewr.core.views.diagnostics.no_diag_tools",
+    "sewr.core.views.diagnostics.diag_read_only",
+    "sewr.core.views.health-page.no_findings",
+    "sewr.core.views.leases.no_leases",
+    "sewr.core.views.overview.no_wireless",
+    "sewr.core.views.scan.no_scan_devices"
+   ],
+   "where": "existing (views-system); core/src/views/clients.ts:31, common.ts:97, cron.ts:29, dhcp-leases.ts:30, diagnostics.ts:14,16, health-page.ts:23, leases.ts:18, overview.ts:176, scan.ts:19"
+  },
+  {
+   "pattern": "`text` of an object literal with `ok: false` → error, `ok: true` → state (existing, views-system)",
+   "kind": "error | state",
+   "ids": [
+    "sewr.core.views.cron.the_task_you_were_editing",
+    "sewr.core.views.firewall-include.couldnt_stage",
+    "sewr.core.views.health-page.couldn_t_stage_it",
+    "sewr.core.views.services.the_router_didn_t_answer",
+    "sewr.core.views.services.couldn_t",
+    "sewr.core.views.services.couldn_t_use_new_script",
+    "sewr.core.views.services.couldn_t_change_order"
+   ],
+   "where": "existing (views-system); core/src/views/cron.ts:171, firewall-include.ts:283, health-page.ts:156, services.ts:73-75,266-267"
+  },
+  {
+   "pattern": "t(…) in a const named `*_ASKED_CHANGED` → error (existing, views-system)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.firewall-include.asked_changed",
+    "sewr.core.views.firmware-owut.asked_changed"
+   ],
+   "where": "existing (views-system); core/src/views/firewall-include.ts:89, firmware-owut.ts:271"
+  },
+  {
+   "pattern": "`text` of an object literal with a literal `state` property (CheckView): `failed` or `error` → error, any other → state",
+   "kind": "error | state",
+   "ids": [
+    "sewr.core.views.firewall-include.check_script",
+    "sewr.core.views.firewall-include.check_none",
+    "sewr.core.views.firewall-include.check_stale",
+    "sewr.core.views.firewall-include.check_unknown",
+    "sewr.core.views.firewall-include.check_busy",
+    "sewr.core.views.firewall-include.check_left_out",
+    "sewr.core.views.firewall-include.check_passed",
+    "sewr.core.views.firewall-include.check_no_nft",
+    "sewr.core.views.firewall-include.check_error",
+    "sewr.core.views.firewall-include.check_failed"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (sibling literal `state`); core/src/views/firewall-include.ts:231-242 (checkView). Beware: checkView is named check*, so the firewall batch's check* → error rule would take all ten; this rule (or said) must win"
+  },
+  {
+   "pattern": "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (existing, admin-system)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.firmware-owut.too_many_packages",
+    "sewr.core.views.firmware-owut.not_a_package_name",
+    "sewr.core.views.firmware-owut.package_twice",
+    "sewr.core.views.firmware-owut.add_and_remove",
+    "sewr.core.views.firmware-owut.add_configured",
+    "sewr.core.views.firmware-owut.remove_configured",
+    "sewr.core.views.firmware-owut.rootfs_whole",
+    "sewr.core.views.firmware-owut.rootfs_recheck",
+    "sewr.core.views.firmware-owut.rootfs_no",
+    "sewr.core.views.firmware-owut.rootfs_max"
+   ],
+   "where": "existing (admin-system); core/src/views/firmware-owut.ts:64-86 (owutOptionsError)"
+  },
+  {
+   "pattern": "t(…) inside `new X(…)` where X ends in `Error` (existing, admin-system)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.firmware-owut.rootfs_no",
+    "sewr.core.views.firmware-owut.rootfs_max",
+    "sewr.core.views.firmware-owut.upgrading_the_firmware_takes_the",
+    "sewr.core.views.firmware-owut.owut_isn_t_on_the",
+    "sewr.core.views.firmware-owut.options_refused",
+    "sewr.core.views.firmware-owut.the_router_s_check_now",
+    "sewr.core.views.firmware-owut.owut_blocks_no_build",
+    "sewr.core.views.firmware-owut.owut_s_checks_would_block",
+    "sewr.core.views.firmware-owut.configured_refused",
+    "sewr.core.views.firmware-owut.not_installed"
+   ],
+   "where": "existing (admin-system); core/src/views/firmware-owut.ts:254-265 (new OwutError)"
+  },
+  {
+   "pattern": "t(…) in a const or object named `ERRORS` or `*_ERRORS` → error (extends the `*Error`/`*Errors` name rule to consts)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.interfaces.errors._n_o__d_e_v_i_c_e",
+    "sewr.core.views.interfaces.errors._d_e_v_i_c_e__c_l_a_i_m__f_a_i_l_e_d",
+    "sewr.core.views.interfaces.errors._s_e_t_u_p__f_a_i_l_e_d",
+    "sewr.core.views.interfaces.errors._p_r_o_t_o__h_a_n_d_l_e_r__f_a_i_l_e_d",
+    "sewr.core.views.interfaces.errors._i_n_v_a_l_i_d__a_d_d_r_e_s_s",
+    "sewr.core.views.interfaces.errors._n_o__t_u_n_n_e_l__d_e_v_i_c_e"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (declaration name); core/src/views/interfaces.ts:152-159"
+  },
+  {
+   "pattern": "`text` of an object literal with `error: true` → error (the views' per-row results: { text, error?: true })",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.interfaces.couldn_t",
+    "sewr.core.views.interfaces.couldn_t_set_the_zone",
+    "sewr.core.views.panels.nothing_was_taken_from_it",
+    "sewr.core.views.panels.couldn_t",
+    "sewr.core.views.plugin-page.the_form_isn_t_loaded"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (sibling literal `error: true`), as the `ok: false` rule; core/src/views/interfaces.ts:286,336, panels.ts:23,251, plugin-page.ts:1129"
+  },
+  {
+   "pattern": "t(…) in a const named `NOTHING_*` → state (extends the `NO_*` rule)",
+   "kind": "state",
+   "ids": [
+    "sewr.core.views.plugin-page.nothing_to_show",
+    "sewr.core.views.plugin-page.nothing_to_chart",
+    "sewr.core.views.plugin-page.nothing_kept_yet",
+    "sewr.core.views.plugin-page.nothing_matches"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (declaration name); core/src/views/plugin-page.ts:42-44,1344"
+  },
+  {
+   "pattern": "a property whose name ends in `Error` → error (existing, views-system)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.views.plugin-upload.can_t_tell_what_the"
+   ],
+   "where": "existing (views-system); core/src/views/plugin-upload.ts:297 (infoError)"
+  }
+ ],
+ "words": [
+  {
+   "word": "owut, owut-sewr, owut -a / -r / -S, attendedsysupgrade (/etc/config/attendedsysupgrade), Attended Sysupgrade (LuCI's), start-stop-daemon, sutype",
+   "class": "keep",
+   "ids": [
+    "sewr.core.views.firmware-owut.add_configured",
+    "sewr.core.views.firmware-owut.explain.add_help",
+    "sewr.core.views.firmware-owut.owut_isn_t_on_the"
+   ]
+  },
+  {
+   "word": "cron, crond, busybox crond, crontab, @reboot, PATH, MAILTO, % and # (in a command), /etc/crontabs/{user}, /bin/sh, > /tmp/x.log 2>&1, cron syntax (*, 1-5, */15, 1,15)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.views.cron.cron_rules",
+    "sewr.core.views.cron.explain.cron_command_help",
+    "sewr.core.views.cron.explain.cron_steps_help"
+   ]
+  },
+  {
+   "word": "init scripts: /etc/init.d, /etc/init.d/done, /etc/rc.d, /etc/rc.local, START= / STOP=, S## / K##, 'exit 0'",
+   "class": "keep",
+   "ids": [
+    "sewr.core.views.services.explain.startup_note",
+    "sewr.core.views.services.explain.script_order_editable_note",
+    "sewr.core.views.services.rc_local_exit"
+   ]
+  },
+  {
+   "word": "netifd, procd, ping, traceroute, nslookup, ARP, VRF, inet fw4, nft, mtd{index}, /proc/mtd, /usr/share/sewr/ext.d, sewr-ext (list, get), sewr-diag, private-sewr-watch-hosts, sewr-packages",
+   "class": "keep",
+   "ids": [
+    "sewr.core.views.routing.explain.live_routes_note",
+    "sewr.core.views.diagnostics.no_diag_tools",
+    "sewr.core.views.ext-list.no_definitions_unsafe"
+   ]
+  },
+  {
+   "word": "units and samples: MB, MHz, GHz, dBm, Mbit/s, KiB; openwrt.org, 2001:db8::1, 192.168.1.10 (diagPlaceholder's samples)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.views.firmware-owut.option_rootfs",
+    "sewr.core.views.scan.explain.networks_on_each_20_mhz",
+    "sewr.core.views.diagnostics.target_example_or"
+   ]
+  },
+  {
+   "word": "task; schedule; preset",
+   "class": "term",
+   "meaning": "a task is one crontab line cron runs on its schedule (switched off = commented out); a preset fills the five schedule fields. Not a \"job\" (apk/owut runs) nor a \"service\"",
+   "ids": [
+    "sewr.core.views.cron.cron_words.new_task",
+    "sewr.core.views.cron.task_switched_off",
+    "sewr.core.views.cron.cron_words.preset"
+   ]
+  },
+  {
+   "word": "start order / stop order; enabled (starts at boot); the package's new script (held)",
+   "class": "term",
+   "meaning": "an init script's START=/STOP= numbers (lowest first); enabled = linked in /etc/rc.d; a held script is a package's new version (-opkg/apk-new) not yet in use",
+   "ids": [
+    "sewr.core.views.services.order_words.start",
+    "sewr.core.views.services.starts_at_boot_order",
+    "sewr.core.views.services.held_script"
+   ]
+  },
+  {
+   "word": "include (a custom rule's file); stage the new file; check with fw4",
+   "class": "term",
+   "meaning": "adds to custom rules / include: the editor writes a new file and points the include at it (staged), so the rollback names the old one; the check builds fw4's ruleset with it and has nft test it",
+   "ids": [
+    "sewr.core.views.firewall-include.include_words.stage",
+    "sewr.core.views.firewall-include.risk",
+    "sewr.core.views.firewall-include.check_passed"
+   ]
+  },
+  {
+   "word": "addition; definition; page (a package's)",
+   "class": "term",
+   "meaning": "sewr-ext: a definition is one ext.d file; an addition is what it contributes to a screen (a column, a button, a card) and a page one in the menu. Not \"extension\" or \"plugin\" in the UI",
+   "ids": [
+    "sewr.core.views.ext-list.an_addition_isn_t_shown",
+    "sewr.core.views.ext-list.from_usr_share_sewr_ext",
+    "sewr.core.views.ext-list.no_definitions_unsafe"
+   ]
+  },
+  {
+   "word": "live state; routes now",
+   "class": "term",
+   "meaning": "what netifd/the kernel has running now, as opposed to the settings (config); \"not applied yet\" is the gap between them",
+   "ids": [
+    "sewr.core.views.interfaces.no_live_state",
+    "sewr.core.views.interfaces.live_state_not_shown",
+    "sewr.core.views.routing.live_routes_title"
+   ]
+  },
+  {
+   "word": "neighbour; neighbour table; (router)",
+   "class": "term",
+   "meaning": "a device the router talked to directly (ARP for IPv4, NDP for IPv6) with its NUD state words (reachable, stale, delay, probe, failed, incomplete, permanent: the kernel's)",
+   "ids": [
+    "sewr.core.views.routing.explain.the_devices_the_router_has",
+    "sewr.core.views.routing.neighbour_state_words",
+    "sewr.core.views.routing.not_shown_the_neighbour_table"
+   ]
+  },
+  {
+   "word": "routing table; rule (policy routing); main / local",
+   "class": "term",
+   "meaning": "the kernel's route tables; a rule picks the table a packet looks up by priority. main and local are the kernel's table names (keep)",
+   "ids": [
+    "sewr.core.views.routing.explain.which_table_a_packet_looks",
+    "sewr.core.views.routing.ipv4_s_tables_besides_main",
+    "sewr.core.views.routing.rule"
+   ]
+  },
+  {
+   "word": "problem / warning (Health); finding; Stage fix",
+   "class": "term",
+   "meaning": "Health's two severities (problem worse); a fix is staged like any change and applied from the bar. \"Warning\" here is a severity label, not the warning kind",
+   "ids": [
+    "sewr.core.views.health-page.problem",
+    "sewr.core.views.health-page.warning",
+    "sewr.core.views.health-page.stage_fix"
+   ]
+  },
+  {
+   "word": "root size",
+   "class": "term",
+   "meaning": "owut -S: the root filesystem partition size in MB of an x86/EFI-style image; changing it rewrites the partition table",
+   "ids": [
+    "sewr.core.views.firmware-owut.option_rootfs",
+    "sewr.core.views.firmware-owut.rootfs_note",
+    "sewr.core.views.firmware-owut.rootfs_no"
+   ]
+  },
+  {
+   "word": "sysupgrade server",
+   "class": "term",
+   "meaning": "OpenWrt's ASU service that builds a custom image with the installed packages (what owut asks)",
+   "ids": [
+    "sewr.core.views.firmware-owut.explain.owut_intro_built",
+    "sewr.core.views.firmware-owut.rootfs_max",
+    "sewr.core.views.firmware-owut.explain.rootfs_help"
+   ]
+  },
+  {
+   "word": "fill; Set / Kept as they were",
+   "class": "term",
+   "meaning": "a package button's reply that writes values into the form (unsaved, nothing staged until Save); its outcome lines",
+   "ids": [
+    "sewr.core.views.proto-actions.set",
+    "sewr.core.views.plugin-page.the_form_isn_t_loaded",
+    "sewr.core.views.panels.nothing_was_taken_from_it"
+   ]
+  },
+  {
+   "word": "raw flash; partition (mtd)",
+   "class": "term",
+   "meaning": "a flash partition /proc/mtd lists, downloaded whole as LuCI's \"Save mtdblock contents\"; read only",
+   "ids": [
+    "sewr.core.views.backup-flash.title",
+    "sewr.core.views.backup-flash.leave",
+    "sewr.core.views.backup-flash.download_partition"
+   ]
+  },
+  {
+   "word": "keep (another session's apply); offered",
+   "class": "term",
+   "meaning": "adds to confirm: this session confirming an apply another session made, so the rollback doesn't undo it",
+   "ids": [
+    "sewr.core.views.changes.offered",
+    "sewr.core.views.changes.keeping_the_changes_applied",
+    "sewr.core.views.changes.other_changes_from_another"
+   ]
+  }
+ ],
+ "notes": [
+  "The Field.note → warning rule (firewall batch) reads any property `note`; in this batch several `note`s are states or asides: StatusView.note (interfaces.state_not_shown, no_state_for_it_now), zoneForwardings' note (firewall.once_this_zone_is_saved), BandUse.note (scan: sentences(aside, this_radio_is_on)), plugin-page's { note: SAID_ABOVE() } and the table's note (ROW_CALLS_PAST), and the routing view's explain notes (routing.ts:128,136,143, already aside()-wrapped, which would then trip \"an aside in a protected place\"). The rule should be limited to Field.note (e.g. by the object's type, or only in core/src/*.ts field defs), else protect() must win everywhere.",
+  "Other name rules that would misfire here: the firewall batch's check* → error would take IncludeEditor.checkView (ten states); admin-system's property `check` → error would take INCLUDE_WORDS.check (\"Check with fw4\", a button) and UPLOAD_BLOCK_WORDS.checkEarlier/checkAgain if read as check*; the views-system `bad: true` → error tone rule would take fileNote's refused_path/refused_unreadable, which the web draws data-state=warn. STATE_PROPS' `checking` took INCLUDE_WORDS.checking, a busy button label (listed as rekind-protected to text).",
+  "The `ask` shape rule doesn't reach a `label` given as a shorthand of a variable (backup-packages.install_label, package-install.install_label) or a label passed to a helper that builds the question (services.ts question(label, …)): proposed protect(confirm).",
+  "Results that both succeed and warn: cron.cron_didn_t_restart_so carries {done} (another message) as a param; the split proposed drops the param and joins the two with sentences().",
+  "Sentences split mid-way over two ids (a translator can't reorder them): clients.explain.each_client_s_signal_at + kept_here_only_until_you, graphs.explain.every_s_while_the_page + kept_in_until_you_sign, routing.explain.the_devices_the_router_has + names_from_the_dhcp_leases (all three joined by a template literal inside one aside), and routing.not_shown_the_neighbour_table / static_routes_are_set_on with English ends (listed as a leak). They should be one message each with params.",
+  "The changes bar (applyMessage) draws its parts plainly, so its kind comes only from a rule; proposed state for the line, warning only where the point is a risk (stopped_working, rolls_back_itself, kept_if_restarted). The rubric says a rollback is a warning: if the owner reads every \"puts the old settings back in {seconds}\" as one, the countdown lines (check_then_keep, no_answer_yet, checking_*, offered, keeping_*) move to warning too; both are protected.",
+  "Place against wording (place kept, per the rubric): backup-packages.too_many is a refusal said as the question's `ask` (kept confirm, not listed); earlier-upload.upload_cancelled and backup-flash.stopped are states shown in the error slot; plugin-page.file_changed is a warning shown with error: true; changes.apply_held is a refusal drawn data-state=warn; every sessionEndedText and RESTORED/RESET_SIGN_IN lands in the sign-in page's data-state=warn notice, which may be the wrong slot for \"Your session ended.\"",
+  "FormNote (core/src/views/form.ts:46) says a note without `notice` is \"an aside\", but nothing wraps it in a kind: wireless.no_radio_answered is such a note and holds a caveat, so it was proposed state rather than explain.",
+  "Not listed (kept text, judged fine): column heads, row values and summaries (interfaces Up/Down/Starting, services running/stopped/disabled, routing directly/unreachable, neighbour states, overview facts, health-count counts), busy button labels (Staging…, Removing…, Scanning…, Installing…/Simulating…, Forgetting…, Uploading… {percent}%), fragments built into protected messages outside their params (ext-list reasons, interfaces.its_name, plugin-upload.too_big, firmware-owut.another_release in params), choice labels (cron presets and user labels), and backup-packages' intro and tick explanations (intro_head, one_ticked, added_ticked, none_added: they state what the list has and what's ticked, so text or state; never hidden either way).",
+  "No comparison of a translated text against English was found near these places; ext-list.ts:217-218 compares English titles to English titles on purpose (reserved: built-ins' `english`)."
+ ]
+}

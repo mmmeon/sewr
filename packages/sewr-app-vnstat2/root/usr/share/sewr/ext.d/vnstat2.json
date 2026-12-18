@@ -37,7 +37,7 @@
 		"forget": {
 			"label": { "text": "Remove history", "key": "vnstat2.remove_history" },
 			"call": { "object": "vnstat2-sewr", "method": "remove_interface", "params": { "interface": { "row": "name" } } },
-			"confirm": { "text": "Remove this interface's whole history from vnStat's database? It can't be undone. While the interface is monitored (below), vnStat counts it again from now.", "key": "vnstat2.remove_this_interfaces_whole_history_from" },
+			"confirm": [{ "text": "Remove this interface's whole history from vnStat's database?", "key": "vnstat2.remove_this_interfaces_whole_history" }, { "text": "It can't be undone.", "key": "vnstat2.it_cant_be_undone", "kind": "warning" }, { "text": "While the interface is monitored (below), vnStat counts it again from now.", "key": "vnstat2.while_the_interface_is_monitored" }],
 			"done": { "text": "Its history is removed.", "key": "vnstat2.its_history_is_removed" },
 			"refresh": ["totals", "hours", "days", "months"]
 		}
@@ -65,7 +65,7 @@
 						{ "source": "interface", "label": { "text": "This month", "key": "vnstat2.this_month" }, "field": "month_rx", "format": "bytes", "prefix": { "text": "↓", "key": "vnstat2.down" }, "sub": { "field": "month_tx", "format": "bytes", "prefix": { "text": "↑", "key": "vnstat2.up" } } }
 					],
 					"rowActions": ["forget"],
-					"empty": { "text": "No traffic recorded yet: choose the interfaces to monitor below. vnStat's service adds them when it starts (Startup page: vnstat), then saves its counts every 5 minutes.", "key": "vnstat2.no_traffic_recorded_yet_choose_the" }
+					"empty": [{ "text": "No traffic recorded yet.", "key": "vnstat2.no_traffic_recorded_yet" }, { "text": "Choose the interfaces to monitor below. vnStat's service adds them when it starts (Startup page: vnstat), then saves its counts every 5 minutes.", "key": "vnstat2.choose_the_interfaces_to_monitor", "kind": "advice" }]
 				},
 				{
 					"type": "chart",

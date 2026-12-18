@@ -22,7 +22,7 @@ import { t } from '../i18n.ts';
 import { PageActions, type PageOn } from '../page-actions.ts';
 import type { Ubus } from '../client.ts';
 import { errorText } from '../errors.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 export const INCLUDE_WORDS = {
@@ -31,20 +31,20 @@ export const INCLUDE_WORDS = {
 	get lines() { return t('sewr.core.views.firewall-include.include_words.lines', 'Lines'); },
 	get newFile() { return t('sewr.core.views.firewall-include.include_words.new_file', 'A new file'); },
 	get check() { return t('sewr.core.views.firewall-include.include_words.check', 'Check with fw4'); },
-	get checking() { return t('sewr.core.views.firewall-include.include_words.checking', 'Checking…'); },
+	get checkingLabel() { return t('sewr.core.views.firewall-include.include_words.checking', 'Checking…'); },
 	get stage() { return t('sewr.core.views.firewall-include.include_words.stage', 'Stage the new file'); },
 	get stageAsk() { return t('sewr.core.views.firewall-include.include_words.stage_ask', 'Stage the new file…'); },
 	get staging() { return t('sewr.core.views.firewall-include.include_words.staging', 'Staging…'); },
 	get undo() { return t('sewr.core.views.firewall-include.include_words.undo', 'Undo these changes'); },
 	get close() { return t('sewr.core.views.firewall-include.include_words.close', 'Close the editor'); },
-	get noCheck() { return t('sewr.core.views.firewall-include.include_words.no_check', 'fw4\'s check of a file as edited needs a login that may change settings (nft reads what the file includes, as root).'); },
-	get unsaved() { return t('sewr.core.views.firewall-include.include_words.unsaved', 'Changed here, not staged yet: stage the new file to keep it.'); },
+	get noCheck() { return protect('state', t('sewr.core.views.firewall-include.include_words.no_check', 'fw4\'s check of a file as edited needs a login that may change settings (nft reads what the file includes, as root).')); },
+	get unsaved() { return protect('warning', t('sewr.core.views.firewall-include.include_words.unsaved', 'Changed here, not staged yet: stage the new file to keep it.')); },
 };
 
 // what the file is for, by the row's type, position and chain
 export function includeIntro(r: RowView): string {
 	if (text(r.values.type) !== 'nftables')
-		return sentences(aside('explain', t('sewr.core.views.firewall-include.explain.intro_script', 'A shell script, run as root after every firewall start (only while it\'s marked as written for fw4).')), t('sewr.core.views.firewall-include.script_unchecked', 'fw4\'s check doesn\'t cover it: nothing checks a script.'));
+		return sentences(aside('explain', t('sewr.core.views.firewall-include.explain.intro_script', 'A shell script, run as root after every firewall start (only while it\'s marked as written for fw4).')), protect('warning', t('sewr.core.views.firewall-include.script_unchecked', 'fw4\'s check doesn\'t cover it: nothing checks a script.')));
 	return aside('explain', t('sewr.core.views.firewall-include.explain.intro_nft', '{position, select, ruleset_prepend {nftables tables of its own, loaded before fw4\'s table.} ruleset_append {nftables tables of its own, loaded after fw4\'s table.} table_prepend {nftables sets and chains in fw4\'s table (inet fw4), before its own chains.} chain_prepend {nftables rules at the start of fw4\'s chain {chain}, before its own rules.} chain_append {nftables rules at the end of fw4\'s chain {chain}, after its own rules.} other {nftables sets and chains in fw4\'s table (inet fw4), after its own chains.}}',
 		{ position: includePosition(text(r.values.position)).replace('-', '_'), chain: text(r.values.chain) || '?' }));
 }
@@ -169,12 +169,12 @@ export class IncludeEditor extends PageActions<IncludeState> {
 
 	// what's said while the editor's row is gone and its text kept
 	rowGone = (form: FormState<FirewallContext>): string | undefined => (this.state.key && !this.row(form)
-		? t('sewr.core.views.firewall-include.row_gone', 'The include this text is for is gone (removed, or a reset dropped it): undo its removal to stage the text, or close the editor.') : undefined);
+		? protect('warning', t('sewr.core.views.firewall-include.row_gone', 'The include this text is for is gone (removed, or a reset dropped it): undo its removal to stage the text, or close the editor.')) : undefined);
 
 	pathDiffers = (form: FormState<FirewallContext>): string | undefined => {
 		const at = this.row(form);
 		return at && this.editing() && this.state.path !== undefined && pathOf(at.row) !== this.state.path
-			? t('sewr.core.views.firewall-include.path_differs', 'The include names another file now: this text is still from {path}. Stage it, or undo these changes to read the other file.', { path: this.state.path || '–' })
+			? protect('warning', t('sewr.core.views.firewall-include.path_differs', 'The include names another file now: this text is still from {path}. Stage it, or undo these changes to read the other file.', { path: this.state.path || '–' }))
 			: undefined;
 	};
 
@@ -197,10 +197,10 @@ export class IncludeEditor extends PageActions<IncludeState> {
 	fileNote = (): { text: string; bad: boolean } | undefined => {
 		const { file, path } = this.state;
 		if (!file) return undefined;
-		if (!path) return { text: t('sewr.core.views.firewall-include.no_path', 'This include names no file yet: the text staged here becomes its file.'), bad: false };
-		if (file.refused === 'path') return { text: t('sewr.core.views.firewall-include.refused_path', 'The router doesn\'t show {path} here (only files sewr wrote, those in /etc/nftables.d and those the applied config names). Text staged here replaces it.', { path }), bad: true };
-		if (file.refused === 'unreadable') return { text: t('sewr.core.views.firewall-include.refused_unreadable', 'The router doesn\'t show {path}: it isn\'t a file only root may change, or it\'s longer than {kib} KiB. Text staged here replaces it.', { path, kib: file.max / 1024 }), bad: true };
-		if (!file.exists) return { text: t('sewr.core.views.firewall-include.not_there', '{path} isn\'t there: fw4 skips this include until it is. Text staged here makes a file for it.', { path }), bad: false };
+		if (!path) return { text: protect('state', t('sewr.core.views.firewall-include.no_path', 'This include names no file yet: the text staged here becomes its file.')), bad: false };
+		if (file.refused === 'path') return { text: protect('warning', t('sewr.core.views.firewall-include.refused_path', 'The router doesn\'t show {path} here (only files sewr wrote, those in /etc/nftables.d and those the applied config names). Text staged here replaces it.', { path })), bad: true };
+		if (file.refused === 'unreadable') return { text: protect('warning', t('sewr.core.views.firewall-include.refused_unreadable', 'The router doesn\'t show {path}: it isn\'t a file only root may change, or it\'s longer than {kib} KiB. Text staged here replaces it.', { path, kib: file.max / 1024 })), bad: true };
+		if (!file.exists) return { text: protect('state', t('sewr.core.views.firewall-include.not_there', '{path} isn\'t there: fw4 skips this include until it is. Text staged here makes a file for it.', { path })), bad: false };
 		return undefined;
 	};
 
@@ -279,7 +279,9 @@ export class IncludeEditor extends PageActions<IncludeState> {
 			const path = await setIncludeText(this.ubus, form, at.row.key, out);
 			this.#loads++;
 			this.set({ path, file: { text: out, exists: true, max: this.state.file?.max ?? INCLUDE_MAX }, text: out });
-			result = { ok: true, text: t('sewr.core.views.firewall-include.staged', 'Written to a new file, now this include\'s file: save the page and apply. If the apply isn\'t confirmed in time, the rollback names the old file again.') };
+			result = { ok: true, text: sentences(
+				protect('state', t('sewr.core.views.firewall-include.staged_new_file', 'Written to a new file, now this include\'s file: save the page and apply.')),
+				protect('warning', t('sewr.core.views.firewall-include.staged_rollback', 'If the apply isn\'t confirmed in time, the rollback names the old file again.'))) };
 		}, e => (result = { ok: false, text: t('sewr.core.views.firewall-include.couldnt_stage', 'Couldn\'t stage it: {error}', { error: errorText(e) }) }, {}));
 		this.set({ busy: undefined, result });
 		return ok;

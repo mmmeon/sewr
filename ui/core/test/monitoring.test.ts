@@ -135,7 +135,7 @@ test('channel scan: bands with how busy each channel is, the radio\'s own; the n
 	const old = rows.find(x => x.ssid === 'old')!;
 	assert.equal(old.cells.network, 'old · Ad-Hoc');
 	assert.equal(rows.find(x => x.ssid === 'wide')!.cells.channel, '100 · 5 GHz, 160 MHz');
-	assert.match(scanNote(TERMINAL_CLIENT), /done: sewr, LuCI/);
+	assert.match(scanNote(TERMINAL_CLIENT), /nothing else: sewr, LuCI/);
 });
 
 // --- what the review found

@@ -85,7 +85,7 @@
 					"type": "actions",
 					"title": { "text": "All services", "key": "ddns.all_services" },
 					"actions": ["start", "restart", "stop"],
-					"note": { "text": "Restart the services after applying changed settings, for running services to use them.", "key": "ddns.restart_the_services_after_applying_changed" }
+					"note": { "text": "Restart the services after applying changed settings, for running services to use them.", "key": "ddns.restart_the_services_after_applying_changed", "kind": "advice" }
 				},
 				{
 					"type": "table",
@@ -101,7 +101,7 @@
 				},
 				{
 					"type": "text",
-					"text": { "text": "Each service shows its registered address, whether it runs and its last update. Reload restarts it with its applied settings.", "key": "ddns.each_service_shows_its_registered_address" }
+					"text": { "text": "Each service shows its registered address, whether it runs and its last update. Reload restarts it with its applied settings.", "key": "ddns.each_service_shows_its_registered_address", "kind": "explain" }
 				},
 				{ "type": "form" }
 			],
@@ -164,7 +164,7 @@
 								"choicesFrom": { "source": "interfaces", "value": "interface" },
 								"help": { "text": "The network whose coming up starts this service. With a network as the address source, keep it the same as the network above (LuCI sets it so).", "key": "ddns.the_network_whose_coming_up_starts" } },
 							{ "option": "check_interval", "label": { "text": "Check every", "key": "ddns.check_every" }, "type": "number", "min": 1, "max": 100000, "placeholder": "10",
-								"help": { "text": "At least 5 minutes in all.", "key": "ddns.at_least_5_minutes_in_all" } },
+								"help": { "text": "At least 5 minutes in all.", "key": "ddns.at_least_5_minutes_in_all", "kind": "hint" } },
 							{ "option": "check_unit", "label": { "text": "Check unit", "key": "ddns.check_unit" }, "type": "select", "default": "minutes", "choices": [["seconds", { "text": "seconds", "key": "ddns.seconds" }], ["minutes", { "text": "minutes", "key": "ddns.minutes" }], ["hours", { "text": "hours", "key": "ddns.hours" }]] },
 							{ "option": "force_interval", "label": { "text": "Force update every", "key": "ddns.force_update_every" }, "type": "number", "min": 0, "max": 100000, "placeholder": "72",
 								"help": { "text": "Sent even when the address hasn't changed, so the provider doesn't expire the name. At least the check interval; 0: update once and stop.", "key": "ddns.sent_even_when_the_address_hasnt" } },

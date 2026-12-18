@@ -3,7 +3,7 @@
 // ↑/↓ choose, Enter opens (a setting's page with its focus: the form's
 // cursor goes to it), Escape goes back.
 
-import { aside, buildIndex, search, type SearchAccess, type SearchEntry, searchForms, type SearchPage, t } from '@sewr/core';
+import { aside, buildIndex, search, type SearchAccess, type SearchEntry, searchForms, type SearchPage, protect, t } from '@sewr/core';
 import { useInput } from 'ink';
 import { useMemo, useState } from 'react';
 import { blocks, CursorList, type Line } from './cursor.tsx';
@@ -48,7 +48,7 @@ export function SearchMenu({ pages, may, width, height, onGo, onClose }: {
 	return (
 		<CursorList lines={lines} cursor={cursor} last={at === results.length - 1} width={width} height={height}
 			before={blocks([<Text> </Text>, <Text wrap="truncate"><Text bold>{`${t('sewr.core.common.search_prompt', 'Search')} `}</Text>{q}<Text inverse> </Text></Text>,
-				...(q.trim() && !results.length ? [{ text: t('sewr.core.common.nothing_found', 'Nothing found.'), dim: true }] : [])], width, 'b')}
+				...(q.trim() && !results.length ? [{ text: protect('state', t('sewr.core.common.nothing_found', 'Nothing found.')), dim: true }] : [])], width, 'b')}
 			after={blocks([
 				<Text dimColor wrap="truncate">{tidyKeys(`${aside('hint', t('sewr.tui.search.hint.type_to_search', 'type to search'))}${SEP}${keyHint(`${G.up}/${G.down}`, t('sewr.tui.keys.hint.choose', 'choose'))}${SEP}${keyHint('enter', t('sewr.tui.keys.hint.open', 'open'))}${SEP}${keyHint('esc', t('sewr.tui.keys.hint.back', 'back'))}`)}</Text>,
 			], width, 'a')} />

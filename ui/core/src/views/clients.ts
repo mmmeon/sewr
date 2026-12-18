@@ -9,17 +9,17 @@ import { type Chart, chartGap } from '../chart-stats.ts';
 import { RollingWindow, Slots } from '../monitor.ts';
 import type { Station } from '../wifi.ts';
 import { type Column, mapSection, NONE, type SignalReading, signalView, statsText, type ViewRow } from './common.ts';
-import { NO_SSID } from './overview.ts';
-import { perLocale, t } from '../i18n.ts';
+import { SSID_MISSING } from './overview.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { fixed } from '../intl.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 export const CLIENTS_POLL_MS = 5000;
 
 export type ClientColumn = 'client' | 'network' | 'signal' | 'rate' | 'traffic' | 'connected';
 
-export const clientColumns: Column<ClientColumn>[] = perLocale((): Column<ClientColumn>[] => ([
+export const clientColumns: Column<ClientColumn>[] = perLocaleList((): Column<ClientColumn>[] => ([
 	{ key: 'client', header: t('sewr.core.views.clients.client_column', 'Client') },
 	{ key: 'network', header: t('sewr.core.common.wifi_network', 'Network') },
 	{ key: 'signal', header: t('sewr.core.common.signal', 'Signal') },
@@ -40,7 +40,7 @@ export interface ClientRow extends ViewRow<ClientColumn> {
 	address?: string; // shown under the name, if it's another one
 	mac?: string;     // shown under the name, if it's another one
 	fullMac: string;  // its MAC, shown or not
-	ssid?: string;    // undefined: none (NO_SSID)
+	ssid?: string;    // undefined: none (SSID_MISSING)
 	band?: string;
 	signal?: SignalReading;
 	rate: string;
@@ -64,7 +64,7 @@ export function clientRows(items: Station[]): ClientRow[] {
 			key: `${s.ifname}/${s.mac}`, fullMac: s.mac, name, nameIsMac: !named, address, mac: named ? s.mac : undefined, ssid: s.ssid || undefined, band, signal, rate, traffic, connected,
 			cells: {
 				client: [name, address, named ? s.mac : undefined].filter(Boolean).join(' · '),
-				network: `${s.ssid || NO_SSID()}${band ? ` · ${band}` : ''}`,
+				network: `${s.ssid || SSID_MISSING()}${band ? ` · ${band}` : ''}`,
 				signal: signal?.text ?? NONE,
 				rate,
 				traffic: traffic ?? NONE,
@@ -140,8 +140,8 @@ export class SignalHistory {
 		return {
 			series, end: win.last!, span: SIGNAL_SPAN_S, domain: [lo, hi], format: formatDbm, gap: chartGap(this.#pollMs),
 			note: sentences(
-				aside('explain', `${t('sewr.core.views.clients.explain.each_client_s_signal_at', 'Each client\'s signal at the router, from these polls (every {seconds} s while they\'re shown), the last {minutes} minutes;', { seconds: this.#pollMs / 1000, minutes: SIGNAL_SPAN_S / 60 })} ${t('sewr.core.views.clients.explain.kept_here_only_until_you', 'kept here only, until you leave.')}`),
-				more > 0 ? t('sewr.core.views.clients.more_clients_not_charted_eight', '{more} more clients not charted (eight at most).', { more }) : '',
+				aside('explain', t('sewr.core.views.clients.explain.signal_chart_note', 'Each client\'s signal at the router, from these polls (every {seconds} s while they\'re shown), the last {minutes} minutes; kept here only, until you leave.', { seconds: this.#pollMs / 1000, minutes: SIGNAL_SPAN_S / 60 })),
+				more > 0 ? protect('state', t('sewr.core.views.clients.more_clients_not_charted_eight', '{more} more clients not charted (eight at most).', { more })) : '',
 			),
 		};
 	}

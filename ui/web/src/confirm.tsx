@@ -44,7 +44,7 @@ export function ConfirmBox({ label, strong, hint, cancelRef, onCancel, onConfirm
 			{children}
 			<div class="actions">
 				{hint && <span class="muted" role="status">{t('sewr.web.confirm.click_again', 'Click again to confirm')}</span>}
-				<button ref={cancelRef} type="button" class="secondary" onClick={onCancel}>{t('sewr.core.common.cancel', 'Cancel')}</button>
+				<button ref={cancelRef} type="button" class="secondary" onClick={onCancel}>{t('sewr.web.confirm.cancel', 'Cancel')}</button>
 				<button type="button" class={danger ? 'danger' : undefined} disabled={disabled} onClick={onConfirm}>{confirm}</button>
 			</div>
 		</div>

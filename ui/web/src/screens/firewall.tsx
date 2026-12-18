@@ -51,7 +51,7 @@ export default function FirewallScreen(props: ScreenProps) {
 				below: editor.state.key === r.key
 					? fileEditor(r)
 					: !r.removed && <div class="actions">
-						<button type="button" class="secondary" data-include-edit={r.key} disabled={!view.loaded || editing || !!es.busy}
+						<button type="button" class="secondary" data-include-edit={r.key} disabled={!view.loaded || !!view.stale || editing || !!es.busy}
 							onClick={() => void editor.open(form, r.key)}>{INCLUDE_WORDS.edit}</button>
 					</div>,
 				open: editor.state.key === r.key || undefined,
@@ -74,7 +74,7 @@ export default function FirewallScreen(props: ScreenProps) {
 					parts={parts} only={[...FIREWALL_TABS.find(tv => tv.id === tab)!.sections]} />
 				{/* (its row gone with the text edited: kept here, said) */}
 				{tab === 'custom' && es.key && view.loaded && !editor.row(form) && fileEditor()}
-				<p class="muted small">{FIREWALL_LEFT_TO_LUCI()}</p>
+				{FIREWALL_LEFT_TO_LUCI() && <p class="muted small">{FIREWALL_LEFT_TO_LUCI()}</p>}
 			</div>
 		</main>
 	);
@@ -149,7 +149,7 @@ function IncludeFileEditor({ e, form, row, editable, canCheck }: { e: IncludeEdi
 				</>}
 			<div class="actions">
 				{loaded && canCheck && c.state !== 'script' && <button type="button" class="secondary" disabled={busy || !!error}
-					onClick={() => (confirm.cancel(), void e.check(form))}>{s.busy === 'check' ? INCLUDE_WORDS.checking : INCLUDE_WORDS.check}</button>}
+					onClick={() => (confirm.cancel(), void e.check(form))}>{s.busy === 'check' ? INCLUDE_WORDS.checkingLabel : INCLUDE_WORDS.check}</button>}
 				{loaded && editable && <>
 					<button type="button" class="secondary" disabled={busy || !e.editing()} onClick={() => (confirm.cancel(), e.undo())}>{INCLUDE_WORDS.undo}</button>
 					<button type="button" disabled={busy || !e.editing() || !q} aria-expanded={confirm.asking === 'stage'} onClick={ev => {

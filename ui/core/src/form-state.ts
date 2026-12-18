@@ -12,6 +12,10 @@
 // way), its revert, its apply (see carry). After any other change the
 // edits are dropped and the page says so: UCI's names for anonymous
 // sections can't tell which entry an edit was for any more.
+//
+// With a cache slot (page-cache.ts) a form opened again starts from the
+// sections its last load kept, stale: no edits and no Save until its own
+// load is in, which is taken as its first.
 
 import type { Changes } from './changes.ts';
 import type { StagedSnapshots } from './snapshot.ts';
@@ -24,6 +28,8 @@ import {
 import { markSecret } from './change-text.ts';
 import { errorText } from './errors.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
+import { cached, type CacheSlot, keep } from './page-cache.ts';
 
 export interface RowView {
 	key: string;
@@ -54,12 +60,24 @@ export interface FormView {
 	// the config changed on the router since this session last saved
 	// changes to it: they may apply to other entries now (see snapshot.ts)
 	risk?: 'changed' | 'unchecked';
+	// the sections are this session's copy from an earlier visit
+	// (page-cache.ts) until the form's own load is in: no edits, no Save
+	stale?: boolean;
 }
 
 export interface FormStateOptions {
 	changes?: Changes;      // refreshed after staging, so the bar shows them
 	onExpired?: () => void; // the session is gone (re-login)
 	snapshots?: StagedSnapshots; // what the staged changes were made against
+	cache?: CacheSlot;      // starts from the sections kept there (stale), and keeps each load's
+}
+
+// what a form keeps in the cache: a load's sections and context, as read
+// through def
+interface KeptForm<C> {
+	def: FormDef<C>;
+	loaded: LoadedSection[];
+	context?: C;
 }
 
 export class FormState<C = unknown> extends Store<FormView> {
@@ -82,7 +100,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 	#base?: RawSection[];             // the form's sections as committed, if known (loaded with nothing staged)
 	#adds = new Map<string, string>(); // a new row's section, by key, from a Save of this form that stopped part way
 	#adding?: string;                 // the row a Save was adding when it stopped (its answer lost?)
-	#extra: Pick<FormView, 'saving' | 'loadError' | 'saveError' | 'notice' | 'risk'> = { saving: false };
+	#extra: Pick<FormView, 'saving' | 'loadError' | 'saveError' | 'notice' | 'risk' | 'stale'> = { saving: false };
 	// what the router worked out for a derived field (by option and the
 	// value it's from): its value, or why not (undefined: asked)
 	#derived = new Map<string, { value?: string; error?: string }>();
@@ -99,6 +117,14 @@ export class FormState<C = unknown> extends Store<FormView> {
 		this.#def = def;
 		this.#opts = opts;
 		markSecrets(def);
+		const kept = cached<KeptForm<C>>(opts.cache);
+		if (kept) {
+			this.#loaded = kept.def === def ? kept.loaded : reread(def, kept.loaded);
+			this.#context = kept.context;
+			this.#rows = editRows(this.#loaded);
+			this.#extra.stale = true;
+			this.#update();
+		}
 		this.setState(this.#make(), false);
 	}
 
@@ -199,7 +225,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 		const asking = this.#generating.size > 0; // (else no key to make for each field)
 		for (const f of fields) {
 			const at = asking ? `${i}.${r.key}.${f.option}` : '';
-			if (asking && this.#generating.has(at)) hints = { ...hints, [f.option]: this.#generating.get(at) ?? t('sewr.core.common.asking_router', 'Asking the router…') };
+			if (asking && this.#generating.has(at)) hints = { ...hints, [f.option]: this.#generating.get(at) ?? protect('state', t('sewr.core.common.asking_router', 'Asking the router…')) };
 			if (!f.derive) continue;
 			const d = this.#derived.get(deriveKey(f.option, r.values[f.derive.from]));
 			values = { ...values, [f.option]: d?.value ?? '' };
@@ -252,7 +278,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 		const r = this.#rows[i]?.[row];
 		const s = this.def.sections[i];
 		const g = r && rowFields(s, r.values).find(f => f.option === option)?.generate;
-		if (!r || !g) return;
+		if (!r || !g || this.#extra.stale) return;
 		if ('value' in g) {
 			this.change(i, option, g.value(), row);
 			return;
@@ -302,6 +328,8 @@ export class FormState<C = unknown> extends Store<FormView> {
 		this.#changes = formChanges(this.def, this.#loaded, this.#rows, this.#context);
 		this.#checks = checkForm(this.def, this.#loaded, this.#rows, this.#context, this.#changes);
 		if (this.#next && this.#adopt()) return;
+		// (nothing asked of the router for a cached copy: its load asks)
+		if (this.#extra.stale) return;
 		this.#derive();
 	}
 
@@ -332,6 +360,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 	async #load(): Promise<boolean> {
 		const n = ++this.#loads;
 		const def = this.def;
+		const at = this.#uci.ubus.sid;
 		let loaded: LoadedSection[], context: C | undefined, staged: UciChange[];
 		try {
 			// the context is only for checks and choices: without it they do
@@ -370,7 +399,9 @@ export class FormState<C = unknown> extends Store<FormView> {
 			if (n !== this.#loads) return false;
 		}
 
-		const before = this.#loaded, was = this.#staged;
+		keep(this.#opts.cache, at, { def: this.def, loaded, context } satisfies KeptForm<C>);
+		// (a cached copy is no load of this form's: this is its first)
+		const before = this.#extra.stale ? undefined : this.#loaded, was = this.#staged;
 		const { how, grew } = before ? this.#explained(before, was, staged, loaded) : { how: undefined, grew: false };
 		let notice: string | undefined;
 		// a Save of this form whose add may have happened, answer lost: any
@@ -386,11 +417,11 @@ export class FormState<C = unknown> extends Store<FormView> {
 			: undefined;
 		if (carried) {
 			this.#rows = carried.rows;
-			if (carried.lost.length) notice = t('sewr.core.form-state.your_edit_of_couldn_t', 'Your edit of {fields} couldn\'t be kept: the entry is gone. Check before saving.', { fields: carried.lost.join(', ') });
+			if (carried.lost.length) notice = protect('warning', t('sewr.core.form-state.your_edit_of_couldn_t', 'Your edit of {fields} couldn\'t be kept: the entry is gone. Check before saving.', { fields: carried.lost.join(', ') }));
 		} else {
 			if (before && this.#dirty()) {
 				const titles = editedTitles(this.def, before, this.#rows).join(', ');
-				notice = t('sewr.core.form-state.your_unsaved_edits_were_discarded', '{why, select, foreign {These settings were changed on the router (by someone else or another tab).} unsure {Saving stopped part way and it isn\'t certain what it staged.} other {After the apply, entries can\'t be told apart any more.}} Your unsaved edits were discarded — check the form and make them again: {titles}.', { why: how === 'foreign' ? 'foreign' : unsure ? 'unsure' : 'apply', titles });
+				notice = protect('warning', t('sewr.core.form-state.your_unsaved_edits_were_discarded', '{why, select, foreign {These settings were changed on the router (by someone else or another tab).} unsure {Saving stopped part way and it isn\'t certain what it staged.} other {After the apply, entries can\'t be told apart any more.}} Your unsaved edits were discarded — check the form and make them again: {titles}.', { why: how === 'foreign' ? 'foreign' : unsure ? 'unsure' : 'apply', titles }));
 			}
 			this.#rows = editRows(loaded);
 			this.#touched = new Set();
@@ -404,6 +435,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 		this.#loaded = loaded;
 		this.#context = context;
 		this.#staged = staged;
+		this.#extra.stale = undefined;
 		this.#update();
 		this.#emit({ loadError: undefined, saveError: undefined, notice, risk });
 		if (carried && this.def.onCarried) {
@@ -446,7 +478,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 
 	change(i: number, option: string, value: UciValue, row = 0): void {
 		const r = this.#rows[i]?.[row];
-		if (!r) return;
+		if (!r || this.#extra.stale) return;
 		// a generate's failure is said until the field changes
 		const at = `${i}.${r.key}.${option}`;
 		if (this.#generating.get(at) !== undefined) this.#generating.delete(at);
@@ -502,7 +534,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 	// Returns its position.
 	add(i: number, values: FormValues = {}): number {
 		const s = this.def.sections[i];
-		if (!this.#loaded || !isRepeated(s) || !s.add || this.#loaded[i]?.missing || s.add.note?.(this.#context)) return -1;
+		if (!this.#loaded || this.#extra.stale || !isRepeated(s) || !s.add || this.#loaded[i]?.missing || s.add.note?.(this.#context)) return -1;
 		const start = s.add.values;
 		const given = { ...(typeof start === 'function' ? start(this.#context) : start), ...values };
 		const row: EditRow = {
@@ -533,14 +565,14 @@ export class FormState<C = unknown> extends Store<FormView> {
 	// takes it back until then)
 	remove(i: number, row: number): void {
 		const r = this.#rows[i]?.[row];
-		if (!r || this.#hooked(i, 'onRemove', row)) return;
+		if (!r || this.#extra.stale || this.#hooked(i, 'onRemove', row)) return;
 		this.#edit(i, rows => (r.name === undefined ? rows.filter((_, j) => j !== row)
 			: rows.map((x, j) => (j === row ? { ...x, removed: true } : x))));
 		this.#emit({ saveError: undefined });
 	}
 
 	restore(i: number, row: number): void {
-		if (!this.#rows[i]?.[row]?.removed || this.#hooked(i, 'onRestore', row)) return;
+		if (!this.#rows[i]?.[row]?.removed || this.#extra.stale || this.#hooked(i, 'onRestore', row)) return;
 		this.#edit(i, rows => rows.map((x, j) => (j === row ? { ...x, removed: false } : x)));
 		this.#emit({ saveError: undefined });
 	}
@@ -548,7 +580,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 	// swaps a row with the one by up (-1) or down (+1)
 	move(i: number, row: number, by: -1 | 1): void {
 		const rows = this.#rows[i];
-		if (!rows?.[row]) return;
+		if (!rows?.[row] || this.#extra.stale) return;
 		let other = row + by;
 		// rows shown in a parent's row move among that parent's
 		const s = this.def.sections[i];
@@ -582,7 +614,7 @@ export class FormState<C = unknown> extends Store<FormView> {
 	// first (question()), asked must be its token: else nothing is staged,
 	// and that's said.
 	async save(asked?: string): Promise<boolean> {
-		if (!this.#loaded || this.#extra.saving) return false;
+		if (!this.#loaded || this.#extra.saving || this.#extra.stale) return false;
 		this.#showAll = true;
 		if (!this.#make().valid) {
 			this.#emit({ saveError: t('sewr.core.form-state.some_values_aren_t_valid', 'Some values aren\'t valid; see the messages above.') });
@@ -624,8 +656,8 @@ export class FormState<C = unknown> extends Store<FormView> {
 					return;
 				}
 				error = e instanceof StaleError
-					? t('sewr.core.form-state.form_shows_them', '{error}. The form shows them now: check it and save again.', { error: e.message })
-					: t('sewr.core.form-state.saving_stopped_part_way_the', 'Saving stopped part way: {error}. The form shows what\'s staged now, with the rest of your edits: check them and save again.', { error: errorText(e) });
+					? protect('error', t('sewr.core.form-state.form_shows_them', '{error}. The form shows them now: check it and save again.', { error: e.message }))
+					: protect('error', t('sewr.core.form-state.saving_stopped_part_way_the', 'Saving stopped part way: {error}. The form shows what\'s staged now, with the rest of your edits: check them and save again.', { error: errorText(e) }));
 			}
 			await this.#opts.changes?.refresh();
 			// saved: nothing left to carry over, unless the user edited meanwhile

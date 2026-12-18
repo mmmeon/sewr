@@ -12,7 +12,8 @@ import { isValidElement, type ReactNode, useRef, useState } from 'react';
 import stringWidth from 'string-width';
 import wrapAnsi from 'wrap-ansi';
 import { G, SEP } from './glyphs.ts';
-import { t } from '@sewr/core';
+import { LOADING, t } from '@sewr/core';
+import { Loading } from './held.tsx';
 
 // A line above or below the lines: a note (text that wraps, taking the
 // rows it needs), or a line of its own; nothing (false, '', undefined) is
@@ -21,6 +22,9 @@ export interface Note {
 	text: string;
 	color?: string;
 	dim?: boolean;
+	// "Loading…" over data kept from an earlier visit: doesn't hold the
+	// page (held.tsx)
+	stale?: boolean;
 }
 export type PageLine = ReactNode | Note;
 const isNote = (l: PageLine): l is Note => typeof l === 'object' && l !== null && !isValidElement(l) && 'text' in l;
@@ -79,7 +83,9 @@ export const wrapText = (text: string, width: number) => wrapAnsi(drawn(text), w
 
 // a note as lines of the width, each drawn as wrapped (so it takes the rows counted;
 // a line's start, a space a full line pushed on, left out)
-export const noteLines = (n: Note, width: number) => wrapText(n.text, width).map((tv, k) => <Text color={n.color} dimColor={n.dim}>{(k ? tv.replace(/^ /, '') : tv) || ' '}</Text>);
+// ("Loading…": held.tsx's, shown after a moment)
+export const noteLines = (n: Note, width: number) => n.text === LOADING() ? [<Loading counts={!n.stale} />]
+	: wrapText(n.text, width).map((tv, k) => <Text color={n.color} dimColor={n.dim}>{(k ? tv.replace(/^ /, '') : tv) || ' '}</Text>);
 
 // lines above or below, with the rows each takes
 export function blocks(lines: (PageLine | false | '' | 0 | null | undefined)[], width: number, prefix: string): Block[] {

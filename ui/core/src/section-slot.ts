@@ -43,9 +43,9 @@ function checkFields(v: unknown, at: string, d: SlotContext, e: CatalogueEntry):
 	if (new Set(options).size !== options.length) throw new DefError(t('sewr.core.check.option_twice', '{at}: an option twice', { at }));
 	fieldCalls(given, at, d.shared.actions, e.fields);
 	for (const f of given) if (f.differsFrom && 'field' in f.differsFrom && !options.includes(f.differsFrom.field) && !e.fields.includes(f.differsFrom.field))
-		throw new DefError(t('sewr.core.section-slot.differs_from_which_neither_the', '{at}: {option} differs from {field}, which neither the contribution nor the catalogue entry has', { at, option: f.option, field: f.differsFrom.field }));
+		throw new DefError(t('sewr.core.section-slot.differs_from_which_neither_the', '{at}: {option} differs from {field}, which neither the addition nor the catalogue entry has', { at, option: f.option, field: f.differsFrom.field }));
 	for (const f of given) for (const set of f.depends ?? []) for (const opt of Object.keys(set))
-		if (!options.includes(opt) && !e.fields.includes(opt)) throw new DefError(t('sewr.core.section-slot.depends_on_which_neither_the', '{at}: {option} depends on {opt}, which neither the contribution nor the catalogue entry has', { at, option: f.option, opt }));
+		if (!options.includes(opt) && !e.fields.includes(opt)) throw new DefError(t('sewr.core.section-slot.depends_on_which_neither_the', '{at}: {option} depends on {opt}, which neither the addition nor the catalogue entry has', { at, option: f.option, opt }));
 	return given;
 }
 

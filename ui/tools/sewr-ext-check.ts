@@ -23,6 +23,12 @@
 //   without a letter: a number, a time, a sign), and for a key that
 //   doesn't begin with its definition's id and a dot (sewr's own begin
 //   sewr.)
+// - a warning for a text's kind ({ "text", "key", "kind" }) that's its
+//   place's anyway, for a text only a user's switch shows where what's
+//   there is never hidden (an empty made advice: the state would go with
+//   it), for parts that are one, and for a key that parts of different
+//   kinds share (one translation, two kinds); an unknown kind is a
+//   problem (the clients leave out what has it)
 //
 // One line per problem, FILE: PATH: what, on stderr; exit 1 if there's
 // any, 2 for a wrong command line. Warnings are lines too, after the
@@ -33,6 +39,8 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { checkDefinition, checkExtensions, EXT_FILE_MAX, type ExtFile } from '../core/src/ext.ts';
+import type { Prose } from '../core/src/ext-check.ts';
+import { isAsideKind } from '../core/src/locale.ts';
 import { validate } from './json-schema.ts';
 
 const SCHEMA = resolve(import.meta.dirname, '../../api/ext/format-2.json');
@@ -80,9 +88,35 @@ export function keyWarnings(file: string, json: unknown): string[] {
 	const r = checkDefinition(basename(file), json, { noted: true });
 	if (!r.ok) return [];
 	const id = r.def.id;
-	return (r.def.noted ?? []).flatMap(p => (p.key === undefined
+	const noted = r.def.noted ?? [];
+	return [...noted.flatMap(p => (p.key === undefined
 		? (/\p{L}/u.test(p.text) ? [`${file}: ${p.at}: text without a translation key (warning: write { "text": …, "key": "${id}.…" })`] : [])
-		: (p.key.startsWith(`${id}.`) ? [] : [`${file}: ${p.at}: key “${p.key}” doesn't begin with “${id}.” (warning)`])));
+		: (p.key.startsWith(`${id}.`) ? [] : [`${file}: ${p.at}: key “${p.key}” doesn't begin with “${id}.” (warning)`]))), ...kindWarnings(file, noted)];
+}
+
+// The kinds of a definition's texts (docs/extensions.md, Kinds of text),
+// each a line: a kind its place has anyway; a text only a user's switch
+// shows where what's said is never hidden (a protected kind's place)
+// with nothing protected in it; parts that are one; a key parts of
+// different kinds share
+export function kindWarnings(file: string, noted: Prose[]): string[] {
+	const out: string[] = [];
+	const protectedPlace = (p: Prose) => !p.place.shown && !isAsideKind(p.place.kind) && p.place.kind !== 'text';
+	const wholes = new Map<string, Prose[]>();
+	for (const p of noted) {
+		const at = p.part?.of ?? p.at;
+		wholes.set(at, [...(wholes.get(at) ?? []), p]);
+		if (p.given && !p.part && p.kind === p.place.kind) out.push(`${file}: ${p.at}: kind “${p.kind}” is what it is here anyway (warning: leave it out)`);
+	}
+	for (const [at, ps] of wholes) {
+		if (protectedPlace(ps[0]) && ps.every(p => isAsideKind(p.kind))) out.push(`${file}: ${at}: a user may hide all of it (${[...new Set(ps.map(p => p.kind))].join(', ')}), where what's said (a ${ps[0].place.kind} here) is never hidden (warning: give the part that must stay its kind)`);
+		if (ps[0].part?.parts === 1) out.push(`${file}: ${at}: parts that are one (warning: write the text, not a list of one)`);
+	}
+	const kinds = new Map<string, Prose[]>();
+	for (const p of noted) if (p.key !== undefined) kinds.set(p.key, [...(kinds.get(p.key) ?? []), p]);
+	for (const [key, ps] of kinds) if (ps.some(p => p.part) && new Set(ps.map(p => p.kind)).size > 1)
+		out.push(`${file}: ${ps.map(p => p.at).join(', ')}: key “${key}” on texts of different kinds (${[...new Set(ps.map(p => p.kind))].join(', ')}) (warning: a key for each)`);
+	return out;
 }
 
 // The ACL rule (scripts/sewr-acl-groups.py): every group of a def or app

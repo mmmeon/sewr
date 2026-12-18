@@ -88,7 +88,7 @@ export default function DhcpScreen(props: ScreenProps) {
 		<main class="page">
 			{bar}
 			{elsewhere && <p class="error" data-state="bad" role="alert">{elsewhere}</p>}
-			{linked && (waiting || settings.settling) && <p class={waiting && props.editingElsewhere ? 'notice' : 'muted'} data-state={waiting && props.editingElsewhere ? 'warn' : undefined} role="status">
+			{linked && (waiting || (settings.settling && !view.stale)) && <p class={waiting && props.editingElsewhere ? 'notice' : 'muted'} data-state={waiting && props.editingElsewhere ? 'warn' : undefined} role="status">
 				{waiting && props.editingElsewhere
 					? sentences(t('sewr.web.screens.dhcp.to_make_edit_settings', 'To make {name} a static lease, edit settings in this tab or in the tab that edits them.', { name: linked.hostname ?? linked.mac }), editHere)
 					: waiting ? t('sewr.web.screens.dhcp.making_once_editable', 'Making {name} a static lease once this tab may edit settings…', { name: linked.hostname ?? linked.mac })
@@ -121,7 +121,7 @@ export default function DhcpScreen(props: ScreenProps) {
 					<ExtrasNotes extras={extras} />
 				</>}
 				<SettingsFormView settings={settings} writable={props.writable} elsewhere={props.editingElsewhere} deciding={!props.lockKnown} only={dhcpTabSections(tab)} />
-				<p class="muted small">{DHCP_LEFT_TO_LUCI()}</p>
+				{DHCP_LEFT_TO_LUCI() && <p class="muted small">{DHCP_LEFT_TO_LUCI()}</p>}
 			</div>
 		</main>
 	);

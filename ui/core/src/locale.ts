@@ -66,6 +66,16 @@ export const isAsideKind = (k: unknown): k is AsideKind => (ASIDE_KINDS as reado
 export const aside = (kind: AsideKind, text: string): string => (wording.asides.has(kind) ? text : '');
 export const asideShown = (kind: AsideKind) => wording.asides.has(kind);
 
+// The protected kinds: never hidden. Most are found from where a text is
+// said (web/dev/i18n.ts, kindAt's rules); protect(kind, t(…)) marks one
+// whose place says nothing (a helper's plain argument, a function's
+// returned note, the protected half of sentences(aside(…), t(…))). It
+// gives text back as it is: the web's and the terminal's builds write
+// just the text in its place, so it costs nothing at run time. Never
+// around an aside (the extractor fails for that, and for another kind).
+export type ProtectedKind = 'warning' | 'error' | 'state' | 'confirm';
+export const protect = (_kind: ProtectedKind, text: string): string => text;
+
 // The kinds of aside shown; what's worded is worded again (as after
 // setLocale), so a hidden aside goes and a shown one comes
 export function setAsides(kinds: Iterable<AsideKind>) {

@@ -927,7 +927,7 @@ test('vnstat2 and nlbwmon: nothing counted yet, or the daemon not running, is no
 			assert.deepEqual([...d.rows(id) ?? []], [], `${p.id}: ${id}`);
 		}
 		const first = p.blocks.find(b => b.type === 'table') as any;
-		assert.match(first.empty, p.id === 'vnstat2' ? /No traffic recorded yet: choose the interfaces/ : /nlbwmon counts it while its service runs/);
+		assert.match(first.empty, p.id === 'vnstat2' ? /No traffic recorded yet\. Choose the interfaces/ : /nlbwmon counts it while its service runs/);
 		d.stop();
 	}
 });

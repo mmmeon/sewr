@@ -12,6 +12,7 @@ import { ip6Str } from './ip.ts';
 import { type Lease, leaseCalls, normalizeMac, parseLeases } from './leases.ts';
 import { type Section, unavailable } from './load.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 export interface KernelRoute {
 	family: 4 | 6;
@@ -232,7 +233,7 @@ export function parsePolicy(r: Json): Policy {
 	const errors: string[] = [];
 	const part = <T,>(x: Json, what: string, parse: (t: string) => T[]): T[] => {
 		if (typeof x?.text === 'string') return parse(x.text);
-		errors.push(`${what}: ${partError(x, 'ip') ?? t('sewr.core.netstate.no_answer', 'no answer')}`);
+		errors.push(`${what}: ${partError(x, 'ip') ?? protect('error', t('sewr.core.netstate.no_answer', 'no answer'))}`);
 		return [];
 	};
 	return {
@@ -270,9 +271,9 @@ export function parseNeighbours(r: Json): { list: Neighbour[]; source: 'ip' | 'a
 	return {
 		list: sortNeighbours(parseArp(String(r?.arp?.text ?? ''))),
 		source: 'arp',
-		note: r?.ip?.error === 'no_command' ? t('sewr.core.netstate.ipv4_only_no_ip', 'IPv4 only (from /proc/net/arp): no ip command')
-			: partError(r?.ip, 'ip') ? t('sewr.core.netstate.ipv4_only_ip_failed_error', 'IPv4 only (from /proc/net/arp): ip neigh failed: {error}', { error: partError(r?.ip, 'ip') })
-			: t('sewr.core.netstate.ipv4_only_ip_failed', 'IPv4 only (from /proc/net/arp): ip neigh failed'),
+		note: r?.ip?.error === 'no_command' ? protect('warning', t('sewr.core.netstate.ipv4_only_no_ip', 'IPv4 only (from /proc/net/arp): no ip command'))
+			: partError(r?.ip, 'ip') ? protect('warning', t('sewr.core.netstate.ipv4_only_ip_failed_error', 'IPv4 only (from /proc/net/arp): ip neigh failed: {error}', { error: partError(r?.ip, 'ip') }))
+			: protect('warning', t('sewr.core.netstate.ipv4_only_ip_failed', 'IPv4 only (from /proc/net/arp): ip neigh failed')),
 		truncated: !!r?.arp?.truncated,
 	};
 }

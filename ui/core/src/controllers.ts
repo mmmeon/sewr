@@ -11,6 +11,7 @@ import { backoffDelay, type BackoffOptions, isSessionGone, type Loader, Poller, 
 import { ConfirmGuard, mergeRisk, type Point, type Risk, type StagedSnapshots } from './snapshot.ts';
 import { APPLIED_SHOWN_MS } from './views/changes.ts';
 import { errorText } from './errors.ts';
+import { cached, type CacheSlot, keep } from './page-cache.ts';
 
 // Whether the page is on screen, and when that changes. The web passes the
 // document's visibility; the terminal's views are on screen while shown.
@@ -33,31 +34,42 @@ export type ReachableSource = Readable<{ reachable: boolean }>;
 
 export interface PollState<T> {
 	data?: T;
-	prev?: T;       // the load before data, for rates
+	prev?: T;       // the load before data, for rates (never a cached copy)
 	error?: string; // the last load failed; data is the one before
+	stale?: boolean; // data is this session's copy from an earlier visit (page-cache.ts), until this poll's first answer
 }
 
 export interface PollOptions {
 	expired: () => void;
 	visibility?: Visibility;      // polls only while visible (always, if not given)
 	reachable?: ReachableSource;  // and only while the router answers (always, if not given)
+	cache?: CacheSlot;            // starts from the data kept there, and keeps each load's (page-cache.ts)
 }
 
 // Runs a page's loader now and then every intervalMs (core's Poller: one
 // load at a time) while the page is visible and the router answers: hidden,
 // it makes no requests and loads at once when shown again; while the router
 // doesn't answer, someone else probes for it (Reachability) and the poll
-// starts again (at once) once it answers. data replaces an error.
+// starts again (at once) once it answers. data replaces an error. With a
+// cache slot it starts from the data kept there (stale, and no prev from
+// it: a rate needs two of this poll's own) and keeps each load's.
 export class PollController<T> extends Store<PollState<T>> {
 	#poller: Poller<T>;
 	#opts: PollOptions;
 	#off: (() => void)[] = [];
 
 	constructor(loader: Loader<T>, intervalMs: number, opts: PollOptions) {
-		super({});
+		const slot = opts.cache, kept = cached<T>(slot);
+		super(kept === undefined ? {} : { data: kept, stale: true });
 		this.#opts = opts;
-		this.#poller = new Poller(loader, intervalMs, {
-			data: data => this.setState({ data, prev: this.state.data }),
+		const keeping: Loader<T> = slot ? {
+			load: onPartial => {
+				const at = slot.session.sid;
+				return loader.load(onPartial).then(data => (keep(slot, at, data), data));
+			},
+		} : loader;
+		this.#poller = new Poller(keeping, intervalMs, {
+			data: data => this.setState(this.state.stale ? { data } : { data, prev: this.state.data }),
 			error: e => this.patch({ error: errorText(e) }),
 			expired: () => this.#opts.expired(),
 		});
@@ -98,6 +110,7 @@ export class PollController<T> extends Store<PollState<T>> {
 export interface LoadState<T> {
 	data?: T;       // as last loaded (stays while a reload fails)
 	error?: string; // what failed, as describe() says it
+	stale?: boolean; // data is this session's copy from an earlier visit (page-cache.ts), until a load answers
 }
 
 export interface LoadOptions {
@@ -108,26 +121,32 @@ export interface LoadOptions {
 // load() on reload(); a session that's gone means signing in again. The
 // UI may hand in a newer load (and options) at any time: the next reload
 // uses them. Only the latest load counts, and none once stopped (the page
-// is gone: not even its session ending).
+// is gone: not even its session ending). With a cache slot it starts from
+// the data kept there (stale) and keeps each load's, and setData's.
 export class LoadController<T> extends Store<LoadState<T>> {
 	load: () => Promise<T>;
 	opts: LoadOptions;
+	#slot?: CacheSlot;
 	#gen = 0;
 	#stopped = false;
 	#inflight = 0;
 	#again = false;
 
-	constructor(load: () => Promise<T>, opts: LoadOptions) {
-		super({});
+	constructor(load: () => Promise<T>, opts: LoadOptions, cache?: CacheSlot) {
+		const kept = cached<T>(cache);
+		super(kept === undefined ? {} : { data: kept, stale: true });
 		this.load = load;
 		this.opts = opts;
+		this.#slot = cache;
 	}
 
 	reload = (): Promise<void> => {
 		const gen = ++this.#gen;
 		const current = () => gen === this.#gen && !this.#stopped;
+		const at = this.#slot?.session.sid ?? '';
 		this.#inflight++;
 		return this.load().then(data => {
+			keep(this.#slot, at, data);
 			if (current()) this.setState({ data });
 		}, e => {
 			if (!current()) return;
@@ -138,7 +157,7 @@ export class LoadController<T> extends Store<LoadState<T>> {
 			// asked for again meanwhile, and this one brought nothing: once more
 			if (!this.#again || this.#inflight) return;
 			this.#again = false;
-			if (this.getState().data === undefined && !this.#stopped) void this.reload();
+			if ((this.getState().data === undefined || this.getState().stale) && !this.#stopped) void this.reload();
 		});
 	};
 
@@ -156,7 +175,11 @@ export class LoadController<T> extends Store<LoadState<T>> {
 	}
 
 	// what the UI got some other way (e.g. a save's answer)
-	setData = (data: T | undefined): void => this.patch({ data });
+	setData = (data: T | undefined): void => {
+		if (this.#slot) keep(this.#slot, this.#slot.session.sid, data);
+		const { stale: _, ...rest } = this.state;
+		this.setState({ ...rest, data });
+	};
 
 	start(): void {
 		this.#stopped = false;

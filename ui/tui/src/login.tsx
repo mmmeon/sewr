@@ -1,4 +1,4 @@
-import { type Session, SignIn, t, Ubus } from '@sewr/core';
+import { type Session, protect, SignIn, t, Ubus } from '@sewr/core';
 import { Box, useInput, usePaste, useWindowSize } from 'ink';
 import { keyHint, tidyKeys, useTyping } from './keys.ts';
 import { Text } from './ink-text.tsx';
@@ -111,7 +111,7 @@ export function Login({ ubus, origin, user, notice, paused = false, signIn: give
 			<Text wrap="truncate"><Text dimColor>{pad(t('sewr.core.common.password', 'Password'), t('sewr.tui.login.user', 'User'))}</Text>{busy ? G.bullet.repeat(password.text.length) : <Typing text={password.text} pos={password.pos} masked width={room} />}</Text>
 			{lines.gaps > 1 && <Text> </Text>}
 			{lines.error.map((r, k) => <Text key={`e${k}`} color="red" wrap="truncate-end">{r}</Text>)}
-			<Text dimColor wrap="truncate">{tidyKeys(`${busy ? t('sewr.tui.login.signing_in', 'Signing in{ellipsis}', { ellipsis: G.ellipsis }) : [keyHint('enter', t('sewr.tui.keys.hint.sign_in', 'sign in')), keyHint('esc', t('sewr.tui.keys.hint.quit', 'quit'))].join(SEP)}`)}</Text>
+			<Text dimColor wrap="truncate">{tidyKeys(`${busy ? protect('state', t('sewr.tui.login.signing_in', 'Signing in{ellipsis}', { ellipsis: G.ellipsis })) : [keyHint('enter', t('sewr.tui.keys.hint.sign_in', 'sign in')), keyHint('esc', t('sewr.tui.keys.hint.quit', 'quit'))].join(SEP)}`)}</Text>
 		</Box>
 	);
 }

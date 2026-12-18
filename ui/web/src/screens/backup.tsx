@@ -14,6 +14,7 @@ import {
 	FLASH_INTRO, FLASH_TITLE, FLASH_WORDS, FlashBackup, flashButtonText, flashFileName, flashLoadErrorText, flashNote, flashProgressText, flashRowText, flashSavedText, type FlashSink,
 	anotherRuns, forgetAfterInstall, forgetQuestion, fromText, OPTION_WORDS, PackageActions, packagesAccess, PackageReinstall, REINSTALL_KEY, REINSTALL_TITLE, REINSTALL_WORDS, reinstallIntroOf, reinstallLoadErrorText,
 	reinstallQuestion, reinstallRows,
+	pageTitle,
 } from '@sewr/core';
 import { useEffect, useId, useState } from 'preact/hooks';
 import { DownloadCard, FileList } from '../backup-download.tsx';
@@ -25,7 +26,7 @@ import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import { useController, useLoad, useStore } from '../hooks.ts';
 import { useAccess, useRestartWatch } from '../screen-hooks.ts';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { Loading, PagePending } from '../parts.tsx';
 import { t, typeNameParts } from '@sewr/core';
 
 const CHECKS = [...Object.values(backupAccess), packagesAccess.start, packagesAccess.job, packagesAccess.stop];
@@ -44,7 +45,7 @@ export default function BackupScreen(props: ScreenProps) {
 	// once a restore or reset is under way, nothing else on the page runs
 	const [gone, setGone] = useState<'restore' | 'reset'>();
 
-	if (!known) return <main class="page"><Loading /></main>;
+	if (!known) return <PagePending title={pageTitle('/backup')} />;
 	return (
 		<main class="page">
 			{gone ? <Restarting {...props} what={gone} /> : <>

@@ -24,7 +24,7 @@ import { owutHandedOver } from './package-job.ts';
 import type { Started } from './firmware.ts';
 import { perLocale, t } from '../i18n.ts';
 import { formatList } from '../intl.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 
 export { owutHandedOver };
 
@@ -87,7 +87,7 @@ export function owutOptionsError(o: OwutOptions, s: OwutStatus): string | undefi
 
 // what a root size does, said where it's offered (owut's help: "DANGER:
 // See wiki before using!")
-export const OWUT_ROOTFS_NOTE = () => t('sewr.core.views.firmware-owut.rootfs_note', 'A root size other than the current one changes the disk\'s partition table: sysupgrade then writes the whole disk image, keeping only the settings, and anything else on the disk after the root partition is lost. A later upgrade without the size goes back to the default one, the same way.');
+export const OWUT_ROOTFS_NOTE = () => protect('warning', t('sewr.core.views.firmware-owut.rootfs_note', 'A root size other than the current one changes the disk\'s partition table: sysupgrade then writes the whole disk image, keeping only the settings, and anything else on the disk after the root partition is lost. A later upgrade without the size goes back to the default one, the same way.'));
 
 // What the page offers: nothing to say (off: the check isn't on; none:
 // never checked), current (what runs is the newest), upgrade (to
@@ -129,6 +129,8 @@ export const OWUT_WORDS = perLocale(() => ({
 	again: t('sewr.core.common.check_again', 'Check again'),
 }));
 
+// owut's status failed to load
+export const owutLoadErrorText = (error: string) => protect('error', t('sewr.core.views.firmware-owut.cant_load_check', 'Can\'t load the firmware check: {error}', { error }));
 export const OWUT_INTRO = () => aside('explain', t('sewr.core.views.firmware-owut.explain.owut_intro_built', 'owut asks OpenWrt\'s sysupgrade server to build the newer release with the packages installed here, downloads it, checks it and flashes it, keeping the settings.'));
 
 // --- the options as typed
@@ -147,14 +149,14 @@ export const owutRootfsHelp = (s: OwutStatus) => aside('explain', t('sewr.core.v
 // owut takes first: a sentence each (none: nothing)
 export function owutConfiguredText(c: OwutStatus['configured']): string[] {
 	return [
-		c.add && t('sewr.core.views.firmware-owut.configured_add', 'The owut section of /etc/config/attendedsysupgrade adds {names} to every image owut builds.', { names: c.add.length ? formatList(c.add) : '""' }),
-		c.remove && t('sewr.core.views.firmware-owut.configured_remove', 'The owut section of /etc/config/attendedsysupgrade leaves {names} out of every image owut builds.', { names: c.remove.length ? formatList(c.remove) : '""' }),
-		c.rootfsSize && t('sewr.core.views.firmware-owut.configured_rootfs', 'The owut section of /etc/config/attendedsysupgrade sets the root size to {size} MB.', { size: c.rootfsSize }),
+		c.add && protect('state', t('sewr.core.views.firmware-owut.configured_add', 'The owut section of /etc/config/attendedsysupgrade adds {names} to every image owut builds.', { names: c.add.length ? formatList(c.add) : '""' })),
+		c.remove && protect('state', t('sewr.core.views.firmware-owut.configured_remove', 'The owut section of /etc/config/attendedsysupgrade leaves {names} out of every image owut builds.', { names: c.remove.length ? formatList(c.remove) : '""' })),
+		c.rootfsSize && protect('state', t('sewr.core.views.firmware-owut.configured_rootfs', 'The owut section of /etc/config/attendedsysupgrade sets the root size to {size} MB.', { size: c.rootfsSize })),
 	].filter((x): x is string => !!x);
 }
 
 // the release blocked, and the packages to remove may unblock it
-export const owutRemoveHint = (count: number) => t('sewr.core.views.firmware-owut.remove_hint', '{count, plural, one {Or leave it out of the new image: name it under Packages to remove.} other {Or leave them out of the new image: list them under Packages to remove.}}', { count });
+export const owutRemoveHint = (count: number) => aside('advice', t('sewr.core.views.firmware-owut.advice.remove_hint', '{count, plural, one {Or leave it out of the new image: name it under Packages to remove.} other {Or leave them out of the new image: list them under Packages to remove.}}', { count }));
 
 // package names as typed (spaces or commas between)
 export const owutNames = (text: string) => text.split(/[\s,]+/).filter(Boolean);
@@ -191,10 +193,10 @@ export const owutAsked = (version: string, o: OwutOptions, configured: OwutStatu
 export function owutOfferText(o: OwutOffer, s: OwutStatus): { text: string; tone?: 'warn' | 'ok' } {
 	const checked = s.checked || 'none';
 	switch (o.kind) {
-		case 'off': return { text: t('sewr.core.views.firmware-owut.the_daily_firmware_check_is', 'The daily firmware check is off: the notices\' opt-in, or LuCI\'s Attended Sysupgrade setting, turns it on.') };
-		case 'none': return { text: s.failed ? t('sewr.core.views.firmware-owut.the_firmware_check_hasn_t', 'The firmware check hasn\'t worked yet: {failed}', { failed: s.failed }) : t('sewr.core.views.firmware-owut.no_firmware_check_has_run', 'No firmware check has run yet: it runs daily once turned on.'), ...(s.failed ? { tone: 'warn' as const } : {}) };
+		case 'off': return { text: protect('state', t('sewr.core.views.firmware-owut.the_daily_firmware_check_is', 'The daily firmware check is off: the notices\' opt-in, or LuCI\'s Attended Sysupgrade setting, turns it on.')) };
+		case 'none': return { text: s.failed ? protect('warning', t('sewr.core.views.firmware-owut.the_firmware_check_hasn_t', 'The firmware check hasn\'t worked yet: {failed}', { failed: s.failed })) : protect('state', t('sewr.core.views.firmware-owut.no_firmware_check_has_run', 'No firmware check has run yet: it runs daily once turned on.')), ...(s.failed ? { tone: 'warn' as const } : {}) };
 		case 'current': return { text: t('sewr.core.views.firmware-owut.is_the_newest_release_on', '{installed} is the newest release on this branch{checked, select, none {} other { (checked {checked})}}.', { installed: o.installed, checked }), tone: 'ok' };
-		case 'upgrade': return { text: t('sewr.core.views.firmware-owut.is_available_runs_now', '{version} is available ({installed} runs now){checked, select, none {} other { (checked {checked})}}.', { version: o.version, installed: o.installed, checked }) };
+		case 'upgrade': return { text: protect('state', t('sewr.core.views.firmware-owut.is_available_runs_now', '{version} is available ({installed} runs now){checked, select, none {} other { (checked {checked})}}.', { version: o.version, installed: o.installed, checked })) };
 		case 'blocked': return {
 			tone: 'warn',
 			text: t('sewr.core.views.firmware-owut.is_available_but_owut_s', '{version} is available, but owut\'s checks would block the upgrade{checked, select, none {} other { (checked {checked})}}: {reason}', { version: o.version, checked, reason: o.missing.length
@@ -219,7 +221,7 @@ export function owutQuestion(o: { version: string; installed: string; staged: nu
 			...owutConfiguredText(o.configured ?? {}).map(c => `${c} `),
 			t('sewr.core.views.firmware-owut.then_sysupgrade_flashes_it_keeping', 'Then sysupgrade flashes it, keeping the settings, and the router restarts: it\'s unreachable for a few minutes. Don\'t power it off meanwhile.'),
 			o.staged ? ` ${t('sewr.core.common.unapplied_lost', 'Your unapplied changes are lost.')}` : '',
-			` (Now ${o.installed}.)`,
+			` ${protect('confirm', t('sewr.core.views.firmware-owut.question_now', '(Now {installed}.)', { installed: o.installed }))}`,
 		].join(''),
 		label: t('sewr.core.views.firmware-owut.upgrade_and_restart', 'Upgrade and restart'),
 		strong: true,
@@ -234,8 +236,8 @@ export const isOwutJob = (j: PackageJob | undefined): j is PackageJob => j?.acti
 // its last): nothing stops it now, the router is about to restart
 
 const OWUT_REFUSED: Record<string, string> = {
-	get unchecked() { return t('sewr.core.views.firmware-owut.owut_refused.unchecked', 'The router has no firmware check to upgrade by: run the check again'); },
-	get current() { return t('sewr.core.views.firmware-owut.owut_refused.current', 'The router already runs that release, or a newer one'); },
+	get unchecked() { return protect('error', t('sewr.core.views.firmware-owut.owut_refused.unchecked', 'The router has no firmware check to upgrade by: run the check again')); },
+	get current() { return protect('error', t('sewr.core.views.firmware-owut.owut_refused.current', 'The router already runs that release, or a newer one')); },
 };
 
 // Starts owut's upgrade to version (the check's newest), with its options:

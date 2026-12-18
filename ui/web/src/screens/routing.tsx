@@ -9,25 +9,25 @@ import {
 import { usePoll } from '../hooks.ts';
 import { useAccess } from '../screen-hooks.ts';
 import type { ScreenProps } from '../pages.ts';
-import { Card, Dot, Footer, Heads, LoadError, Loading, None } from '../parts.tsx';
+import { Card, Dot, Footer, Heads, LoadError, None, Pending } from '../parts.tsx';
 import { t } from '@sewr/core';
 
 export default function RoutingScreen({ ubus, onExpired }: ScreenProps) {
 	const access = useAccess(ubus, [monitorAccess.neighbours], onExpired);
-	if (!access.known) return <main class="page"><Loading /></main>;
+	if (!access.known) return <main class="page"><RoutingPending /></main>;
 	return <Routing ubus={ubus} onExpired={onExpired} hosts={access.may(monitorAccess.neighbours)} />;
 }
 
 function Routing({ ubus, onExpired, hosts }: Pick<ScreenProps, 'ubus' | 'onExpired'> & { hosts: boolean }) {
-	const { data, error } = usePoll(() => ({ load: () => loadRouting(ubus, hosts) }), [ubus, hosts], onExpired, ROUTING_POLL_MS);
+	const { data, error, stale } = usePoll(() => ({ load: () => loadRouting(ubus, hosts) }), [ubus, hosts], onExpired, ROUTING_POLL_MS, { session: ubus, key: `routing:${hosts}` });
 	const v = data && routingView(data);
 	return (
-		<main class="page">
+		<main class="page" aria-busy={stale || undefined}>
 			<LoadError error={error} />
-			{!v ? <Loading /> : <>
+			{!v ? <RoutingPending /> : <>
 				<Card title={t('sewr.core.pages.title.routes', 'Routes')} section={v.routes}>
 					{r => <>
-						<p class="muted small">{r.note} {v.staticHint[0]}<a href="#/routes">{v.staticHint[1]}</a>{v.staticHint[2]}</p>
+						<p class="muted small">{r.note} {v.staticHint[0]}{v.staticHint[1] && <a href="#/routes">{v.staticHint[1]}</a>}{v.staticHint[2]}</p>
 						{r.truncated && <p class="notice" data-state="warn">{r.truncated}</p>}
 						<RouteTable title="IPv4" rows={r.ipv4} />
 						<RouteTable title="IPv6" rows={r.ipv6} />
@@ -41,7 +41,7 @@ function Routing({ ubus, onExpired, hosts }: Pick<ScreenProps, 'ubus' | 'onExpir
 						<h3>{t('sewr.core.routes.ipv4_rules', 'IPv4 rules')}</h3>
 						<Rules rows={p.rules} />
 						<h3>{t('sewr.core.common.other_tables', 'Other tables')}</h3>
-						<p class="muted small">{p.tablesNote}</p>
+						{p.tablesNote && <p class="muted small">{p.tablesNote}</p>}
 						<TableRoutes rows={p.tables} />
 					</>}
 				</Card>
@@ -59,6 +59,13 @@ function Routing({ ubus, onExpired, hosts }: Pick<ScreenProps, 'ubus' | 'onExpir
 		</main>
 	);
 }
+
+// the page laid out before its reply: its cards' headings
+const RoutingPending = () => <>
+	<Pending title={t('sewr.core.pages.title.routes', 'Routes')} />
+	<Pending title={t('sewr.core.common.policy_routing', 'Policy routing')} />
+	<Pending title={t('sewr.core.common.neighbours', 'Neighbours')} />
+</>;
 
 function RouteTable({ title, rows }: { title: string; rows: RouteRow[] }) {
 	return <>

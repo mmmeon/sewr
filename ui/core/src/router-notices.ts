@@ -20,7 +20,6 @@ import type { Notices } from './notices.ts';
 import { type AccountPrefsStore, prefsCall } from './prefs.ts';
 import { driftAccess, healthNeeds, noticesAccess, owutAccess, owutGrant, packagesAccess } from './page-access.ts';
 import { loadUpgradeCount, onUpgradeCount, type UpgradeCount } from './packages-common.ts';
-import { batchSoon } from './batch-soon.ts';
 import {
 	type FirmwarePart, parseFirmwarePart, parseUpgradesPart, sayFirmware, sayUpgrades, setFirmwareCheck, UPDATE_NOTICE_IDS, UPGRADE_LISTS_FRESH_S,
 	type UpgradesPart, upgradesFromLists, upgradesFromPart,
@@ -29,9 +28,9 @@ import type { ExternalRollbacks } from './external.ts';
 import { parseUnconfirmed, sayUnconfirmed, UNCONFIRMED_NOTICE, type UnconfirmedApply } from './unconfirmed.ts';
 import type { SessionJob } from './session-job.ts';
 import { healthCountText } from './views/health-count.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
 import { formatList } from './intl.ts';
-import { aside, onLocale } from './locale.ts';
+import { aside, onLocale, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 // what sewr notices says; a part missing is one the session hasn't the grant for
@@ -76,14 +75,14 @@ export const ROUTER_NOTICE_IDS = {
 const ID = ROUTER_NOTICE_IDS;
 
 export const ROUTER_NOTICE_WORDS = {
-	get rootPassword() { return t('sewr.core.router-notices.router_notice_words.root_password', 'Root has no password: anyone who reaches the router can sign in.'); },
-	get rootPasswordDetail() { return t('sewr.core.router-notices.router_notice_words.root_password_detail', 'Set one on the Administration page.'); },
-	get initramfs() { return t('sewr.core.router-notices.router_notice_words.initramfs', 'The router runs from initramfs: settings are lost when it restarts.'); },
-	get initramfsDetail() { return t('sewr.core.router-notices.router_notice_words.initramfs_detail', 'It was started from an image in RAM; install a sysupgrade image on the Firmware page.'); },
-	get reboot() { return t('sewr.core.router-notices.router_notice_words.reboot', 'Reboot needed: the kernel or a kernel module was upgraded.'); },
-	get rebootDetail() { return t('sewr.core.router-notices.router_notice_words.reboot_detail', 'The new one is loaded when the router restarts (System).'); },
-	get clock() { return t('sewr.core.router-notices.router_notice_words.clock', 'The router\'s clock isn\'t set.'); },
-	get clockDetail() { return t('sewr.core.router-notices.router_notice_words.clock_detail', 'Certificates, logs and schedules need the right time: set it, or an NTP server, on the System page.'); },
+	get rootPassword() { return protect('error', t('sewr.core.router-notices.router_notice_words.root_password', 'Root has no password: anyone who reaches the router can sign in.')); },
+	get rootPasswordDetail() { return aside('advice', t('sewr.core.router-notices.router_notice_words.advice.root_password_detail', 'Set one on the Administration page.')); },
+	get initramfs() { return protect('error', t('sewr.core.router-notices.router_notice_words.initramfs', 'The router runs from initramfs: settings are lost when it restarts.')); },
+	get initramfsDetail() { return aside('explain', t('sewr.core.router-notices.router_notice_words.explain.initramfs_detail', 'It was started from an image in RAM; install a sysupgrade image on the Firmware page.')); },
+	get reboot() { return protect('warning', t('sewr.core.router-notices.router_notice_words.reboot', 'Reboot needed: the kernel or a kernel module was upgraded.')); },
+	get rebootDetail() { return aside('explain', t('sewr.core.router-notices.router_notice_words.explain.reboot_detail', 'The new one is loaded when the router restarts (System).')); },
+	get clock() { return protect('warning', t('sewr.core.router-notices.router_notice_words.clock', 'The router\'s clock isn\'t set.')); },
+	get clockDetail() { return aside('explain', t('sewr.core.router-notices.router_notice_words.explain.clock_detail', 'Certificates, logs and schedules need the right time: set it, or an NTP server, on the System page.')); },
 };
 const W = ROUTER_NOTICE_WORDS;
 
@@ -93,7 +92,7 @@ const W = ROUTER_NOTICE_WORDS;
 // the router a user must know of: dismissed, never turned off), and not
 // what the client says of itself (unreachable, a page that failed, the
 // session's job)
-export const NOTICE_KINDS: readonly { kind: string; label: string }[] = perLocale((): readonly { kind: string; label: string }[] => ([
+export const NOTICE_KINDS: readonly { kind: string; label: string }[] = perLocaleList((): readonly { kind: string; label: string }[] => ([
 	{ kind: ID.rootPassword, label: t('sewr.core.router-notices.root_has_no_password', 'Root has no password') },
 	{ kind: ID.initramfs, label: t('sewr.core.router-notices.the_router_runs_from_initramfs', 'The router runs from initramfs') },
 	{ kind: ID.reboot, label: t('sewr.core.router-notices.a_reboot_is_needed_after', 'A reboot is needed after an upgrade') },
@@ -114,10 +113,10 @@ export const NOTICE_KINDS: readonly { kind: string; label: string }[] = perLocal
 export const NOTICE_SETTING_WORDS = perLocale(() => ({
 	title: t('sewr.core.common.notices', 'Notices'),
 	shown: t('sewr.core.router-notices.shown', 'Shown'),
-	about: sentences(aside('explain', t('sewr.core.router-notices.explain.what_the_router_says', 'What the router says.')), t('sewr.core.router-notices.turned_off_never_shown', 'One turned off is never shown, however urgent.')),
-	kept: (user: string | undefined) => t('sewr.core.router-notices.kept_on_the_router_for', 'Kept on the router for {user}: the web and the terminal follow them.', { user: user ?? t('sewr.core.router-notices.this_account', 'this account') }),
-	unkept: (until: string) => t('sewr.core.router-notices.this_router_s_sewr_keeps', 'This router\'s sewr keeps no preferences, so these last until {until}.', { until }),
-	dismissed: (n: number) => (n ? t('sewr.core.router-notices.notice_dismissed_finished_package_action', '{count, plural, one {# notice dismissed (finished package actions, upgrades and firmware seen).} other {# notices dismissed (finished package actions, upgrades and firmware seen).}}', { count: n }) : t('sewr.core.router-notices.no_notices_dismissed', 'No notices dismissed.')),
+	about: sentences(aside('explain', t('sewr.core.router-notices.explain.what_the_router_says', 'What the router says.')), protect('warning', t('sewr.core.router-notices.turned_off_never_shown', 'One turned off is never shown, however urgent.'))),
+	kept: (user: string | undefined) => protect('state', t('sewr.core.router-notices.kept_on_the_router_for', 'Kept on the router for {user}: the web and the terminal follow them.', { user: user ?? t('sewr.core.router-notices.this_account', 'this account') })),
+	unkept: (until: string) => protect('state', t('sewr.core.router-notices.this_router_s_sewr_keeps', 'This router\'s sewr keeps no preferences, so these last until {until}.', { until })),
+	dismissed: (n: number) => (n ? protect('state', t('sewr.core.router-notices.notice_dismissed_finished_package_action', '{count, plural, one {# notice dismissed (finished package actions, upgrades and firmware seen).} other {# notices dismissed (finished package actions, upgrades and firmware seen).}}', { count: n })) : protect('state', t('sewr.core.router-notices.no_notices_dismissed', 'No notices dismissed.'))),
 	showAgain: t('sewr.core.router-notices.show_them_again', 'Show them again'),
 }));
 
@@ -144,7 +143,7 @@ export function sayHealth(notices: Notices, findings: HealthFinding[] | undefine
 	const text = findings && healthCountText(findings);
 	if (!text) return notices.clear(ID.health);
 	notices.raise({
-		id: ID.health, tone: findings.some(f => f.severity === 'problem') ? 'bad' : 'warn', title: t('sewr.core.router-notices.health', 'Health: {findings}.', { findings: text }),
+		id: ID.health, tone: findings.some(f => f.severity === 'problem') ? 'bad' : 'warn', title: protect('warning', t('sewr.core.router-notices.health', 'Health: {findings}.', { findings: text })),
 		actions: [{ label: t('sewr.core.pages.title.health', 'Health'), go: { path: '/health' } }],
 	});
 }
@@ -162,7 +161,7 @@ export function sayDrift(notices: Notices, d: Drift | undefined, seen?: () => vo
 		title: outside.length
 			? t('sewr.core.router-notices.changed_outside', '{count, plural, one {A config changed outside sewr\'s Apply: {names}.} other {# configs changed outside sewr\'s Apply: {names}.}}', { count: n, names: formatList([...names].sort(), 'unit') })
 			: t('sewr.core.router-notices.changed_since', '{count, plural, one {A config changed since sewr last saw it: {names}.} other {# configs changed since sewr last saw them: {names}.}}', { count: n, names: formatList([...names].sort(), 'unit') }),
-		...(outside.length && outside.length < n ? { detail: t('sewr.core.router-notices.maybe_by_sewr_s_apply', 'Maybe by sewr\'s Apply: {configs}.', { configs: names.filter(x => d.unsure.includes(x)).sort().join(', ') }) } : {}),
+		...(outside.length && outside.length < n ? { detail: protect('warning', t('sewr.core.router-notices.maybe_by_sewr_s_apply', 'Maybe by sewr\'s Apply: {configs}.', { configs: names.filter(x => d.unsure.includes(x)).sort().join(', ') })) } : {}),
 		actions: [
 			{ label: t('sewr.core.pages.title.overview', 'Overview'), go: { path: '/' } },
 			...(seen && d.key && !d.unreadable.length ? [{ label: t('sewr.core.router-notices.seen', 'Seen'), run: 'seen', ask: { text: DRIFT_SEEN_ASK() } }] : []),
@@ -347,7 +346,7 @@ export class RouterNotices {
 		try {
 			const prefs = this.#o.prefs?.ready ? this.#o.prefs : undefined;
 			// (with the other calls of this tick: the session's job and the preferences at sign-in)
-			const [n, p] = await batchSoon<Json>(this.#ubus, [call('sewr', 'notices'), ...prefs ? [prefsCall()] : []]);
+			const [n, p] = await this.#ubus.batch<Json>([call('sewr', 'notices'), ...prefs ? [prefsCall()] : []]);
 			if (this.#stopped) return;
 			if (p) prefs!.take(p);
 			if (!n.ok) throw n.error;

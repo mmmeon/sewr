@@ -2,7 +2,7 @@
 // and restarting the router (at once, asked first).
 
 import {
-	LED_SECTION, ledNote, reboot, rebootError, rebootNeeds, RESTART_NOTE, restartErrorText, restartingText, restartQuestion, STILL_UP_TEXT,
+	LED_SECTION, ledNote, reboot, rebootError, rebootNeeds, RESTART_NOTE, restartErrorText, restartingNowText, restartingText, restartQuestion, STILL_UP_TEXT,
 	SYSTEM_LEFT_TO_LUCI, systemSettings,
 } from '@sewr/core';
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
@@ -21,7 +21,7 @@ export default function SystemScreen(props: ScreenProps) {
 			<SettingsFormView settings={settings} writable={props.writable} elsewhere={props.editingElsewhere} deciding={!props.lockKnown} />
 			{leds && <p class="muted small" role="note">{leds}</p>}
 			<Restart {...props} />
-			<p class="muted small">{SYSTEM_LEFT_TO_LUCI()}</p>
+			{SYSTEM_LEFT_TO_LUCI() && <p class="muted small">{SYSTEM_LEFT_TO_LUCI()}</p>}
 		</main>
 	);
 }
@@ -55,7 +55,7 @@ function Restart({ ubus, onExpired, changes, client }: ScreenProps) {
 				<p class="muted">{RESTART_NOTE()}</p>
 				<div class="actions">
 					<button type="button" class="secondary" disabled={phase === 'sending'} aria-expanded={asking} onClick={ask}>
-						{phase === 'sending' ? t('sewr.web.screens.system.restarting', 'Restarting…') : t('sewr.web.screens.system.restart_the_router', 'Restart the router…')}
+						{phase === 'sending' ? restartingNowText() : t('sewr.web.screens.system.restart_the_router', 'Restart the router…')}
 					</button>
 				</div>
 			</>}

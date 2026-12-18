@@ -155,7 +155,7 @@ export const LegendItem = ({ slot, label, children }: { slot: number; label: str
 // of what's shown. Made only while open.
 function ChartData({ label, series, start, span, format }: { label: string; series: ChartSeries[]; start: number; span: number; format: (v: number) => string }) {
 	const [open, setOpen] = useState(false);
-	const over = span >= 3600 ? `${Math.round(span / 3600)} h` : span >= 60 ? t('sewr.web.chart.min', '{minutes} min', { minutes: Math.round(span / 60) }) : `${Math.round(span)} s`;
+	const over = span >= 3600 ? t('sewr.web.chart.hours', '{hours} h', { hours: Math.round(span / 3600) }) : span >= 60 ? t('sewr.web.chart.min', '{minutes} min', { minutes: Math.round(span / 60) }) : t('sewr.web.chart.seconds', '{seconds} s', { seconds: Math.round(span) });
 	return (
 		<details class="chart-data" onToggle={e => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
 			<summary>{t('sewr.web.chart.values_table', 'Values')}</summary>

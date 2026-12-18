@@ -40,7 +40,7 @@ test('the row: the most urgent (info only counted), cut to one line, · n more; 
 		// a newer one first, the other counted
 		goto('/nowhere');
 		f = await t.until('No page /nowhere here');
-		assert.match(rowOf(f), /^ No page \/nowhere here: g lists them\. · 1 more$/);
+		assert.match(rowOf(f), /^ No page \/nowhere here\. g lists them\. · 1 more$/);
 		// cut to the row, never wrapped
 		goto(`/${'x'.repeat(100)}`);
 		f = await t.until('/xxxx');

@@ -6,11 +6,12 @@ import { refusal, type Ubus } from './client.ts';
 import { PageError } from './errors.ts';
 import { shared } from './shared-load.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 export class PackageError extends PageError {}
 
 // the plugin runs one apk query at a time, and a few more wait
-const BUSY = () => t('sewr.core.packages-common.busy', 'The router is busy with other package queries (other pages or tabs): try again in a moment');
+const BUSY = () => protect('error', t('sewr.core.packages-common.busy', 'The router is busy with other package queries (other pages or tabs): try again in a moment'));
 // busy with a job (what: job) is left to the caller: it has the job
 export const notBusy = (r: any) => {
 	if (refusal(r) === 'busy' && r.what !== 'job') throw new PackageError(BUSY());

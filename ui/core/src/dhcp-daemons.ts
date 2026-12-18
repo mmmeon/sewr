@@ -17,7 +17,7 @@ import { formatList } from './intl.ts';
 import { withGroups } from './field-groups.ts';
 import type { DhcpContext } from './dhcp.ts';
 import { clash, instanceOf, servedTwiceOrNot, wildcardBlocked } from './dhcp-instances.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 
 // --- values
 
@@ -119,7 +119,7 @@ export function nameTaken(name: string, ctx: CheckContext<DhcpContext>): string 
 	const own = ctx.rows[ctx.index];
 	const type = ctx.context?.others?.[name]
 		?? ([['servers', 'dhcp'], ['instances', 'dnsmasq'], ['tags', 'tag']] as const).find(([id]) => ctx.section(id).some(r => r.values !== own && rowName(r) === name))?.[1];
-	return type === undefined ? undefined : t('sewr.core.dhcp.name_is_another_section', 'The DHCP settings have a {type} section named {name} already: rename it in LuCI first', { name, type });
+	return type === undefined ? undefined : protect('error', t('sewr.core.dhcp.name_is_another_section', 'The DHCP settings have a {type} section named {name} already: rename it in LuCI first', { name, type }));
 }
 
 // The options that bear on where an instance listens, changed (or new)
@@ -353,9 +353,9 @@ export const daemonSections = (): FormSection<DhcpContext>[] => [
 		],
 	},
 	classSection('vendorclasses', 'vendorclass', t('sewr.core.dhcp.vendor_classes', 'Vendor classes'), t('sewr.core.dhcp.vendor_class', 'Vendor class to match'),
-		aside('explain', t('sewr.core.dhcp.explain.vendor_classes_help', 'Sets a tag on devices whose vendor class (option 60) has this text.')), t('sewr.core.dhcp.add_a_vendor_class', 'Add a vendor class'), t('sewr.core.dhcp.no_vendor_classes', 'No vendor classes.')),
+		aside('explain', t('sewr.core.dhcp.explain.vendor_classes_help', 'Sets a tag on devices whose vendor class (option 60) has this text.')), t('sewr.core.dhcp.add_a_vendor_class', 'Add a vendor class'), protect('state', t('sewr.core.dhcp.no_vendor_classes', 'No vendor classes.'))),
 	classSection('userclasses', 'userclass', t('sewr.core.dhcp.user_classes', 'User classes'), t('sewr.core.dhcp.user_class', 'User class to match'),
-		aside('explain', t('sewr.core.dhcp.explain.user_classes_help', 'Sets a tag on devices whose user class (option 77) has this text.')), t('sewr.core.dhcp.add_a_user_class', 'Add a user class'), t('sewr.core.dhcp.no_user_classes', 'No user classes.')),
+		aside('explain', t('sewr.core.dhcp.explain.user_classes_help', 'Sets a tag on devices whose user class (option 77) has this text.')), t('sewr.core.dhcp.add_a_user_class', 'Add a user class'), protect('state', t('sewr.core.dhcp.no_user_classes', 'No user classes.'))),
 	{
 		id: 'boots', type: 'boot', title: t('sewr.core.dhcp.boot_entries', 'Network boot (PXE)'), sortable: true, remove: true,
 		help: aside('explain', t('sewr.core.dhcp.explain.boot_help', 'The boot file and server dnsmasq sends to devices, all of them or those with a tag.')),
@@ -371,7 +371,7 @@ export const daemonSections = (): FormSection<DhcpContext>[] => [
 			{ option: 'dhcp_option', label: t('sewr.core.dhcp.dhcp_options', 'DHCP options'), type: 'list', validate: tagOption, placeholder: 'option:root-path,192.168.1.2:/srv/root' },
 			{ option: 'networkid', label: t('sewr.core.dhcp.for_devices_tagged', 'For devices tagged'), type: 'text', validate: matchTag, suggestions: tagSuggestions, help: aside('explain', t('sewr.core.dhcp.explain.for_devices_tagged_help', 'Empty: every device')) },
 			{ option: 'force', label: t('sewr.core.dhcp.send_options_unasked', 'Send the tag\'s options unasked'), type: 'flag', default: '0' },
-			instanceField(t('sewr.core.dhcp.boot_instance_help', 'The instance that sends it')),
+			instanceField(aside('explain', t('sewr.core.dhcp.explain.boot_instance_help', 'The instance that sends it'))),
 		],
 	},
 	{
@@ -397,7 +397,7 @@ export const daemonSections = (): FormSection<DhcpContext>[] => [
 		hint: hintBoot6,
 		fields: [
 			{ option: 'url', label: t('sewr.core.dhcp.boot_url', 'URL'), type: 'text', validate: bootUrl, required: true, placeholder: 'tftp://[fd00::1]/pxe.efi' },
-			{ option: 'arch', label: t('sewr.core.dhcp.arch', 'Architecture'), type: 'text', validate: arch, placeholder: t('sewr.core.dhcp.any', 'any'), suggestions: ARCHES().map(([a, l]): Choice => [a, `${a}: ${l}`]) },
+			{ option: 'arch', label: t('sewr.core.dhcp.arch', 'Architecture'), type: 'text', validate: arch, placeholder: t('sewr.core.dhcp.any', 'any'), suggestions: ARCHES().map(([a, l]): Choice => [a, t('sewr.core.dhcp-daemons.arch_choice', '{arch}: {label}', { arch: a, label: l })]) },
 		],
 	},
 ];

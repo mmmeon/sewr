@@ -5,6 +5,7 @@
 import { type ChangesOptions, type ChangesSay, changesSay, StagedChanges, TOOL_NAME, type Uci, type UciChanges } from './client.ts';
 import { errorText } from './errors.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // what the pending-changes bar needs the session to be allowed: what sync()
 // needs (the client's)
@@ -16,9 +17,9 @@ export { syncNeeds } from './client.ts';
 // rollback (its name, when it's one, said in the sentence: the client's
 // words put it in as a fragment)
 export const sewrChangesSay: ChangesSay = (what, detail) => (what === 'pending-busy'
-	? t('sewr.core.changes.pending_busy', 'The router was too busy to answer, so sewr couldn\'t tell whether an apply waits for confirmation. Reload the page in a moment.')
+	? protect('error', t('sewr.core.changes.pending_busy', 'The router was too busy to answer, so sewr couldn\'t tell whether an apply waits for confirmation. Reload the page in a moment.'))
 	: what === 'external'
-		? t('sewr.core.changes.external', 'Not applied: an outside tool{named, select, yes { ({tool})} other {}} has a rollback of its own pending, which sewr can\'t confirm or undo. Try again once it has ended.', { named: detail && TOOL_NAME.test(detail) ? 'yes' : 'no', tool: detail ?? '' })
+		? protect('error', t('sewr.core.changes.external', 'Not applied: an outside tool{named, select, yes { ({tool})} other {}} has a rollback of its own pending, which sewr can\'t confirm or undo. Try again once it has ended.', { named: detail && TOOL_NAME.test(detail) ? 'yes' : 'no', tool: detail ?? '' }))
 	: t(`sewr.client.changes.${what}`, '{words}', { words: changesSay(what, detail), detail: detail ?? '' }));
 
 // StagedChanges saying sewr's words

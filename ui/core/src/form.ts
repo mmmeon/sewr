@@ -32,6 +32,7 @@ import { call, uciText as text, uciList, type Ubus, UbusError, UbusStatus, type 
 import type { FormState } from './form-state.ts';
 import { demoAnswer } from './errors.ts';
 import { perLocale, t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // a textarea's text at most (a button's panel's too), in bytes
 export const TEXT_MAX = 32768;
@@ -1046,7 +1047,7 @@ const nameField = (n: Named<any>): Field => ({
 // the sections to change aren't what the form loaded any more
 export class StaleError extends Error {
 	constructor() {
-		super(t('sewr.core.form.these_settings_changed_on_the', 'These settings changed on the router since they were loaded (an apply, a revert or another session)'));
+		super(protect('error', t('sewr.core.form.these_settings_changed_on_the', 'These settings changed on the router since they were loaded (an apply, a revert or another session)')));
 		this.name = 'StaleError';
 	}
 }

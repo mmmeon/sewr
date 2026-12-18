@@ -67,9 +67,9 @@ test('sewr-ext-check: a line for each problem, with its file and place', () => {
 		'ACL: sewr-demo: an ACL group is named ID-sewr, ID one of the package\'s ext.d ids (not sewr*, private-sewr* or luci-*)',
 		'EXT/Upper.json: not a valid file name (lower-case letters, digits and -, then .json)',
 		'EXT/broken.json: not JSON',
-		'EXT/clash2.json: contribute[0]: clash.json makes the same interfaces.proto contribution and comes first: it\'s kept (left out)',
+		'EXT/clash2.json: contribute[0]: clash.json makes the same interfaces.proto addition and comes first: it\'s kept (left out)',
 		'EXT/demo.json: contribute[0].blocks[0].type: unknown widget “gauge” (left out: this sewr\'s clients don\'t know it)',
-		'EXT/demo.json: contribute[1]: sewr has this interfaces.proto contribution built in (left out)',
+		'EXT/demo.json: contribute[1]: sewr has this interfaces.proto addition built in (left out)',
 		'EXT/refused.json: contribute[0].title: empty (refused: none of it shows)',
 	]);
 	assert.equal(r.definitions, 7);
@@ -82,7 +82,7 @@ test('sewr-ext-check: two packages with a file of one name, and keys across pack
 	assert.equal(r.problems.length, 2);
 	assert.match(r.problems[0], /sewr-def-b\/root\/usr\/share\/sewr\/ext\.d\/same\.json: .*sewr-def-a.*same\.json has the same name: a router can have only one$/);
 	// b.json comes before wireguard.json on a router: WireGuard's own protocol would be the one left out
-	assert.match(r.problems[1], /sewr-app-wireguard\/.*\/wireguard\.json: contribute\[0\]: b\.json makes the same interfaces\.proto contribution and comes first: it's kept \(left out\)$/);
+	assert.match(r.problems[1], /sewr-app-wireguard\/.*\/wireguard\.json: contribute\[0\]: b\.json makes the same interfaces\.proto addition and comes first: it's kept \(left out\)$/);
 });
 
 test('sewr-ext-check: a file that can\'t be read is a problem, a dotfile no file, and every problem one line', () => {
@@ -143,6 +143,39 @@ test('sewr-ext-check: a warning, not a problem, for a text without a key and a k
 	assert.equal(run.status, 0);
 	assert.equal(run.stderr.trim().split('\n').length, 2);
 	assert.match(run.stdout, /^sewr-ext-check: 1 definition in 1 package, no problems, 2 warnings\n$/);
+});
+
+test('sewr-ext-check: kinds: an unknown one a problem; a warning for a kind its place has, an aside alone where a protected kind is, parts that are one, a key on parts of different kinds', () => {
+	const k = (text: string, key: string, kind?: string) => ({ text, key, ...(kind ? { kind } : {}) });
+	const stop = { actions: { stop: { label: k('Stop', 'kinds.stop'), call: { object: 'kinds-sewr', method: 'stop' }, confirm: [k('Stop it?', 'kinds.stop_it'), k('Traffic drops.', 'kinds.stop_it', 'warning')] } } };
+	const dir = pkg('sewr-def-kinds', {
+		'sewr/ext.d/kinds.json': def('kinds', [{ ...page(k('Kinds', 'kinds.title') as never, [
+			{ type: 'text', text: k('Body.', 'kinds.body', 'text') },
+			{ type: 'actions', actions: ['stop'], note: [k('Only one.', 'kinds.only_one', 'advice')] },
+			{ type: 'actions', actions: ['stop'], note: [k('Explains.', 'kinds.explains'), k('Warns.', 'kinds.warns', 'warning')] },
+		]), intro: k('Fine.', 'kinds.fine', 'explain') }], stop),
+		'sewr/ext.d/empty.json': def('empty', [page(k('Empty', 'empty.title') as never, [
+			{ type: 'values', source: 's', items: [{ label: k('A', 'empty.a'), field: 'a' }], empty: [k('Do this.', 'empty.do_this', 'advice'), k('And that.', 'empty.and_that', 'hint')] },
+			{ type: 'values', source: 's', items: [{ label: k('A', 'empty.a'), field: 'a' }], empty: k('Just advice.', 'empty.just_advice', 'advice') },
+			{ type: 'values', source: 's', items: [{ label: k('A', 'empty.a'), field: 'a' }], empty: [k('Nothing.', 'empty.nothing'), k('Do this.', 'empty.do_this2', 'advice')] },
+		])], { sources: { s: { object: 'empty-sewr', method: 'status', parse: { as: 'json' } } } }),
+	});
+	const r = checkPackages([{ dir }]);
+	const ext = `${dir}/root/usr/share/sewr/ext.d`;
+	assert.deepEqual(r.problems, []);
+	assert.deepEqual(r.warnings.map(w => w.replace(ext, 'EXT')).sort(), [
+		'EXT/empty.json: contribute[0].blocks[0].empty: a user may hide all of it (advice, hint), where what\'s said (a state here) is never hidden (warning: give the part that must stay its kind)',
+		'EXT/empty.json: contribute[0].blocks[1].empty: a user may hide all of it (advice), where what\'s said (a state here) is never hidden (warning: give the part that must stay its kind)',
+		'EXT/kinds.json: actions.stop.confirm[0], actions.stop.confirm[1]: key “kinds.stop_it” on texts of different kinds (confirm, warning) (warning: a key for each)',
+		'EXT/kinds.json: contribute[0].blocks[0].text: kind “text” is what it is here anyway (warning: leave it out)',
+		'EXT/kinds.json: contribute[0].blocks[1].note: parts that are one (warning: write the text, not a list of one)',
+		'EXT/kinds.json: contribute[0].intro: kind “explain” is what it is here anyway (warning: leave it out)',
+	]);
+	// an unknown kind: the clients leave out what has it
+	const odd = pkg('sewr-def-odd', { 'sewr/ext.d/odd.json': def('odd', [page(k('Odd', 'odd.title') as never, [{ type: 'text', text: k('Body.', 'odd.body', 'aside') }])]) });
+	const o = checkPackages([{ dir: odd }]);
+	assert.equal(o.problems.length, 1);
+	assert.match(o.problems[0], /odd\.json: contribute\[0\]\.blocks\[0\]\.text\.kind: unknown kind of text “aside” \(left out: this sewr's clients don't know it\)/);
 });
 
 // The Python script sewr.mk runs without Node, on the same packages: both fail or neither, on the same groups

@@ -5,8 +5,8 @@
 
 import {
 	DETAILS_WORDS, detailLines, detailsErrorText, earlierPackageText, FEED_WORDS, feedLabel, FEEDS_INTRO, FEEDS_TITLE, feedsLoadErrorText, FeedsEditor,
-	feedTooLongText, feedView, filesNote, loadPackageUploadInfo, OPTION_WORDS, OPTIONS_NOTE, OPTIONS_TITLE, otherText, type PackageActions,
-	type PackageDetails, packageError, PackageUpload, packageUploadButtonText, type PageOptions, sha256Hex, toHex, UPLOAD_INTRO, UPLOAD_TITLE, UPLOAD_WORDS,
+	feedTooLongText, feedView, filesNote, OPTION_WORDS, OPTIONS_NOTE, OPTIONS_TITLE, otherText, type PackageActions,
+	type PackageDetails, type PackageUploadInfo, PackageUpload, packageUploadButtonText, type PageOptions, sha256Hex, toHex, UPLOAD_INTRO, UPLOAD_TITLE, UPLOAD_WORDS,
 	uploadFacts, uploadVerdictText, type Client, packageActionQuestion, type JobWatch, URL_WORDS, packageUrlShown, downloadQuestion, FETCH_KEY, FETCHING_NOTE,
 	listedText, afterTranslationsText, AFTER_WORDS, TRANSLATIONS_KEY, URL_MAX, listedByName, uploadWaits,
 } from '@sewr/core';
@@ -74,11 +74,10 @@ const packageFile = (file: File) => ({
 });
 
 // byName: the page's row to install a package by name (the lists have the upload's)
-export function UploadCard({ ubus, onExpired, actions, client, busy: jobBusy, mayUntrusted, watch, byName }: Pick<ScreenProps, 'ubus' | 'onExpired'> & {
-	actions: PackageActions; client: Client; busy: boolean; mayUntrusted: boolean; watch: JobWatch; byName: (p: { name: string; version: string }) => ComponentChildren;
+export function UploadCard({ ubus, onExpired, info, actions, client, busy: jobBusy, mayUntrusted, watch, byName }: Pick<ScreenProps, 'ubus' | 'onExpired'> & {
+	info: ReturnType<typeof useLoad<PackageUploadInfo>>; actions: PackageActions; client: Client; busy: boolean; mayUntrusted: boolean; watch: JobWatch; byName: (p: { name: string; version: string }) => ComponentChildren;
 }) {
 	const id = useId();
-	const info = useLoad(() => loadPackageUploadInfo(ubus), packageError, onExpired, true, [ubus]);
 	const up = useController(() => new PackageUpload(ubus, { expired: onExpired, changed: () => void info.reload() }, watch), [ubus, watch], { expired: onExpired, changed: () => void info.reload() });
 	const s = useStore(up);
 	const { starting, error: actError } = useStore(actions);
@@ -245,11 +244,9 @@ export function UploadCard({ ubus, onExpired, actions, client, busy: jobBusy, ma
 	);
 }
 
-export function FeedsCard({ ubus, onExpired, canWrite }: Pick<ScreenProps, 'ubus' | 'onExpired'> & { canWrite: boolean }) {
+export function FeedsCard({ e, canWrite }: { e: FeedsEditor; canWrite: boolean }) {
 	const id = useId();
-	const e = useController(() => new FeedsEditor(ubus), [ubus], { expired: onExpired });
 	const s = useStore(e);
-	useEffect(() => void e.load(), [e]);
 	return (
 		<section class="card">
 			<h2>{FEEDS_TITLE()}</h2>

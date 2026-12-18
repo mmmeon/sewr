@@ -6,11 +6,14 @@
 
 import { type ExtFiles, type ExtList, type Json, nextExtList, type PluginPage, pluginPageNeeds, type Ubus } from '@sewr/core';
 import { h } from 'preact';
+import { retryable } from './pwa.ts';
 import { type Page, pages as builtIn, type ScreenProps } from './pages.ts';
 
 // core's list (views/ext-list.ts), its pages as the shell's
 // own: the pages as the definitions have them (the search's intro and form)
 export type ExtPages = Omit<ExtList, 'pages'> & { pages: Page[]; own: PluginPage[] };
+
+const loadPluginPage = retryable(() => import('./screens/plugin-page.tsx'));
 
 // A page another package added: its form writable as a settings page's
 // is (the form's uci and apply calls).
@@ -19,7 +22,7 @@ function entry(p: PluginPage, answers: Map<string, boolean>): Page {
 		path: p.path, title: p.title, group: p.group, ...(p.order !== undefined ? { order: p.order } : {}), plugin: true,
 		needs: pluginPageNeeds(p),
 		load: async () => {
-			const m = await import('./screens/plugin-page.tsx');
+			const m = await loadPluginPage();
 			return { default: (props: ScreenProps) => h(m.default, { ...props, page: p, answers }) };
 		},
 	};

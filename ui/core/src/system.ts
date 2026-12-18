@@ -26,8 +26,8 @@ import { call, Ubus, ubusAccess, UbusError } from './client.ts';
 import { demoText, errorText } from './errors.ts';
 import { type ChoiceContext, type Choice, type Field, type FormDef, type FormErrors, type Validator, validators } from './form.ts';
 import { zoneAliases, zoneinfo } from './zoneinfo.ts';
-import { perLocale, t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 export interface Led {
@@ -74,11 +74,11 @@ const LED_OPTIONS = new Set(['name', 'sysfs', 'trigger', 'default', 'brightness'
 	'port_mask', 'speed_mask', 'gpio', 'port_state', ...LED_COLORS.map(c => `color_${c}`)]);
 
 // netdev's modes (LuCI's), and a switch trigger's
-export const NETDEV_MODES: Choice[] = perLocale((): Choice[] => ([
+export const NETDEV_MODES: Choice[] = perLocaleList((): Choice[] => ([
 	['link', t('sewr.core.system.link_up', 'Link up')], ['link_10', t('sewr.core.system.link_at_10m', 'Link at 10M')], ['link_100', t('sewr.core.system.link_at_100m', 'Link at 100M')], ['link_1000', t('sewr.core.system.link_at_1g', 'Link at 1G')], ['link_2500', t('sewr.core.system.link_at_2_5g', 'Link at 2.5G')],
 	['link_5000', t('sewr.core.system.link_at_5g', 'Link at 5G')], ['link_10000', t('sewr.core.system.link_at_10g', 'Link at 10G')], ['half_duplex', t('sewr.core.system.half_duplex', 'Half duplex')], ['full_duplex', t('sewr.core.system.full_duplex', 'Full duplex')], ['tx', t('sewr.core.system.sending', 'Sending')], ['rx', t('sewr.core.system.receiving', 'Receiving')],
 ]));
-const SWITCH_MODES: Choice[] = perLocale((): Choice[] => ([['link', t('sewr.core.system.link_up', 'Link up')], ['tx', t('sewr.core.system.sending', 'Sending')], ['rx', t('sewr.core.system.receiving', 'Receiving')]]));
+const SWITCH_MODES: Choice[] = perLocaleList((): Choice[] => ([['link', t('sewr.core.system.link_up', 'Link up')], ['tx', t('sewr.core.system.sending', 'Sending')], ['rx', t('sewr.core.system.receiving', 'Receiving')]]));
 
 const PHY = perLocale((): Record<string, string> => ({ rx: t('sewr.core.system.phy_rx', 'receiving'), tx: t('sewr.core.system.phy_tx', 'sending'), assoc: t('sewr.core.system.phy_assoc', 'a client connected'), radio: t('sewr.core.system.radio_on', 'radio on'), tpt: t('sewr.core.system.phy_tpt', 'throughput') }));
 
@@ -125,7 +125,7 @@ export const systemValidators = {
 
 // dmesg -n's levels: the console shows messages more urgent than the
 // level, so each is named by the least urgent it shows (as LuCI's are)
-const CONSOLE_LEVELS = perLocale((): Choice[] => ([
+const CONSOLE_LEVELS = perLocaleList((): Choice[] => ([
 	['8', t('sewr.core.system.level_debug', 'Debug (all)')], ['7', t('sewr.core.system.level_info', 'Info')], ['6', t('sewr.core.system.level_notice', 'Notice')],
 	['5', t('sewr.core.system.level_warning', 'Warning')], ['4', t('sewr.core.system.level_error', 'Error')], ['3', t('sewr.core.system.level_critical', 'Critical')],
 	['2', t('sewr.core.system.level_alert', 'Alert')], ['1', t('sewr.core.system.level_emergency', 'Emergency only')],
@@ -170,12 +170,12 @@ export const systemSettings: FormDef<SystemContext> = perLocale((): FormDef<Syst
 				{ option: 'log_size', label: t('sewr.core.system.log_buffer_size', 'Log buffer size'), type: 'number', min: 16, max: 65536, default: '64', help: aside('explain', t('sewr.core.system.explain.kib_of_memory_for_the', 'KiB of memory for the system log')) },
 				{
 					option: 'log_file', label: t('sewr.core.system.log_file', 'Also write to a file'), type: 'text', validate: systemValidators.logFile, placeholder: '/tmp/system.log',
-					help: sentences(aside('explain', t('sewr.core.system.explain.log_file_help', 'Kept to the log buffer size when one is set (up to twice that, with the .old copy).')), t('sewr.core.system.log_file_on_flash', '/tmp is in memory; a file on flash wears it out.')),
+					help: sentences(aside('explain', t('sewr.core.system.explain.log_file_help', 'Kept to the log buffer size when one is set (up to twice that, with the .old copy).')), protect('warning', t('sewr.core.system.log_file_on_flash', '/tmp is in memory; a file on flash wears it out.'))),
 				},
 				{
 					option: 'conloglevel', label: t('sewr.core.system.console_log_level', 'Kernel messages on the console'), type: 'select',
 					choices: [['', t('sewr.core.system.console_level_unset', 'As the kernel starts')], ...CONSOLE_LEVELS],
-					help: sentences(aside('explain', t('sewr.core.system.explain.console_level', 'The serial console shows kernel messages this urgent or more; the kernel log keeps them all.')), t('sewr.core.system.console_level_stays', 'Set back, the level stays until the router restarts.')),
+					help: sentences(aside('explain', t('sewr.core.system.explain.console_level', 'The serial console shows kernel messages this urgent or more; the kernel log keeps them all.')), protect('warning', t('sewr.core.system.console_level_stays', 'Set back, the level stays until the router restarts.'))),
 				},
 				{ option: 'log_ip', label: t('sewr.core.system.log_server', 'Remote log server'), type: 'text', validate: 'host', placeholder: '192.168.1.10', help: aside('explain', t('sewr.core.system.explain.log_server_help', 'Sends the system log to a syslog server too')) },
 				{ option: 'log_remote', label: t('sewr.core.system.log_remote', 'Send to the log server'), type: 'flag', default: '1', depends: { log_ip: hasValue } },
@@ -310,11 +310,11 @@ export function parseLeds(list: any[]): Led[] {
 // LED entries the form has); undefined when it has some
 export function ledNote(leds: Led[] | undefined, entries: number): string | undefined {
 	if (leds?.length) return undefined;
-	return t('sewr.core.system.no_leds', '{why, select, none {This router reports no LEDs} other {The router\'s LEDs couldn\'t be listed}}{entries, select, yes {: LED entries keep their LED, and new ones can\'t be added.} other {, so none can be added.}}', { why: leds ? 'none' : 'unlisted', entries: entries ? 'yes' : 'no' });
+	return protect('state', t('sewr.core.system.no_leds', '{why, select, none {This router reports no LEDs} other {The router\'s LEDs couldn\'t be listed}}{entries, select, yes {: LED entries keep their LED, and new ones can\'t be added.} other {, so none can be added.}}', { why: leds ? 'none' : 'unlisted', entries: entries ? 'yes' : 'no' }));
 }
 
 // what the page leaves to LuCI, said under it in both clients
-export const SYSTEM_LEFT_TO_LUCI = () => t('sewr.core.system.system_left_to_luci', 'Left to LuCI: the router\'s description and notes, cron\'s log level and compressed memory (zram).');
+export const SYSTEM_LEFT_TO_LUCI = () => aside('explain', t('sewr.core.system.explain.system_left_to_luci', 'Left to LuCI: the router\'s description and notes, cron\'s log level and compressed memory (zram).'));
 
 // --- restarting the router
 

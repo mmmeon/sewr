@@ -9,6 +9,7 @@ import { anyExtensions, type ExtFiles, extListStep, loadExtListOnly, loadFollowU
 import { extTexts } from '../src/views/ext-list.ts';
 import { board, denied, endpoint, notFound, router, uciRouter } from './router.ts';
 import { Ubus as UbusClient } from '../src/client.ts';
+import { apartCall } from '../src/load.ts';
 import { UserActivity } from '../src/activity.ts';
 import { loadHealthCount } from '../src/health-checks.ts';
 import { Notices } from '../src/notices.ts';
@@ -82,6 +83,35 @@ test('startup: every page\'s checks from the session\'s whole ACL, one session.a
 	assert.equal(s.access.get('ubus:sewr-monitor:stats'), true);
 	assert.equal(s.access.get('uci:dhcp:write'), false);
 	assert.equal([...s.access.values()].filter(Boolean).length, 5);
+});
+
+test('startup keeps the session\'s ACL: a page\'s access answered from it at once, nothing asked; gone with the session\'s memory', async () => {
+	const { AccessController } = await import('../src/access-controller.ts');
+	const { clearCache } = await import('../src/page-cache.ts');
+	clearCache();
+	const r = setup();
+	r.ubus.sid = '0123456789abcdef0123456789abcdef'; // signed in (an anonymous session's isn't kept)
+	r.grants.add('ubus:sewr-monitor:stats');
+	await loadStartup(r.ubus, signInChecks, true);
+	const asked = r.requests.length;
+	const page = [ubusAccess('sewr-monitor', 'stats'), uciAccess('dhcp', 'write')];
+	const c = new AccessController(r.ubus, page, { expired: () => assert.fail() });
+	assert.equal(c.known, true);
+	assert.equal(c.may(page[0]), true);
+	assert.equal(c.may(page[1]), false);
+	c.start();
+	await new Promise(res => setTimeout(res, 0));
+	assert.equal(r.requests.length, asked);
+	c.stop();
+	// signed out (or in again): asked of rpcd
+	clearCache();
+	const again = new AccessController(r.ubus, page, { expired: () => assert.fail() });
+	assert.equal(again.known, false);
+	again.start();
+	await new Promise(res => setTimeout(res, 0));
+	assert.equal(r.requests.length, asked + 1);
+	assert.equal(again.may(page[0]), true);
+	again.stop();
 });
 
 test('startup: again after a reconnect without the board; nothing the session may not use is asked', async () => {
@@ -313,7 +343,8 @@ function afterSignIn(answer: (c: { object: string; method: string }) => object |
 		for (const [key, gate] of gates) if (body.includes(`"${key.split('.')[0]}","${key.split('.')[1]}"`)) await gate;
 		return r.fetch(url, init);
 	};
-	return Object.assign(r, { ubus: new UbusClient({ url: '/ubus', fetch }), hold, release });
+	// as the shells make theirs: the same moment's calls in one request
+	return Object.assign(r, { ubus: new UbusClient({ url: '/ubus', fetch, merge: { apart: apartCall } }), hold, release });
 }
 
 const grants: RouterNoticesGrants = { ...routerNoticesGrants(undefined), notices: true, health: true, upgradable: true };
@@ -424,6 +455,7 @@ test('after sign-in: the lists\' upgrades once, whether the Overview\'s load is 
 	const t = new RouterNotices(q.ubus, m, new UserActivity(60_000), { grants: { ...grants, health: false }, access: undefined, expired: () => {} });
 	q.hold('sewr.notices');
 	t.start();
+	await sleep(1); // (the notices' request sent: asked in the same moment, the load would go in it)
 	assert.equal(await loadOverviewUpgrades(q.ubus), 1);
 	q.release('sewr.notices');
 	await sleep(10);

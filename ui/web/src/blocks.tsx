@@ -193,6 +193,6 @@ export function SourceRows({ state, children }: { state?: BlockSource; children:
 	return <>
 		{state?.error && <p class="error" data-state="bad" role="alert">{sourceErrorText(state.error)}</p>}
 		{state?.waiting ? <p class="muted" data-state="empty" role="status">{state.waiting}</p> : state?.note ? <p class="muted">{state.note}</p>
-			: state?.rows ? children(state.rows) : !state?.error && <p class="muted">{LOADING()}</p>}
+			: state?.rows ? children(state.rows) : !state?.error && <p class="muted" data-loading>{LOADING()}</p>}
 	</>;
 }

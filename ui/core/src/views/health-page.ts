@@ -15,7 +15,8 @@ import { PageActions, type PageOn } from '../page-actions.ts';
 import { pageTitle } from '../pages.ts';
 import { errorText } from '../errors.ts';
 import { perLocale, t } from '../i18n.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
+import { cached, keep } from '../page-cache.ts';
 
 export const HEALTH_NOTE = () => aside('explain', t('sewr.core.views.health-page.explain.health_note', 'What sewr can tell for certain is wrong with the router as it is now. It reads only settings in the forms its own pages write: it may miss a problem, but doesn\'t make one up.'));
 // (the Overview's count is the settings' alone)
@@ -23,7 +24,7 @@ export const HEALTH_COUNT_NOTE = () => aside('explain', t('sewr.core.views.healt
 export const NO_FINDINGS = () => t('sewr.core.views.health-page.no_findings', 'Nothing wrong that sewr can tell.');
 export const STAGE_FIX = () => t('sewr.core.views.health-page.stage_fix', 'Stage fix');
 export const STAGING_FIX = () => t('sewr.core.views.health-page.staging_fix', 'Staging…');
-export const FIX_STAGED = () => t('sewr.core.views.health-page.fix_staged', 'Staged: apply it from the bar.');
+export const FIX_STAGED = () => protect('state', t('sewr.core.views.health-page.fix_staged', 'Staged: apply it from the bar.'));
 export const NO_FIX = () => t('sewr.core.views.health-page.no_fix', 'No fix offered:');
 export const WOULD_STAGE = () => t('sewr.core.views.health-page.would_stage', 'Would stage:');
 export const CHECK_AGAIN = () => t('sewr.core.common.check_again', 'Check again');
@@ -70,9 +71,15 @@ export interface HealthState {
 	load?: HealthLoad;
 	loadError?: string;
 	loading: boolean;
+	// load is this session's last, kept (page-cache.ts), until this page's
+	// own answers: shown, no fix staged from it
+	stale?: boolean;
 	staging?: string; // the finding whose fix is being staged
 	result?: { id: string; ok: boolean; text: string };
 }
+
+// (the page cache's key: the page's last load)
+const KEPT = 'health';
 
 export class HealthPage extends PageActions<HealthState, PageOn> {
 	readonly #access: Map<string, boolean> | undefined;
@@ -85,7 +92,10 @@ export class HealthPage extends PageActions<HealthState, PageOn> {
 	#waiting = false;
 
 	constructor(ubus: Ubus, access: Map<string, boolean> | undefined, changes?: Changes, snapshots?: StagedSnapshots, opts: { recheckMs?: number } = {}) {
-		super(ubus, { loading: false });
+		// (the last check's, a revisit's at once: the services' may take
+		// RECHECK_MS more)
+		const load = cached<HealthLoad>({ session: ubus, key: KEPT });
+		super(ubus, { loading: false, ...(load ? { load, stale: true } : {}) });
 		this.#access = access;
 		this.#changes = changes;
 		this.#snapshots = snapshots;
@@ -113,14 +123,16 @@ export class HealthPage extends PageActions<HealthState, PageOn> {
 
 	async load(): Promise<void> {
 		const gen = ++this.#gen;
+		const sid = this.ubus.sid;
 		this.set({ loading: true });
 		await this.guard(async () => {
 			const load = await loadHealthPage(this.ubus, this.#access, { recheckMs: this.#recheckMs });
 			if (gen !== this.#gen) return;
+			keep({ session: this.ubus, key: KEPT }, sid, load);
 			this.#staged.clear();
 			// what came of a fix goes with its finding (applied and kept, it's gone)
 			const result = this.state.result && load.findings.some(f => f.id === this.state.result!.id) ? this.state.result : undefined;
-			this.set({ load, loadError: undefined, loading: false, result });
+			this.set({ load, loadError: undefined, loading: false, stale: false, result });
 		}, e => (gen === this.#gen ? { loadError: errorText(e), loading: false } : {}), { loading: false });
 	}
 
@@ -136,7 +148,7 @@ export class HealthPage extends PageActions<HealthState, PageOn> {
 	/** whether a fix can be staged now: none under way, no apply, nothing being saved */
 	get ready(): boolean {
 		const c = this.#changes?.state;
-		return !this.state.staging && !(c && (inFlight(c.apply) || c.staging));
+		return !this.state.staging && !this.state.stale && !(c && (inFlight(c.apply) || c.staging));
 	}
 
 	/** stages a finding's fix; true if it did */

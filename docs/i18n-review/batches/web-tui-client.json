@@ -1,0 +1,1486 @@
+{
+  "batch": "web-tui-client",
+  "changes": [
+    {
+      "id": "sewr.web.changes.applied_elsewhere",
+      "en": "applied or reverted in the tab that edits settings",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "read-only status after the unapplied count, like the terminal's edited_elsewhere",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.open",
+      "en": "Open {url}",
+      "now": "warning",
+      "to": "text",
+      "action": "rekind-protected",
+      "how": "protect(text) or narrow the class rule",
+      "why": "a link's label; swept in because the class expression `n.warn ? 'notice' : …` contains the word warn",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.this_browser_can_t_keep",
+      "en": "This browser can't keep what the changes were saved against, so applying can't check that nothing changed since.",
+      "now": "state",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "rule: a literal data-state value: \"warn\" → warning, \"bad\" → error, \"ok\"/\"empty\" → state (any other data-state, or a conditional one, as now)",
+      "why": "a risk (applying can't check for outside changes), drawn as a warn notice",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.kept_elsewhere",
+      "en": "kept or undone in the tab that edits settings",
+      "now": "error",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "read-only status; swept in by the conditional class `said?.error ? 'error' : …`",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.keep_anyway",
+      "en": "Keep anyway",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "protect(confirm)",
+      "why": "a confirmation's key: keeps an apply that would roll back",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.keep_the_changes",
+      "en": "Keep the changes",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "protect(confirm)",
+      "why": "a confirmation's key (keep the changes)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.undo_now",
+      "en": "Undo now",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "protect(confirm)",
+      "why": "a confirmation's key (undo now)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.yes_apply_anyway",
+      "en": "Yes, apply anyway",
+      "now": "state",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the question's yes",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.changes.keep_changes_from_another_session",
+      "en": "Keep changes from another session",
+      "now": "state",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the label of a question box (as a ConfirmBox label)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.changes.changes_applied_from_another_session",
+      "en": "Changes applied from another session are waiting for confirmation; the router undoes them in",
+      "now": "state",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the question's text, first half of a sentence cut around <strong>{left} s</strong>; the countdown informs, the question asks",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.changes.unless_confirmed_keep_them_if",
+      "en": "unless confirmed. Keep them if this page works as expected.",
+      "now": "state",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the question itself (keep them if …)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.notices.couldn_t_load_the_full",
+      "en": "Couldn't load the full list.",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "call site: class error / role alert, or protect(error)",
+      "why": "a load failure, drawn muted",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.job-dialog.no_package_action_yet",
+      "en": "No package action yet",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "empty: no job yet",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.page-absent.no_such_page",
+      "en": "No such page.",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "protect(error)",
+      "why": "the address names no page (a not-found)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.screens.action-panel.the_browser_didn_t_let",
+      "en": "The browser didn't let the page copy it: select the text and copy it.",
+      "now": "text",
+      "to": "split",
+      "action": "split",
+      "how": "protect(error) + aside(advice)",
+      "why": "the copy failed (said in the role=status slot with the success) and how to do it by hand",
+      "confidence": "low",
+      "split": [
+        {
+          "en": "The browser didn't let the page copy it.",
+          "kind": "error"
+        },
+        {
+          "en": "Select the text and copy it.",
+          "kind": "advice"
+        }
+      ]
+    },
+    {
+      "id": "sewr.web.common.still_up_reload",
+      "en": "{still_up_text} Reload the page to check.",
+      "now": "state",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "rule: a literal data-state value: \"warn\" → warning, \"bad\" → error, \"ok\"/\"empty\" → state (any other data-state, or a conditional one, as now)",
+      "why": "drawn as a warn notice; says the restart may not have happened (still_up_text was made warning in views-other)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.cron.task_off",
+      "en": "off",
+      "now": "state",
+      "to": "text",
+      "action": "rekind-protected",
+      "how": "protect(text) or narrow data-state",
+      "why": "a row summary value; swept in by data-state=\"disabled\"",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.history.the_apply_of",
+      "en": "{undoing} (the apply of {heading})",
+      "now": "state",
+      "to": "text",
+      "action": "rekind-protected",
+      "how": "protect(text) or narrow data-state",
+      "why": "a button's aria-label; swept in by the row's data-state (unreadable row)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.history.of",
+      "en": "{undo} (of {heading})",
+      "now": "state",
+      "to": "text",
+      "action": "rekind-protected",
+      "how": "protect(text) or narrow data-state",
+      "why": "a button's aria-label; swept in by the row's data-state",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.admin.remove_key",
+      "en": "Remove key {key}",
+      "now": "confirm",
+      "to": "text",
+      "action": "split-id",
+      "how": "new id: sewr.web.screens.admin.remove_key_button for admin.tsx:174 (the Remove button's aria-label); admin.tsx:180 (ConfirmBox label) keeps the id as confirm",
+      "why": "one id is a button's label and a question box's label",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.page_opened_from_the_search",
+      "en": "{count, plural, one {# page opened from the search, listed first when it opens (in this browser).} other {# pages opened from the search, listed first when it opens (in this browser).}}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "what is kept now (a count)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.no_pages_opened_from_the",
+      "en": "No pages opened from the search yet.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "empty",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.no_theme_is_installed",
+      "en": "No theme is installed on the router, so the look is sewr's plain layout.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "none installed: what is true now (its advice sibling is apart already)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.kept_in_this_browser_for",
+      "en": "Kept in this browser, for this router.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "where the choice is kept now (the other branch is the account's); not an explanation",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.screens.settings.s_default_on_this_router",
+      "en": "{who}'s default on this router: {scheme}, {look}.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "the account's current default",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.has_no_default_on_this",
+      "en": "{styles, select, yes {{who} has no default on this router: a browser without its own choice is Auto, {look}.} other {{who} has no default on this router: a browser without its own choice is Auto.}}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "none set now, and what follows from it",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.this_browser_has_its_own",
+      "en": "This browser has its own choice.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "this browser's current status",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.settings.this_browser_follows_it",
+      "en": "This browser follows it.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "this browser's current status",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.screens.system.restarting",
+      "en": "Restarting…",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "the button reads Restarting… while the request is sent (busy)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.search-list.results_or_more",
+      "en": "{count, plural, one {# or more result} other {# or more results}}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "the search's outcome, the alternative of \"Nothing found.\"",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.search-list.results",
+      "en": "{count, plural, one {# result} other {# results}}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "the search's outcome",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.a_new_version_of_this",
+      "en": "A new version of this page is on the router.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning) at the raiseIf call (title passed as an argument; the tone rule doesn't reach)",
+      "why": "title of a tone:'warn' notice; place wins (see notes: the slot looks wrong)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.part_of_this_page_couldn",
+      "en": "Part of this page couldn't be loaded: sewr may have been updated on the router.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning) at the raiseIf call",
+      "why": "title of a tone:'warn' notice; a failure, place wins",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.settings_are_now_being_edited",
+      "en": "Settings are now being edited in another tab.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning) at the raiseIf call",
+      "why": "title of a tone:'warn' notice (read-only state); place wins",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.settings_are_being_edited_in",
+      "en": "Settings are being edited in another tab.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning) at the raiseIf call",
+      "why": "title of a tone:'warn' notice (read-only state); place wins",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.packages_additions_arent_shown",
+      "en": "{count, plural, one {A package's addition isn't shown} other {{count} packages' additions aren't shown}}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "summary of refused additions: what is not shown now",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.try_again",
+      "en": "Try again",
+      "now": "error",
+      "to": "text",
+      "action": "rekind-protected",
+      "how": "protect(text) or keep buttons out of role=alert",
+      "why": "a button, swept in by the section's role=\"alert\"",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.shell.leave_under_way",
+      "en": "{edits, select, yes {Leave {title}? {what} Its unsaved edits are lost too.} other {Leave {title}? {what}}}",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "protect(confirm) (said through BarText parts, outside JSX)",
+      "why": "the question (core's leave_unsaved was made confirm in core-a)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.shell.has_unsaved_edits_signing_out",
+      "en": "{title} has unsaved edits: signing out drops them.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning)",
+      "why": "the leave box's text: a risk (edits dropped), no question",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.shell.during_an_apply",
+      "en": "{label} during an apply",
+      "now": "warning",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the label of the leave question box (now warning from class \"warning\")",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.shell.with_work_under_way",
+      "en": "{label} with something under way",
+      "now": "warning",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the label of the leave question box",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.shell.with_unsaved_edits",
+      "en": "{label} with unsaved edits",
+      "now": "warning",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the label of the leave question box",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.shell.stay",
+      "en": "Stay",
+      "now": "warning",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the question's no (see notes: core-a made Cancel text)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.shell.sign_out_anyway",
+      "en": "Sign out anyway",
+      "now": "warning",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: an element with role=\"alertdialog\" → confirm (its own attributes too); role=\"status\" inside → state",
+      "why": "the question's yes",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.web.tabs.has_errors",
+      "en": "(has errors)",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "protect(error)",
+      "why": "screen-reader twin of the ⚠ drawn as an error: the tab has errors",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.web.widgets.saved_as",
+      "en": "Saved as {name}.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "a success, said through Said",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.action-panel.qr_unstyled",
+      "en": "The terminal shows no inverse video, which the QR code is drawn with in ASCII. Save the text instead, or start sewr with --unicode.",
+      "now": "text",
+      "to": "split",
+      "action": "split",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`) (tooSmall drawn red) / aside(advice)",
+      "why": "why no QR code is drawn, then how to get one",
+      "confidence": "low",
+      "split": [
+        {
+          "en": "The terminal shows no inverse video, which the QR code is drawn with in ASCII.",
+          "kind": "error"
+        },
+        {
+          "en": "Save the text instead, or start sewr with --unicode.",
+          "kind": "advice"
+        }
+      ]
+    },
+    {
+      "id": "sewr.tui.action-panel.the_terminal_is_too_small",
+      "en": "The terminal is too small for the QR code: it needs {width}{times}{height}, there's {columns}{times}{rows}. Save the text instead, or make the terminal larger.",
+      "now": "text",
+      "to": "split",
+      "action": "split",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`) / aside(advice)",
+      "why": "why no QR code is drawn (red), then how to get one",
+      "confidence": "low",
+      "split": [
+        {
+          "en": "The terminal is too small for the QR code: it needs {width}{times}{height}, there's {columns}{times}{rows}.",
+          "kind": "error"
+        },
+        {
+          "en": "Save the text instead, or make the terminal larger.",
+          "kind": "advice"
+        }
+      ]
+    },
+    {
+      "id": "sewr.tui.action-panel.characters_read",
+      "en": "{label}: {count} characters read",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "what was read in, now",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.backup.r_to_retry",
+      "en": "{error} (r to retry)",
+      "now": "text",
+      "to": "split",
+      "action": "split",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`) for the error; keyHint-style aside(hint) for the key",
+      "why": "a red load error with the retry key appended; the key part is a hint (as parts.tsx's LoadFailed draws it apart, dim)",
+      "confidence": "low",
+      "split": [
+        {
+          "en": "{error}",
+          "kind": "error"
+        },
+        {
+          "en": "(r to retry)",
+          "kind": "hint"
+        }
+      ]
+    },
+    {
+      "id": "sewr.tui.common.is_a_directory",
+      "en": "{to} is a directory: add the file's name",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: `text` of an object literal with `error: true` → error (existing, views-other) at files.ts:269; rule: t(…) in an argument of a call to `setProblem` → error at backup-extras.tsx:160, backup.tsx:118",
+      "why": "refuses the path typed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.backup.replace_partition_file",
+      "en": "Replace {to}? A file of that name is there already: the partition's contents take its place.",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.common.replace_it",
+      "en": "Replace it",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "the question's yes",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.backup.its_name_has_characters_this",
+      "en": "Its name has characters this terminal shows as others: start sewr with --unicode to read it.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning)",
+      "why": "the name to type for a reset can't be read as shown: needed to act safely",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.backup.type_name_placeholder",
+      "en": "type {name} to confirm",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "protect(confirm)",
+      "why": "how to confirm a reset/restore (placeholder of the confirm-name field); never hide",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.backup.replace_a_file_of_that",
+      "en": "Replace {to}? A file of that name is there already: the backup takes its place.",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.changes.unapplied_change_they_re_dropped",
+      "en": "{count, plural, one {Revert # unapplied change? They're dropped from the session; the router's settings stay as they are.} other {Revert # unapplied changes? They're dropped from the session; the router's settings stay as they are.}}",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question; its detail informs",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.changes.changes_applied_from_another_session",
+      "en": "Changes applied from another session are waiting for confirmation. Keep them, if what you use works as expected?",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.changes.what_the_changes_were_saved",
+      "en": "What the changes were saved against couldn't be kept, so applying can't check that nothing changed since.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "rule: `text` beside `warn: true` → warning (existing, views-system)",
+      "why": "a risk note (warn: true)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.changes.keep_them",
+      "en": "{key} keep them{ellipsis}",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "call site: confirmKey(K.keepOffered, t(… 'keep them{ellipsis}')) (the {key} placeholder goes)",
+      "why": "the key that keeps another session's apply before it rolls back; the web's is a confirm box",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.changes.leave_the_field_first",
+      "en": "leave the field first: {keys}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "why the bar's keys don't work now; it carries confirm keys, so it must not be hideable",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.changes.edited_elsewhere",
+      "en": "settings are edited elsewhere",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "read-only status",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.local_path",
+      "en": "A local path",
+      "now": "text",
+      "to": "explain",
+      "action": "rekind-aside",
+      "how": "new id: sewr.tui.files.explain.local_path (aside in LOCAL_PATH, beside its hint)",
+      "why": "a path field's help",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.files.a_file_of_at_most",
+      "en": "{local_path}, a file of at most {kib} KiB: it takes the text's place, unsaved",
+      "now": "text",
+      "to": "explain",
+      "action": "rekind-aside",
+      "how": "new id: sewr.tui.files.explain.a_file_of_at_most",
+      "why": "a field's help (the limit is enforced by an error)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.files.local_path_saved",
+      "en": "{local_path}; the file is readable by you only",
+      "now": "text",
+      "to": "explain",
+      "action": "rekind-aside",
+      "how": "new id: sewr.tui.files.explain.local_path_saved",
+      "why": "a Save-to field's help; backup.explain.a_local_path_for_your says the same and is explain",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.there_s_no",
+      "en": "There's no {path}",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.not_allowed_to_use",
+      "en": "Not allowed to use {path}",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.is_a_directory",
+      "en": "{path} is a directory",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.a_part_of_isn_t",
+      "en": "A part of {path} isn't a directory",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.is_there_already",
+      "en": "{path} is there already",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.no_room_left_for",
+      "en": "No room left for {path}",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.is_on_a_read_only",
+      "en": "{path} is on a read-only file system",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) inside a function whose name ends in `Error` (existing, admin-system) (fileError)",
+      "why": "a file operation failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.saved_to_readable_by_you",
+      "en": "Saved to {to} (readable by you only).",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "a success said through say()",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.is_a_link_to_give",
+      "en": "{to} is a link to {target}; give the file's own path",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: `text` of an object literal with `error: true` → error (existing, views-other)",
+      "why": "refuses the path",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.files.replace_a_file_of_that",
+      "en": "Replace {to}? A file of that name is there already.",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.firmware-owut.can_t_load_the_firmware",
+      "en": "Can't load the firmware check: {error}",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`)",
+      "why": "a load error, drawn red (the `note` rule would make it a warning)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.firmware.can_t_load_the_firmware",
+      "en": "Can't load the firmware page: {error}",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "protect(error), or rule: the `text` attribute of <LoadFailed>",
+      "why": "a load error, drawn red",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.firmware.can_t_refresh_the_page",
+      "en": "Can't refresh the page: {error} (r to retry)",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`)",
+      "why": "a load error, drawn red; ends with the retry key (see r_to_retry)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.form.staged_not_saved_see_the",
+      "en": "{staged}: staged. {failed}: not saved, see the messages there.",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "protect(error)",
+      "why": "part of a save failed (drawn yellow: see notes)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.form.saving",
+      "en": "saving{ellipsis}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "saving, in the keys line",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.form.unsaved_edits",
+      "en": "unsaved edits",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`)",
+      "why": "drawn yellow beside the keys: edits not saved yet",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.form.an_apply_is_under_way",
+      "en": "An apply is under way: changes wait until it's done.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "why changes wait now",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.items.nothing_matches",
+      "en": "{pad}nothing matches",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "empty",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.items.to_read_in_the_text",
+      "en": "{pad}{local_path} to read in: the text isn't typed here",
+      "now": "text",
+      "to": "explain",
+      "action": "rekind-aside",
+      "how": "new id: sewr.tui.items.explain.to_read_in_the_text",
+      "why": "a path field's help line, drawn dim like fd.help",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.job-output.no_package_action_yet",
+      "en": "No package action yet.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "empty",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.login.signing_in",
+      "en": "Signing in{ellipsis}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "in progress",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.notices.nothing_needs_your_attention",
+      "en": "Nothing needs your attention.",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "empty",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.overview.couldnt_be_checked",
+      "en": "couldn't be checked",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "protect(error)",
+      "why": "a value saying the drift check failed",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.packages-extras.couldn_t_upload_the_package",
+      "en": "Couldn't upload the package: {error}",
+      "now": "text",
+      "to": "error",
+      "action": "rekind-protected",
+      "how": "rule: t(…) in an argument of a call to `setProblem` → error",
+      "why": "an upload failed",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.plugin-page.from_a_local_file_not",
+      "en": "From a local file, not saved yet:",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "rule: `text` beside a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"|\"yellow\"> likewise (wins over `note`)",
+      "why": "drawn yellow: the text shown isn't saved yet",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.sewr-settings.this_terminal_s_own_settings",
+      "en": "This terminal's own settings are in {file}.",
+      "now": "text",
+      "to": "explain",
+      "action": "rekind-aside",
+      "how": "new id: sewr.tui.sewr-settings.explain.this_terminal_s_own_settings",
+      "why": "where the terminal keeps its own settings: an explanation (dim note)",
+      "confidence": "low"
+    },
+    {
+      "id": "sewr.tui.shell.restaging",
+      "en": "Signed in. Staging your unapplied changes again{ellipsis}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "a running job, drawn plain while restaging",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.leave_under_way",
+      "en": "{edits, select, yes {Leave {title}? {what}: leaving stops it, and its unsaved edits are lost.} other {Leave {title}? {what}: leaving stops it.}}",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question (with its risk)",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.signing_out_drops_unapplied",
+      "en": "{count, plural, one {Signing out drops # unapplied change.} other {Signing out drops # unapplied changes.}}",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning)",
+      "why": "the quit question's detail ({why}): names a risk",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.quitting_stops_it",
+      "en": "{what}: quitting stops it.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning)",
+      "why": "the quit question's detail: names a risk",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.has_unsaved_edits",
+      "en": "{title} has unsaved edits.",
+      "now": "text",
+      "to": "warning",
+      "action": "rekind-protected",
+      "how": "protect(warning)",
+      "why": "the quit question's detail: edits are lost",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.quit_sewr",
+      "en": "Quit sewr? {why}",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "a question",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.quit",
+      "en": "Quit",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "rule: object literal with an `onYes` property (the terminal's Question): `text` and `yes` → confirm",
+      "why": "the question's yes",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.no_page_here_g_lists",
+      "en": "No page {path} here: g lists them.",
+      "now": "text",
+      "to": "split",
+      "action": "split",
+      "how": "rule: `title` beside a literal `tone` (existing, core-b) for the first; aside(hint) for the key",
+      "why": "a tone:'warn' notice title: what failed, then the key that lists pages",
+      "confidence": "low",
+      "split": [
+        {
+          "en": "No page {path} here.",
+          "kind": "warning"
+        },
+        {
+          "en": "g lists them.",
+          "kind": "hint"
+        }
+      ]
+    },
+    {
+      "id": "sewr.tui.shell.signing_out",
+      "en": "Signing out{ellipsis}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "in progress",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.not_allowed",
+      "en": "{dot} {count} not allowed ({key})",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "how many groups the account may not open",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.shell.press_again",
+      "en": "press {key} again",
+      "now": "text",
+      "to": "confirm",
+      "action": "rekind-protected",
+      "how": "protect(confirm) (askKeys.again)",
+      "why": "part of a question's keys line",
+      "confidence": "high"
+    },
+    {
+      "id": "sewr.tui.system.restarting",
+      "en": "Restarting{ellipsis}",
+      "now": "text",
+      "to": "state",
+      "action": "rekind-protected",
+      "how": "protect(state)",
+      "why": "in progress",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/web/src/changes.tsx:249",
+      "en": "OK",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "the bar's dismiss button",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/web/src/list-extras.tsx:11",
+      "en": "Actions",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "BUTTONS: the buttons column's header and data-label (sewr.web.blocks.actions has the same English)",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/web/src/screens/action-panel.tsx:87",
+      "en": "Copied.",
+      "now": "none",
+      "to": "state",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "success of the copy, said role=status",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/web/src/screens/action-panel.tsx:151",
+      "en": "None.",
+      "now": "none",
+      "to": "state",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "empty table fallback",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/web/src/screens/clients.tsx:56",
+      "en": "(no SSID)",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "a cell value for a hidden network (also overview.tsx:200)",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/web/src/screens/overview.tsx:200",
+      "en": "(no SSID)",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "as clients.tsx:56",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/action-panel.tsx:207",
+      "en": "None.",
+      "now": "none",
+      "to": "state",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "empty table fallback",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/admin-extras.tsx:97",
+      "en": "(enter: {remove}…)",
+      "now": "none",
+      "to": "hint",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "a key hint written by hand, with toLowerCase() on a translated label; should be keyHint",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/items.tsx:507",
+      "en": "(N {generate})",
+      "now": "none",
+      "to": "hint",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "a key hint written by hand, with toLowerCase() on a translated label",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/cron.tsx:102",
+      "en": "off",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "row summary (the web's is sewr.web.screens.cron.task_off)",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/form.tsx:192",
+      "en": "new",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "row marker (the web's is sewr.web.form.new_row)",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/items.tsx:523",
+      "en": "{from}–{to} of {count}",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "the pick list's position",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/items.tsx:537",
+      "en": "+ add",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "the list editor's empty last row",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/parts.tsx:95",
+      "en": "(r to retry)",
+      "now": "none",
+      "to": "hint",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "LoadFailed's retry key (sewr.tui.backup.r_to_retry has the same words)",
+      "confidence": "high"
+    },
+    {
+      "id": "ui/tui/src/changes.tsx:161",
+      "en": "{key} OK",
+      "now": "none",
+      "to": "hint",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "the bar's dismiss key, outside keyHint",
+      "confidence": "low"
+    },
+    {
+      "id": "ui/tui/src/shell.tsx:758",
+      "en": "DEMO",
+      "now": "none",
+      "to": "text",
+      "action": "leak",
+      "how": "call site: t(…) (with the wrapper its kind needs)",
+      "why": "the header measures `DEMO${SEP}` in English but draws t('sewr.tui.shell.demo'): the width is wrong once translated",
+      "confidence": "high"
+    }
+  ],
+  "rules": [
+    {
+      "pattern": "an element with role=\"alertdialog\" → confirm (its own attributes included); a role=\"status\" element inside it → state (nearest wins)",
+      "kind": "confirm",
+      "ids": [
+        "sewr.web.changes.yes_apply_anyway",
+        "sewr.web.changes.keep_changes_from_another_session",
+        "sewr.web.changes.changes_applied_from_another_session",
+        "sewr.web.changes.unless_confirmed_keep_them_if",
+        "sewr.web.shell.during_an_apply",
+        "sewr.web.shell.with_work_under_way",
+        "sewr.web.shell.with_unsaved_edits",
+        "sewr.web.shell.stay",
+        "sewr.web.shell.sign_out_anyway"
+      ],
+      "where": "ui/web/dev/i18n.ts placeOf (JSXElement branch); call sites ui/web/src/changes.tsx:318,326, shell.tsx:860"
+    },
+    {
+      "pattern": "in an object literal with an `onYes` property (the terminal's Question, tui/src/keys.ts:22): `text` and `yes` → confirm",
+      "kind": "confirm",
+      "ids": [
+        "sewr.tui.backup.replace_partition_file",
+        "sewr.tui.common.replace_it",
+        "sewr.tui.backup.replace_a_file_of_that",
+        "sewr.tui.changes.unapplied_change_they_re_dropped",
+        "sewr.tui.changes.changes_applied_from_another_session",
+        "sewr.tui.files.replace_a_file_of_that",
+        "sewr.tui.shell.leave_under_way",
+        "sewr.tui.shell.quit_sewr",
+        "sewr.tui.shell.quit"
+      ],
+      "where": "ui/web/dev/i18n.ts placeOf (Property branch); call sites tui/src/backup.tsx:119, backup-extras.tsx:161, files.ts:270, changes.tsx:92,129, shell.tsx:524,571"
+    },
+    {
+      "pattern": "the terminal's colours: `text` of an object literal with a literal `color: 'red'` → error, `color: 'yellow'` → warning; a JSX <Text color=\"red\"> → error, color=\"yellow\" → warning (wins over the `note` rule; `dim: true` gives nothing)",
+      "kind": "error | warning",
+      "ids": [
+        "sewr.tui.action-panel.qr_unstyled",
+        "sewr.tui.action-panel.the_terminal_is_too_small",
+        "sewr.tui.backup.r_to_retry",
+        "sewr.tui.firmware-owut.can_t_load_the_firmware",
+        "sewr.tui.firmware.can_t_refresh_the_page",
+        "sewr.tui.form.unsaved_edits",
+        "sewr.tui.plugin-page.from_a_local_file_not"
+      ],
+      "where": "ui/web/dev/i18n.ts placeOf; 89 red and 46 yellow places in ui/tui/src"
+    },
+    {
+      "pattern": "t(…) in an argument of a call to `setProblem` → error (the terminal's save/upload problem, drawn as the field's error)",
+      "kind": "error",
+      "ids": [
+        "sewr.tui.packages-extras.couldn_t_upload_the_package",
+        "sewr.tui.common.is_a_directory"
+      ],
+      "where": "tui/src/packages-extras.tsx:94, backup-extras.tsx:160, backup.tsx:118"
+    },
+    {
+      "pattern": "a literal data-state value on a JSX element: \"warn\" → warning, \"bad\" → error, \"ok\"/\"empty\" → state; today any data-state gives state",
+      "kind": "warning | error | state",
+      "ids": [
+        "sewr.web.changes.this_browser_can_t_keep",
+        "sewr.web.common.still_up_reload"
+      ],
+      "where": "ui/web/dev/i18n.ts:122 (`jsxAttr(o, 'data-state')`); base.css draws warn/bad/ok"
+    },
+    {
+      "pattern": "t(…) inside a function or const arrow whose name ends in `Error` (existing, admin-system): fileError",
+      "kind": "error",
+      "ids": [
+        "sewr.tui.files.there_s_no",
+        "sewr.tui.files.not_allowed_to_use",
+        "sewr.tui.files.is_a_directory",
+        "sewr.tui.files.a_part_of_isn_t",
+        "sewr.tui.files.is_there_already",
+        "sewr.tui.files.no_room_left_for",
+        "sewr.tui.files.is_on_a_read_only"
+      ],
+      "where": "tui/src/files.ts:34"
+    },
+    {
+      "pattern": "`text` of an object literal with `error: true` → error (existing, views-other)",
+      "kind": "error",
+      "ids": [
+        "sewr.tui.files.is_a_link_to_give",
+        "sewr.tui.common.is_a_directory"
+      ],
+      "where": "tui/src/files.ts:264,269"
+    },
+    {
+      "pattern": "`text` beside `warn: true` → warning (existing, views-system)",
+      "kind": "warning",
+      "ids": [
+        "sewr.tui.changes.what_the_changes_were_saved"
+      ],
+      "where": "tui/src/changes.tsx:151"
+    },
+    {
+      "pattern": "`title` beside a literal `tone` (existing, core-b)",
+      "kind": "warning",
+      "ids": [
+        "sewr.tui.shell.no_page_here_g_lists"
+      ],
+      "where": "tui/src/shell.tsx:601"
+    }
+  ],
+  "words": [
+    {
+      "word": "--unicode (the terminal's option), ASCII, inverse video",
+      "class": "keep",
+      "ids": [
+        "sewr.tui.action-panel.qr_unstyled",
+        "sewr.tui.backup.its_name_has_characters_this"
+      ]
+    },
+    {
+      "word": "sewr-web, sewr-theme-* (package names)",
+      "class": "keep",
+      "ids": [
+        "sewr.web.shell.ext_newer",
+        "sewr.web.screens.settings.advice.theme_package_adds_one",
+        "sewr.web.screens.settings.explain.the_themes_installed_on_the"
+      ]
+    },
+    {
+      "word": "terminal keys in text: g, r, t, *, ~ (home directory), enter, esc, tab, space, ctrl-n/ctrl-p",
+      "class": "keep",
+      "ids": [
+        "sewr.tui.shell.no_page_here_g_lists",
+        "sewr.tui.backup.r_to_retry",
+        "sewr.tui.files.hint.home"
+      ]
+    },
+    {
+      "word": "Enter, Esc, ↑/↓ (the web's keys)",
+      "class": "keep",
+      "ids": [
+        "sewr.web.search-list.hint.keys"
+      ]
+    },
+    {
+      "word": "tab (the browser tab that edits settings; “this tab may edit settings”, “Edit here”)",
+      "class": "term",
+      "meaning": "one browser tab holds sewr's edit lock; others show settings read-only. Not a page tab (the terminal's t/T, a definition's Tab): a glossary must keep the two apart",
+      "ids": [
+        "sewr.web.changes.applied_elsewhere",
+        "sewr.web.settings.settings_are_being_edited_in",
+        "sewr.web.screens.dhcp.making_once_editable"
+      ]
+    },
+    {
+      "word": "session (changes applied from another session)",
+      "class": "term",
+      "meaning": "another signed-in client (browser or terminal) on the router, not a time span",
+      "ids": [
+        "sewr.web.changes.changes_applied_from_another_session",
+        "sewr.tui.changes.changes_applied_from_another_session",
+        "sewr.web.changes.keep_changes_from_another_session"
+      ]
+    },
+    {
+      "word": "unapplied change; revert (vs undo)",
+      "class": "term",
+      "meaning": "a staged change not yet applied; Revert drops it from the session (the router untouched), Undo rolls back an apply",
+      "ids": [
+        "sewr.tui.changes.unapplied_change_they_re_dropped",
+        "sewr.tui.shell.signing_out_drops_unapplied",
+        "sewr.tui.shell.restaging"
+      ]
+    },
+    {
+      "word": "keep the changes / undo now",
+      "class": "term",
+      "meaning": "the two answers to an unconfirmed apply: confirm it, or roll it back now",
+      "ids": [
+        "sewr.web.changes.keep_the_changes",
+        "sewr.tui.keys.keep_changes",
+        "sewr.web.changes.undo_now"
+      ]
+    },
+    {
+      "word": "look; colour scheme; plain (look)",
+      "class": "term",
+      "meaning": "look = an installed theme (sewr-theme-*), plain = none; colour scheme = light/dark/Auto",
+      "ids": [
+        "sewr.web.screens.settings.look",
+        "sewr.web.screens.settings.colour_scheme",
+        "sewr.web.screens.settings.plain_look"
+      ]
+    },
+    {
+      "word": "default (an account's appearance default) / follow",
+      "class": "term",
+      "meaning": "the account's choice a browser without its own uses; “follows” = uses it",
+      "ids": [
+        "sewr.web.screens.settings.s_default_on_this_router",
+        "sewr.web.screens.settings.this_browser_follows_it",
+        "sewr.web.screens.settings.follow_here"
+      ]
+    },
+    {
+      "word": "local path; read in",
+      "class": "term",
+      "meaning": "a path on the machine running the terminal (not the router); reading a local file in replaces the text, unsaved",
+      "ids": [
+        "sewr.tui.files.local_path",
+        "sewr.tui.plugin-page.read_it_in",
+        "sewr.tui.items.to_read_in_the_text"
+      ]
+    },
+    {
+      "word": "under way (something under way)",
+      "class": "term",
+      "meaning": "a download or upload the page has running, which leaving or quitting stops",
+      "ids": [
+        "sewr.web.shell.with_work_under_way",
+        "sewr.tui.shell.leave_under_way",
+        "sewr.tui.shell.quitting_stops_it"
+      ]
+    },
+    {
+      "word": "this page's buttons",
+      "class": "term",
+      "meaning": "the buttons a package's addition puts on a page (the terminal's B list)",
+      "ids": [
+        "sewr.tui.keys.hint.this_page_s_buttons",
+        "sewr.tui.page-buttons.count"
+      ]
+    }
+  ],
+  "notes": [
+    "No `@sewr/client` message is in this batch (no sewr.client.* id); they are errors by the existing id rule anyway.",
+    "Duplicated between the web and the terminal (same message, own ids; candidates for core): Keep the changes (web changes.keep_the_changes / tui keys.keep_changes), Undo now (changes.undo_now / keys.undo_now), Apply anyway… (changes.apply_anyway / keys.apply_anyway, besides core common.apply_anyway), No package action yet (job-dialog / job-output, one with a full stop), Can't load the firmware check / page and Can't refresh the page (web firmware-owut, firmware ×2 / tui same ids; the web concatenates `${t(…)} ` + error where the terminal has {error}), the unchecked-apply note (web changes.this_browser_can_t_keep / tui changes.what_the_changes_were_saved), Changes applied from another session (same id stem, different wording), Restarting (screens.system.restarting / tui system.restarting), Options of key (screens.admin.options_of_key / tui admin.options_of_key), ext_newer (shell.ext_newer, worded per client). Within the terminal: backup.explain.a_local_path_for_your says what files.local_path_saved + files.hint.home say; parts.tsx:95 draws \"(r to retry)\" by hand while backup.r_to_retry and firmware.can_t_refresh_the_page carry it in their text.",
+    "Comparisons against English: ui/web/src/screens/admin.tsx:287 (`label === 'File'`), :288 and ui/tui/src/admin.tsx:188 (`label === 'Valid'`) test core's translated labels (sewr.core.common.file, sewr.core.views.admin.valid): the mono value and the certificate's time left disappear in any other language.",
+    "Language-specific string handling of translated labels: tui/src/admin-extras.tsx:97 and items.tsx:507 call toLowerCase() on a translated label (wrong for German nouns; inSentence is English-only for this reason); tui/src/plugin-page.tsx:569 joins LOCAL_PATH() and a help with an English \". \"; web changes.tsx:327 cuts one sentence around <strong>{left} s</strong> into two messages (changes_applied_from_another_session + unless_confirmed_keep_them_if) with a literal \"s\" unit: one message with {seconds} and a strong part would let a language order it; web pwa.ts:53 translates a text only written to console.info inside an English line.",
+    "Over-reach, `note` rule (Field.note → warning): the terminal's Entry `note: { text, color | dim }` is everywhere in tui/src. Red notes are errors (backup.r_to_retry, firmware-owut.can_t_load_the_firmware, firmware.can_t_refresh_the_page), yellow ones warnings, dim ones text or asides (packages-extras.more, services.order_note which holds an aside('explain') param and would trip \"aside in a protected place\", sewr-settings.this_terminal_s_own_settings). Limit the rule to core's field defs, and use the colour rule proposed here for the terminal.",
+    "Over-reach, the class match: attrText takes an attribute's whole source, so a conditional class like `n.warn ? 'notice' : 'muted'` (changes.tsx:263) or `said?.error ? 'error' : undefined` (changes.tsx:294) gives warning/error to everything inside, even when the branch taken is muted (changes.open, changes.kept_elsewhere). Only literal class names should count.",
+    "Over-reach, data-state: any data-state (also \"disabled\", or one set conditionally on a row) gives state: cron.task_off (data-state=\"disabled\"), history.the_apply_of / history.of (a button inside a row with data-state={unreadable ? 'bad' : undefined}). Buttons swept by a box: shell.try_again (section role=alert); the proposed alertdialog rule sweeps the confirm boxes' Cancel/Stay buttons in too. core-a made sewr.core.common.cancel `text`, but the rubric lists a question's yes and no as confirm; I made web shell.stay confirm (low) and left tui keys.cancel confirm: the merge should settle Cancel/Stay one way.",
+    "Slots that look wrong (place wins, kept as the place says): the web shell's notices for a new version and the edit lock are tone:'warn' though they are states (shell.tsx:691-695); LoadFailed's \"Reloading…\" (shell.this_page_s_files_have) is a state inside role=alert, left error; the terminal's form says a partial save failure in yellow (form.tsx:429, staged_not_saved_see_the), proposed error; backup.not_the_router_s_name is a validation error said in a field's `hint` (warning), left warning.",
+    "Not decided by the rubric: a help that embeds a definition's own help (tui action-panel.a_file_of_at_most has {help_text}, a definition text docs/i18n.md says is shown whatever the switches): making the message explain would hide the definition's help too, so I left it text. Also a terminal key hint that is the only way to an action (keys.hint.restart_the_router, keys.hint.make_lease_static) stays a hint per the brief, but with hints hidden the terminal gives no way to discover those actions; the web keeps a button.",
+    "The usage text in tui/src/main.tsx is English on purpose (docs/i18n.md, Left over) and is not listed as a leak. SHA-256, MD5, IPv4, IPv6 JSX text nodes are keep words, not leaks."
+  ]
+}

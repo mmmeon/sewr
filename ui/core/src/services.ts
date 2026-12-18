@@ -29,8 +29,8 @@ import { type ApplyState, refusal, Ubus, UbusError, UbusStatus } from './client.
 import { callError, PageError } from './errors.ts';
 import type { Client } from './views/common.ts';
 import { applyKeptText } from './views/restart.ts';
-import { perLocale, t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 export interface Service {
@@ -130,7 +130,7 @@ export function actionRisk(name: string, action: ServiceAction, { kind }: Client
 			return { ask: true, strong: true, text: t('sewr.core.services.reloading_the_network_brings_interfaces', 'Reloading the network brings interfaces whose settings changed down and up: {client, select, web {this page} other {sewr}} may lose the router for a moment, or for good if they don\'t come up as before.', { client: kind }) };
 		if (name === 'firewall')
 			return { ask: true, strong: true, text: t('sewr.core.services.reloading_the_firewall_applies_its', 'Reloading the firewall applies its rules as saved: a broken rule set can block {client, select, web {this page} other {sewr}}.', { client: kind }) };
-		if (CRITICAL.has(name)) return { ask: true, text: t('sewr.core.services.reloads_its_settings_as_saved', '{name} reloads its settings as saved; what changed takes effect at once.', { name }) };
+		if (CRITICAL.has(name)) return { ask: true, text: protect('confirm', t('sewr.core.services.reloads_its_settings_as_saved', '{name} reloads its settings as saved; what changed takes effect at once.', { name })) };
 		return { ask: false };
 	}
 	if (PAGE.has(name)) {
@@ -160,9 +160,9 @@ export function actionRisk(name: string, action: ServiceAction, { kind }: Client
 		return { ask: true, text: name === 'dnsmasq' ? t('sewr.core.services.without_dnsmasq_devices_get_no', 'Without dnsmasq{later, select, yes { when the router next starts} other {}}, devices get no addresses (DHCP) and names don\'t resolve through the router.', { later })
 			: name === 'odhcpd' ? t('sewr.core.services.without_odhcpd_devices_get_no', 'Without odhcpd{later, select, yes { when the router next starts} other {}}, devices get no IPv6 addresses or router advertisements.', { later })
 			: name === 'wpad' ? t('sewr.core.services.without_wpad_wi_fi_with', 'Without wpad{later, select, yes { when the router next starts} other {}}, Wi-Fi with a password stops working.', { later })
-			: t('sewr.core.services.service_restarts_or_stops', '{action, select, restart {{name} restarts.} other {{later, select, yes {{name} stops when the router next starts.} other {{name} stops.}}}}', { name, action, later }) };
+			: protect('confirm', t('sewr.core.services.service_restarts_or_stops', '{action, select, restart {{name} restarts.} other {{later, select, yes {{name} stops when the router next starts.} other {{name} stops.}}}}', { name, action, later })) };
 	if (off)
-		return { ask: true, text: action === 'stop' ? t('sewr.core.services.stops_at_once_until_it', '{name} stops at once (until it\'s started again or the router restarts).', { name }) : t('sewr.core.services.won_t_start_when_the', '{name} won\'t start when the router next starts.', { name }) };
+		return { ask: true, text: action === 'stop' ? protect('confirm', t('sewr.core.services.stops_at_once_until_it', '{name} stops at once (until it\'s started again or the router restarts).', { name })) : protect('confirm', t('sewr.core.services.won_t_start_when_the', '{name} won\'t start when the router next starts.', { name })) };
 	return { ask: false };
 }
 
@@ -171,7 +171,7 @@ export const actionLabel: Record<ServiceAction, string> = perLocale((): Record<S
 // --- the order
 
 export type ServiceSort = 'name' | 'start';
-export const SERVICE_SORTS: [ServiceSort, string][] = perLocale((): [ServiceSort, string][] => ([['name', t('sewr.core.services.by_name', 'By name')], ['start', t('sewr.core.services.by_start_order', 'By start order')]]));
+export const SERVICE_SORTS: [ServiceSort, string][] = perLocaleList((): [ServiceSort, string][] => ([['name', t('sewr.core.services.by_name', 'By name')], ['start', t('sewr.core.services.by_start_order', 'By start order')]]));
 
 // The scripts by name, or as the router starts them (START, then name;
 // those without one last, as LuCI leaves them out of its list).
@@ -240,10 +240,12 @@ export async function loadStartupOrder(ubus: Ubus): Promise<Record<string, Scrip
 // What a new order is and what keeps it, said wherever it can be changed.
 export const ORDER_KEPT_NOTE = () => sentences(
 	aside('explain', t('sewr.core.services.explain.order_kept_note', 'A new order is written into the script itself (its START= and STOP= lines) and takes effect at the next boot. Enabling and disabling the script keep it, in LuCI too. A package upgrade or reinstall keeps your edited script and puts the package\'s new one beside it ({suffix}), not in use until you put it in place.', { suffix: NEW_SCRIPT_SUFFIX })),
-	t('sewr.core.services.order_lost_on_firmware', 'A firmware upgrade and a reset bring back the package\'s order, unless the upgrade keeps all of /etc\'s changed files (sysupgrade -c).'));
+	protect('warning', t('sewr.core.services.order_lost_on_firmware', 'A firmware upgrade and a reset bring back the package\'s order, unless the upgrade keeps all of /etc\'s changed files (sysupgrade -c).')));
 
 // what's said of a script whose new version waits (pending)
-export const pendingText = (name: string) => t('sewr.core.services.pending_text', 'The package has a newer {name} script, not in use: this one was kept because it was edited (its order, maybe). Put the new one in place, keeping the order or not. The script it replaces is kept on the router, readable by root only, as a copy (one per script, the next replaces it): any other edit you made by hand is in that copy.', { name });
+export const pendingText = (name: string) => sentences(
+	protect('state', t('sewr.core.services.pending_newer_script', 'The package has a newer {name} script, not in use: this one was kept because it was edited (its order, maybe).', { name })),
+	aside('explain', t('sewr.core.services.explain.pending_put_in_place', 'Put the new one in place, keeping the order or not. The script it replaces is kept on the router, readable by root only, as a copy (one per script, the next replaces it): any other edit you made by hand is in that copy.')));
 
 // What moving name in the order means, for a confirmation: the boot
 // scripts and what the page and the network need are asked strongly.
@@ -331,7 +333,7 @@ export async function useNewScript(ubus: Ubus, name: string, keepOrder: boolean)
 	return { enabled: r?.enabled === true, kept: r?.kept === true, ...(typeof r?.replaced === 'string' ? { replaced: r.replaced } : {}), ...(start !== undefined ? { start } : {}), ...(stop !== undefined ? { stop } : {}) };
 }
 
-const noSuchScript = () => t('sewr.core.services.the_router_has_no_such', 'the router has no such script any more');
+const noSuchScript = () => protect('error', t('sewr.core.services.the_router_has_no_such', 'the router has no such script any more'));
 
 // what went wrong with startup, set_order or use_new_script, said
 export const startupOrderError = (e: unknown) => (e instanceof UbusError && e.hasStatus(UbusStatus.NOT_FOUND) ? noSuchScript()
@@ -387,7 +389,7 @@ export function rcLocalNote(text: string): string | undefined {
 	const lines = rcLocalText(text).split('\n').map(l => l.trim());
 	const exit = lines.findIndex(l => /^exit(\s+\d+)?\s*(#.*)?$/.test(l));
 	if (exit >= 0 && lines.slice(exit + 1).some(l => l !== '' && !l.startsWith('#')))
-		return t('sewr.core.services.line_exits_the_commands_after', 'Line {line} exits: the commands after it never run. Put them before \'exit 0\'.', { line: exit + 1 });
+		return protect('warning', t('sewr.core.services.line_exits_the_commands_after', 'Line {line} exits: the commands after it never run. Put them before \'exit 0\'.', { line: exit + 1 }));
 	return undefined;
 }
 

@@ -145,8 +145,8 @@ test('keys: read from the file\'s name before checking, refused or not; the firs
 		assert.deepEqual(contributions(e).map(c => [c.file, c.left]), [
 			['b.json', 'a.json, which comes first, holds the same test.proto key though it was refused'],
 			['c.json', undefined],
-			['d.json', 'c.json makes the same test.proto contribution and comes first: it\'s kept'],
-			['e.json', 'sewr has this test.proto contribution built in'],
+			['d.json', 'c.json makes the same test.proto addition and comes first: it\'s kept'],
+			['e.json', 'sewr has this test.proto addition built in'],
 		]);
 		// the slot's parts: its built-in (as its screen gives it) first, then what shows
 		assert.deepEqual(slotContributions<string>('test.proto', e, new Map(), [{ key: 'static', value: 'static' }]).shown,

@@ -288,6 +288,9 @@ const KEY_TYPES = [
 // slashes, spaces or control characters
 const led_name_ok = s => type(s) == 'string' && length(s) > 0 && length(s) <= 64 && match(s, /^[A-Za-z0-9_.:+@-]+$/) != null;
 
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const LED_COLOR = /^[a-z0-9_]{1,16}$/;
 function leds() {
 	const out = [];
 	for (let name in sort(lsdir(LEDS) ?? [])) {
@@ -315,7 +318,7 @@ function leds() {
 		if (stat(LEDS + '/' + name + '/multi_intensity')) {
 			const idx = readfile(LEDS + '/' + name + '/multi_index', 1024);
 			if (idx != null)
-				led.colors = filter(split(trim(idx), /\s+/), c => match(c, /^[a-z0-9_]{1,16}$/) != null);
+				led.colors = filter(split(trim(idx), /\s+/), c => match(c, LED_COLOR) != null);
 		}
 		push(out, led);
 	}
@@ -931,7 +934,8 @@ function set_password(req) {
 
 // a user's name as /etc/passwd has them: no / : or space, not starting
 // with - (1-32)
-const user_name_ok = u => type(u) == 'string' && match(u, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/) != null;
+const USER_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/;
+const user_name_ok = u => type(u) == 'string' && match(u, USER_NAME) != null;
 
 // a path or shell as shown: printable, at most 256 bytes; else ''
 const shown = s => type(s) == 'string' && length(s) <= 256 && common.control_free(s) ? s : '';
@@ -1454,25 +1458,28 @@ function write_keys(file, path, lines) {
 
 // a host:port permitopen takes: a host name, IPv4, [IPv6]; a port or *
 const port_ok = p => p == '*' || (match(p, /^[0-9]{1,5}$/) && +p >= 1 && +p <= 65535);
+const PERMITOPEN = /^([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):([0-9]{1,5}|\*)$/;
 const permitopen_ok = v => {
-	const m = match(v, /^([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):([0-9]{1,5}|\*)$/);
+	const m = match(v, PERMITOPEN);
 	return !!m && port_ok(m[2]);
 };
 
 // OpenSSH's permitlisten: [host:]port, the host a name, *, IPv4 or [IPv6]
+const PERMITLISTEN = /^(([A-Za-z0-9.*-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):)?([0-9]{1,5}|\*)$/;
 const permitlisten_ok = v => {
-	const m = match(v, /^(([A-Za-z0-9.*-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):)?([0-9]{1,5}|\*)$/);
+	const m = match(v, PERMITLISTEN);
 	return !!m && port_ok(m[3]);
 };
 
 // OpenSSH's from=: patterns (* ?) or CIDR blocks, each maybe after !,
 // comma-separated; a CIDR block sshd can't read fails every sign-in
+const FROM_HOST = /^!?([A-Za-z0-9.:*?_-]{1,253})(\/([0-9]{1,3}))?$/;
 function from_ok(v) {
 	const parts = split(v, ',');
 	if (length(parts) > 64)
 		return false;
 	for (let p in parts) {
-		const m = match(p, /^!?([A-Za-z0-9.:*?_-]{1,253})(\/([0-9]{1,3}))?$/);
+		const m = match(p, FROM_HOST);
 		if (!m)
 			return false;
 		if (m[2] == null)

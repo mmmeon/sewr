@@ -1,0 +1,776 @@
+{
+	"batch": "extd",
+	"defaults": [
+		{
+			"field": "intro",
+			"kind": "explain",
+			"shown": "ui/web/src/screens/plugin-page.tsx:51 (muted under the title); ui/tui/src/plugin-page.tsx:117 (dim)",
+			"why": "says what the page shows or does; all five are page explanations"
+		},
+		{
+			"field": "note (actions, chart, flow, values… block)",
+			"kind": "explain",
+			"shown": "ui/web/src/screens/plugin-page.tsx:199, ui/web/src/blocks.tsx:185, ui/web/src/flow.tsx:83 (muted small); ui/tui/src/plugin-page.tsx:427,434 (dim)",
+			"why": "a section's note under its title; exceptions: one advice, one state"
+		},
+		{
+			"field": "help (form field, slot field, action field, section, children, named)",
+			"kind": "explain",
+			"shown": "ui/web/src/form.tsx:255 (field, .help muted), ui/web/src/form.tsx:61 and :132 (section)",
+			"why": "a field's or section's help, drawn as core's explain asides are; exceptions: hints, and helps that warn (split)"
+		},
+		{
+			"field": "text (a text block)",
+			"kind": "text",
+			"shown": "ui/web/src/screens/plugin-page.tsx:71 (plain paragraph, not muted)",
+			"why": "a definition's own paragraph, drawn as body text: may say anything, so protected unless it says otherwise (the one shipped is an explain)"
+		},
+		{
+			"field": "readOnlyNote",
+			"kind": "state",
+			"shown": "ui/core/src/plugin-page.ts:2649 (appended to the section help while read-only)",
+			"why": "says a section is read-only and why; must not go with a hidden help (see notes)"
+		},
+		{
+			"field": "empty (a block, a list section, children)",
+			"kind": "state",
+			"shown": "ui/web/src/blocks.tsx:21 and :92 (data-state=\"empty\"), ui/web/src/form.tsx:133",
+			"why": "nothing to show: the situation, never hidden"
+		},
+		{
+			"field": "empty (an item, a column, a row value)",
+			"kind": "text",
+			"shown": "ui/core/src/views/plugin-page.ts:1050 and :1273 (cellText main), ui/web/src/blocks.tsx:15 (drawn as the cell's value)",
+			"why": "stands in for a missing value inside a cell (\"never\", \"none\", \"not checked yet\"): a value, as row summaries are"
+		},
+		{
+			"field": "done",
+			"kind": "state",
+			"shown": "ui/web/src/screens/plugin-page.tsx:219 and :271 (data-state=\"ok\", role=status)",
+			"why": "a success message (settled: state)"
+		},
+		{
+			"field": "exit.<status>",
+			"kind": "error",
+			"shown": "ui/web/src/screens/plugin-page.tsx:219 and :271 (class error, role=alert)",
+			"why": "what a failed call said"
+		},
+		{
+			"field": "confirm",
+			"kind": "confirm",
+			"shown": "ui/web/src/screens/plugin-page.tsx:213-217 and :263-267 (ConfirmBox)",
+			"why": "the question before an action; a risk in its detail is a split"
+		},
+		{
+			"field": "unavailable",
+			"kind": "state",
+			"shown": "ui/web/src/screens/plugin-page.tsx:203 (button title), :269 (muted under row buttons); ui/core/src/views/plugin-page.ts:1098,1175",
+			"why": "why a button can't be pressed now (as not allowed); it also says how to fix, but nothing else says why the button is off, so never hidden"
+		},
+		{
+			"field": "message (checks, level \"error\")",
+			"kind": "error",
+			"shown": "ui/web/src/form.tsx:256 (field-error); Save refuses (ui/core/src/plugin-page.ts:2746-2756)",
+			"why": "a save-blocking check"
+		},
+		{
+			"field": "message (checks, level \"hint\")",
+			"kind": "warning",
+			"shown": "ui/web/src/form.tsx:257 (data-state=\"warn\")",
+			"why": "said at the field in the warning slot, not blocking; the place wins"
+		},
+		{
+			"field": "placeholder (an input's, a filter's, a named list's, a panel field's)",
+			"kind": "example",
+			"shown": "ui/web/src/screens/plugin-page.tsx:139, ui/web/src/form.tsx:326",
+			"why": "a sample in an empty box; a placeholder that describes the empty value would be text (none shipped)"
+		},
+		{
+			"field": "label, title, choices, map, splitLabels, prefix, rowTitle.fallback, summary label",
+			"kind": "text",
+			"shown": "labels and values throughout ui/web/src/blocks.tsx, ui/core/src/plugin-page.ts:2777 (fallback)",
+			"why": "labels, titles, choice labels and values (map values such as \"Download failed\" are values: text)"
+		}
+	],
+	"changes": [
+		{
+			"id": "ddns.restart_the_services_after_applying_changed",
+			"en": "Restart the services after applying changed settings, for running services to use them.",
+			"now": "explain",
+			"to": "advice",
+			"action": "rekind-aside",
+			"how": "kind: \"advice\" on the text (actions block note)",
+			"why": "what the user may want to do after applying, not a risk (\"Update the lists after a change.\")",
+			"confidence": "high"
+		},
+		{
+			"id": "ddns.each_service_shows_its_registered_address",
+			"en": "Each service shows its registered address, whether it runs and its last update. Reload restarts it with its applied settings.",
+			"now": "text",
+			"to": "explain",
+			"action": "rekind-aside",
+			"how": "kind: \"explain\" on the text block's text",
+			"why": "says what the list below shows and what Reload does: a section note",
+			"confidence": "high"
+		},
+		{
+			"id": "ddns.at_least_5_minutes_in_all",
+			"en": "At least 5 minutes in all.",
+			"now": "explain",
+			"to": "hint",
+			"action": "rekind-aside",
+			"how": "kind: \"hint\" on the field help",
+			"why": "purely the range the field accepts (the check repeats it as an error)",
+			"confidence": "high"
+		},
+		{
+			"id": "pbr.a_policy_needs_a_name_an",
+			"en": "A policy needs a name, an interface and at least one address or port. Several addresses or ports are separated by spaces; a ! before one excludes it.",
+			"now": "explain",
+			"to": "hint",
+			"action": "rekind-aside",
+			"how": "kind: \"hint\" on the section help",
+			"why": "what a row must have and how several values are written (spaces, ! to exclude): syntax and use, nothing about what a policy is",
+			"confidence": "low"
+		},
+		{
+			"id": "wireguard.optional",
+			"en": "Optional",
+			"now": "explain",
+			"to": "hint",
+			"action": "rekind-aside",
+			"how": "kind: \"hint\" on the export field's help",
+			"why": "\"Optional\" says only that the field may be left empty",
+			"confidence": "low"
+		},
+		{
+			"id": "pbr.applying_changed_settings_reloads_pbr",
+			"en": "Applying changed settings reloads pbr.",
+			"now": "explain",
+			"to": "state",
+			"action": "rekind-protected",
+			"how": "kind: \"state\" on the actions block note",
+			"why": "a muted apply note saying what applying does (settled after core-b: state)",
+			"confidence": "high"
+		},
+		{
+			"id": "nlbwmon.a_day_of_the_month_to",
+			"en": "A day of the month to start each period on (1; negative counts from the month's end: -1 is its last day), or a start date and a length in days (2026-01-15/30). Switching between the two makes the existing databases unusable: save a backup first.",
+			"now": "explain",
+			"to": "split",
+			"action": "split",
+			"how": "help as two parts",
+			"split": [
+				{
+					"en": "A day of the month to start each period on (1; negative counts from the month's end: -1 is its last day), or a start date and a length in days (2026-01-15/30).",
+					"kind": "explain"
+				},
+				{
+					"en": "Switching between the two makes the existing databases unusable: save a backup first.",
+					"kind": "warning"
+				}
+			],
+			"why": "switching the period format makes the databases unusable: data loss, never hidden",
+			"confidence": "high"
+		},
+		{
+			"id": "nlbwmon.one_file_per_period_the_default",
+			"en": "One file per period. The default under /var is in RAM: emptied on reboot. A path on flash or USB storage keeps the history.",
+			"now": "explain",
+			"to": "split",
+			"action": "split",
+			"how": "help as three parts",
+			"split": [
+				{
+					"en": "One file per period.",
+					"kind": "explain"
+				},
+				{
+					"en": "The default under /var is in RAM: emptied on reboot.",
+					"kind": "warning"
+				},
+				{
+					"en": "A path on flash or USB storage keeps the history.",
+					"kind": "advice"
+				}
+			],
+			"why": "the default directory is emptied on reboot (history lost); the fix is advice",
+			"confidence": "high"
+		},
+		{
+			"id": "speedtest-monitor.the_default_under_var_is_in",
+			"en": "The default under /var is in RAM: no flash wear, but emptied on reboot. Choose a path on flash or USB storage to keep it across reboots.",
+			"now": "explain",
+			"to": "split",
+			"action": "split",
+			"how": "help as two parts",
+			"split": [
+				{
+					"en": "The default under /var is in RAM: no flash wear, but emptied on reboot.",
+					"kind": "warning"
+				},
+				{
+					"en": "Choose a path on flash or USB storage to keep it across reboots.",
+					"kind": "advice"
+				}
+			],
+			"why": "the default loses the history on reboot; keeping it is advice",
+			"confidence": "high"
+		},
+		{
+			"id": "speedtest-monitor.each_run_downloads_and_uploads_for",
+			"en": "Each run downloads and uploads for the configured duration at full speed, roughly line speed × duration of data in each direction. Mind metered connections.",
+			"now": "explain",
+			"to": "split",
+			"action": "split",
+			"how": "help as two parts",
+			"split": [
+				{
+					"en": "Each run downloads and uploads for the configured duration at full speed, roughly line speed × duration of data in each direction.",
+					"kind": "explain"
+				},
+				{
+					"en": "Mind metered connections.",
+					"kind": "warning"
+				}
+			],
+			"why": "scheduled runs use data on a metered line: a cost the user must see whatever the switches",
+			"confidence": "high"
+		},
+		{
+			"id": "nlbwmon.how_often_the_counts_in_memory",
+			"en": "How often the counts in memory are saved: 24h wears flash least but loses most on a power cut; 10m or 60s suit other storage.",
+			"now": "explain",
+			"to": "split",
+			"action": "split",
+			"how": "help as two parts",
+			"split": [
+				{
+					"en": "How often the counts in memory are saved.",
+					"kind": "explain"
+				},
+				{
+					"en": "24h wears flash least but loses most on a power cut; 10m or 60s suit other storage.",
+					"kind": "warning"
+				}
+			],
+			"why": "names both risks of the choice (flash wear, counts lost on a power cut); could also be read as a plain trade-off explanation",
+			"confidence": "low"
+		},
+		{
+			"id": "wireguard.a_wireguard_configuration_wg_quicks_conf",
+			"en": "A WireGuard configuration (wg-quick's .conf): its [Interface] sets this interface (switched to WireGuard), each [Peer] becomes a new peer. Nothing is staged until you save.",
+			"now": "explain",
+			"to": "split",
+			"action": "split",
+			"how": "help as two parts",
+			"split": [
+				{
+					"en": "A WireGuard configuration (wg-quick's .conf): its [Interface] sets this interface (switched to WireGuard), each [Peer] becomes a new peer.",
+					"kind": "explain"
+				},
+				{
+					"en": "Nothing is staged until you save.",
+					"kind": "state"
+				}
+			],
+			"why": "the last sentence reassures about what Save does (a state, as muted apply notes); the rest explains",
+			"confidence": "low"
+		},
+		{
+			"id": "nlbwmon.no_traffic_counted_in_this_period",
+			"en": "No traffic counted in this period: nlbwmon counts it while its service runs (Startup page: start nlbwmon).",
+			"now": "state",
+			"to": "split",
+			"action": "split",
+			"how": "empty as two parts",
+			"split": [
+				{
+					"en": "No traffic counted in this period.",
+					"kind": "state"
+				},
+				{
+					"en": "nlbwmon counts it while its service runs (Startup page: start nlbwmon).",
+					"kind": "advice"
+				}
+			],
+			"why": "the state stays; how to get counts is advice (settled after core-b)",
+			"confidence": "high"
+		},
+		{
+			"id": "vnstat2.no_traffic_recorded_yet_choose_the",
+			"en": "No traffic recorded yet: choose the interfaces to monitor below. vnStat's service adds them when it starts (Startup page: vnstat), then saves its counts every 5 minutes.",
+			"now": "state",
+			"to": "split",
+			"action": "split",
+			"how": "empty as two parts",
+			"split": [
+				{
+					"en": "No traffic recorded yet.",
+					"kind": "state"
+				},
+				{
+					"en": "Choose the interfaces to monitor below. vnStat's service adds them when it starts (Startup page: vnstat), then saves its counts every 5 minutes.",
+					"kind": "advice"
+				}
+			],
+			"why": "the state stays; what to do and when counts appear is advice",
+			"confidence": "high"
+		},
+		{
+			"id": "vnstat2.remove_this_interfaces_whole_history_from",
+			"en": "Remove this interface's whole history from vnStat's database? It can't be undone. While the interface is monitored (below), vnStat counts it again from now.",
+			"now": "confirm",
+			"to": "split",
+			"action": "split",
+			"how": "confirm as parts (see format)",
+			"split": [
+				{
+					"en": "Remove this interface's whole history from vnStat's database?",
+					"kind": "confirm"
+				},
+				{
+					"en": "It can't be undone.",
+					"kind": "warning"
+				},
+				{
+					"en": "While the interface is monitored (below), vnStat counts it again from now.",
+					"kind": "confirm"
+				}
+			],
+			"why": "detail names an irreversible loss: warning; the last sentence informs: confirm",
+			"confidence": "high"
+		},
+		{
+			"id": "pbr.stop_pbr_its_policies_no_longer",
+			"en": "Stop pbr? Its policies no longer apply: all traffic takes the default route, and with strict enforcement nothing holds traffic back from it.",
+			"now": "confirm",
+			"to": "split",
+			"action": "split",
+			"how": "confirm as parts",
+			"split": [
+				{
+					"en": "Stop pbr?",
+					"kind": "confirm"
+				},
+				{
+					"en": "Its policies no longer apply: all traffic takes the default route, and with strict enforcement nothing holds traffic back from it.",
+					"kind": "warning"
+				}
+			],
+			"why": "detail names a risk: traffic meant for a tunnel leaves by the default route",
+			"confidence": "high"
+		},
+		{
+			"id": "pbr.restart_pbr_its_routing_rules_are",
+			"en": "Restart pbr? Its routing rules are taken down and set up again: connections through the uplinks it chose may drop.",
+			"now": "confirm",
+			"to": "split",
+			"action": "split",
+			"how": "confirm as parts",
+			"split": [
+				{
+					"en": "Restart pbr? Its routing rules are taken down and set up again.",
+					"kind": "confirm"
+				},
+				{
+					"en": "Connections through the uplinks it chose may drop.",
+					"kind": "warning"
+				}
+			],
+			"why": "detail names a risk: connections may drop",
+			"confidence": "high"
+		},
+		{
+			"id": "speedtest-monitor.run_a_librespeed_test_now_it",
+			"en": "Run a LibreSpeed test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.",
+			"now": "confirm",
+			"to": "split",
+			"action": "split",
+			"how": "confirm as parts",
+			"split": [
+				{
+					"en": "Run a LibreSpeed test now?",
+					"kind": "confirm"
+				},
+				{
+					"en": "It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.",
+					"kind": "warning"
+				}
+			],
+			"why": "detail names a cost on metered lines",
+			"confidence": "high"
+		},
+		{
+			"id": "speedtest-monitor.run_an_iperf3_test_now_it",
+			"en": "Run an iperf3 test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.",
+			"now": "confirm",
+			"to": "split",
+			"action": "split",
+			"how": "confirm as parts",
+			"split": [
+				{
+					"en": "Run an iperf3 test now?",
+					"kind": "confirm"
+				},
+				{
+					"en": "It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.",
+					"kind": "warning"
+				}
+			],
+			"why": "detail names a cost on metered lines",
+			"confidence": "high"
+		},
+		{
+			"id": "nlbwmon.write_the_counts_so_far_to",
+			"en": "Write the counts so far to the database directory now? On flash storage, each save wears it a little.",
+			"now": "confirm",
+			"to": "split",
+			"action": "split",
+			"how": "confirm as parts",
+			"split": [
+				{
+					"en": "Write the counts so far to the database directory now?",
+					"kind": "confirm"
+				},
+				{
+					"en": "On flash storage, each save wears it a little.",
+					"kind": "warning"
+				}
+			],
+			"why": "flash wear is a risk, if a small one; \"a little\" may read as reassurance (then all confirm)",
+			"confidence": "low"
+		},
+		{
+			"id": "packages/sewr-app-wireguard/root/usr/share/sewr/ext.d/wireguard.json contribute[0].children[0].fields[1].placeholder",
+			"en": "Phone",
+			"now": "text",
+			"to": "example",
+			"action": "leak",
+			"how": "a form field's placeholder is a value (no key, never translated): write a sample that needs no translation, or let a field placeholder take { text, key } as an input's does",
+			"why": "an English word shown untranslated as the sample description of a peer",
+			"confidence": "high"
+		}
+	],
+	"words": [
+		{
+			"word": "WireGuard, wg-quick, .conf, [Interface], [Peer], wg",
+			"class": "keep",
+			"ids": [
+				"wireguard.wireguard_vpn",
+				"wireguard.a_wireguard_configuration_wg_quicks_conf",
+				"wireguard.import_a_conf"
+			]
+		},
+		{
+			"word": "0.0.0.0/0, ::/0, 10.0.0.1/24 (WireGuard everything / samples)",
+			"class": "keep",
+			"ids": [
+				"wireguard.everything",
+				"wireguard.the_peers_tunnel_address_and_the"
+			]
+		},
+		{
+			"word": "ddns-scripts, ddns-scripts-services, dynamic_dns_lucihelper.sh, /usr/share/ddns/default, /usr/share/ddns/custom, NAME.json, NAME.log",
+			"class": "keep",
+			"ids": [
+				"ddns.the_providers_in_usr_share_ddns",
+				"ddns.ddns_scripts_dynamic_dns_lucihelper_sh",
+				"ddns.keeps_a_log_per_service_in"
+			]
+		},
+		{
+			"word": "[USERNAME], [PASSWORD], [DOMAIN], [IP], IGNORE, +FORMAT (date's), wan, wan6",
+			"class": "keep",
+			"ids": [
+				"ddns.only_without_a_provider_username_password",
+				"ddns.a_file_or_directory_of_ca",
+				"ddns.for_the_log_files_as_dates"
+			]
+		},
+		{
+			"word": "curl / cURL, wget, uclient-fetch, libustream, TLS, CA, A record, AAAA record, API token",
+			"class": "keep",
+			"ids": [
+				"ddns.needs_a_download_client_with_tls",
+				"ddns.use_curl_rather_than_wget_or",
+				"ddns.ipv4_a_record"
+			]
+		},
+		{
+			"word": "pbr, OpenVPN, tun*, tap*, ! (excludes), dnsmasq.nftset, dnsmasq.ipset, adguardhome.ipset, none (typed)",
+			"class": "keep",
+			"ids": [
+				"pbr.lets_policies_match_domain_names_only",
+				"pbr.interfaces_to_support_besides_those_found",
+				"pbr.a_policy_needs_a_name_an"
+			]
+		},
+		{
+			"word": "pbr choice labels that are the uci values: tcp, udp, tcp udp, icmp, prerouting, forward, output",
+			"class": "keep",
+			"ids": [
+				"pbr.tcp",
+				"pbr.prerouting",
+				"pbr.prerouting_traffic_of_the_lan_output"
+			]
+		},
+		{
+			"word": "nlbwmon, nlbw, Gzip, 24h / 10m / 60s, 2026-01-15/30, -1, lan, 192.168.1.0/24",
+			"class": "keep",
+			"ids": [
+				"nlbwmon.how_often_the_counts_in_memory",
+				"nlbwmon.a_day_of_the_month_to",
+				"nlbwmon.interfaces_lan_or_subnets_192_168"
+			]
+		},
+		{
+			"word": "vnStat, br-lan, eth1, /var",
+			"class": "keep",
+			"ids": [
+				"vnstat2.traffic_per_network_interface_as_vnstat",
+				"vnstat2.network_devices_br_lan_eth1_the",
+				"speedtest-monitor.the_default_under_var_is_in"
+			]
+		},
+		{
+			"word": "LibreSpeed, librespeed-curl, librespeed-go, garbage.php, empty.php, getIP.php, PHP, iperf3, iperf3 -s, iperf3serverlist.net, speedtest-monitor, rpcd",
+			"class": "keep",
+			"ids": [
+				"speedtest-monitor.base_urls_of_librespeed_backends_serving",
+				"speedtest-monitor.host_name_or_address_running_iperf3",
+				"speedtest-monitor.iperf3_has_no_idle_ping_its"
+			]
+		},
+		{
+			"word": "SQM, CPU, HTTPS, JSON, TCP, kB / KiB, 5201-5209, × (line speed × duration), ±, ↓ / ↑",
+			"class": "keep",
+			"ids": [
+				"speedtest-monitor.its_traffic_counters_show_what_else",
+				"speedtest-monitor.about_200_bytes_per_run_30",
+				"speedtest-monitor.a_port_or_a_range_5201"
+			]
+		},
+		{
+			"word": "LACP, LACPDU, 802.3ad, balance-xor, MII, ARP, IGMP, Layer 2 / 2+3 / 3+4, Encap 2+3 / 3+4, netifd",
+			"class": "keep",
+			"ids": [
+				"bonding.lacp_802_3ad",
+				"bonding.transmit_hash_balance_xor",
+				"bonding.spreads_traffic_by_each_ports"
+			]
+		},
+		{
+			"word": "MAC VLAN, VEPA, Virtual Ethernet (veth)",
+			"class": "keep",
+			"ids": [
+				"macvlan.mac_vlan",
+				"macvlan.vepa_through_the_switch_its_on",
+				"veth.virtual_ethernet"
+			]
+		},
+		{
+			"word": "peer (WireGuard) vs peer (veth)",
+			"class": "term",
+			"meaning": "WireGuard: another end of the tunnel (a wireguard_<if> section with its key and allowed IPs); veth: the second device of the pair. Two words in most languages",
+			"ids": [
+				"wireguard.peers",
+				"wireguard.the_other_ends_of_the_tunnel",
+				"veth.peer_device_name"
+			]
+		},
+		{
+			"word": "endpoint; handshake; persistent keepalive",
+			"class": "term",
+			"meaning": "endpoint = where a peer is reached (host:port); handshake = the last key exchange with a peer, which says it is alive; keepalive = a packet sent every N s to hold a NAT open",
+			"ids": [
+				"wireguard.endpoint_host",
+				"wireguard.recent_handshake",
+				"wireguard.persistent_keepalive"
+			]
+		},
+		{
+			"word": "allowed IPs; tunnel address",
+			"class": "term",
+			"meaning": "allowed IPs = the addresses a peer may send from and that are routed to it; tunnel address = an end's own address inside the tunnel",
+			"ids": [
+				"wireguard.allowed_ips",
+				"wireguard.the_peers_tunnel_address_and_the",
+				"wireguard.tunnel_addresses"
+			]
+		},
+		{
+			"word": "private key / public key / preshared key (WireGuard)",
+			"class": "term",
+			"meaning": "adds to public/private key: a Curve25519 pair per end; the preshared key is an optional third, symmetric key both ends hold",
+			"ids": [
+				"wireguard.private_key",
+				"wireguard.preshared_key",
+				"wireguard.this_ends_key_generate_has_the"
+			]
+		},
+		{
+			"word": "service (DDNS); provider; registered address; lookup host name",
+			"class": "term",
+			"meaning": "a DDNS service is one ddns-scripts section updating one name at one provider (not a procd service); the registered address is what DNS has now for the lookup host name",
+			"ids": [
+				"ddns.services",
+				"ddns.provider",
+				"ddns.the_name_whose_registered_address_is"
+			]
+		},
+		{
+			"word": "check interval; force interval / force update",
+			"class": "term",
+			"meaning": "check = compare the registered address with the router's; force = send an update even when they match, so the name doesn't expire",
+			"ids": [
+				"ddns.check_every",
+				"ddns.force_update_every",
+				"ddns.keeps_host_names_at_dns_providers"
+			]
+		},
+		{
+			"word": "event network; address source",
+			"class": "term",
+			"meaning": "event network = the interface whose ifup starts the service; address source = where the address to register is read (a network, a device, a web page, a script)",
+			"ids": [
+				"ddns.event_network",
+				"ddns.address_source",
+				"ddns.the_network_whose_coming_up_starts"
+			]
+		},
+		{
+			"word": "policy (pbr) vs policy (bond) vs policy (firewall)",
+			"class": "term",
+			"meaning": "pbr: a routing rule sending matched traffic through an uplink, matched in order; bond: how a bond spreads traffic over its ports; firewall: a zone's default target. Three different words may be needed",
+			"ids": [
+				"pbr.policies",
+				"bonding.policy",
+				"pbr.sends_chosen_traffic_through_a_chosen"
+			]
+		},
+		{
+			"word": "uplink (pbr); gateway; strict enforcement",
+			"class": "term",
+			"meaning": "in pbr an uplink is an interface traffic can leave by (WAN, a VPN tunnel) with its gateway; differs from odhcpd's uplink (the master interface). Strict = drop a policy's traffic while its uplink is down rather than use the default route",
+			"ids": [
+				"pbr.uplinks",
+				"pbr.the_uplink_this_traffic_goes_through",
+				"pbr.strict_enforcement"
+			]
+		},
+		{
+			"word": "resolver set",
+			"class": "term",
+			"meaning": "the dnsmasq or AdGuard Home nft/ip set pbr fills with a domain's resolved addresses, so a policy can match a domain",
+			"ids": [
+				"pbr.resolver_set_support",
+				"pbr.lets_policies_match_domain_names_only",
+				"pbr.addresses_networks_or_domain_names_domains"
+			]
+		},
+		{
+			"word": "accounting period; commit interval; stored periods; database (nlbwmon)",
+			"class": "term",
+			"meaning": "a period is the span one database file counts (monthly from a day, or N days from a date); commit = writing the in-memory counts to the file; stored periods = how many past files are kept",
+			"ids": [
+				"nlbwmon.accounting_period",
+				"nlbwmon.commit_interval",
+				"nlbwmon.stored_periods"
+			]
+		},
+		{
+			"word": "Conns",
+			"class": "term",
+			"meaning": "abbreviated column head: connections counted; translators may abbreviate likewise",
+			"ids": [
+				"nlbwmon.conns"
+			]
+		},
+		{
+			"word": "monitored interface (vnStat); history",
+			"class": "term",
+			"meaning": "vnStat's \"interfaces\" are Linux network devices (br-lan, eth1), not sewr's interfaces: translate with the device word if the language separates them. History = vnStat's stored counts for one device",
+			"ids": [
+				"vnstat2.monitored_interfaces",
+				"vnstat2.network_devices_br_lan_eth1_the",
+				"vnstat2.remove_history"
+			]
+		},
+		{
+			"word": "run; method; scheduled test; own server; server list",
+			"class": "term",
+			"meaning": "a run is one test (LibreSpeed or iperf3: its method); a server list is a downloaded JSON list of public servers; own server = one the user names",
+			"ids": [
+				"speedtest-monitor.method",
+				"speedtest-monitor.scheduled_tests",
+				"speedtest-monitor.lowest_latency_from_the_server_lists"
+			]
+		},
+		{
+			"word": "idle latency; loaded latency (Loaded ↓ / ↑); other use; metered connection",
+			"class": "term",
+			"meaning": "idle = ping with the line quiet; loaded = while downloading/uploading (bufferbloat); other use = bytes the WAN carried during a run besides the test; metered = paid by volume",
+			"ids": [
+				"speedtest-monitor.idle_latency",
+				"speedtest-monitor.loaded_down",
+				"speedtest-monitor.other_use"
+			]
+		},
+		{
+			"word": "bond; primary device; failover; active / backup port; aggregator; carrier",
+			"class": "term",
+			"meaning": "a bond joins ports into one link; in active-backup one port is active and the others back it up, failover is another taking over; an aggregator is an 802.3ad group of ports; carrier = the driver's link-up signal",
+			"ids": [
+				"bonding.bond",
+				"bonding.primary_device",
+				"bonding.mac_address_on_failover"
+			]
+		},
+		{
+			"word": "link monitoring; monitor interval; up / down delay; ARP target",
+			"class": "term",
+			"meaning": "how the bond decides a port's link is up: MII (link state) or ARP probes to targets, every interval; delays before a port is used or left",
+			"ids": [
+				"bonding.link_monitoring",
+				"bonding.monitor_interval_ms",
+				"bonding.arp_targets"
+			]
+		}
+	],
+	"rules": [
+		{
+			"pattern": "ext.d check: a check's message takes its kind from its level (\"error\" → error, \"hint\" → warning), not from the field name message",
+			"kind": "error | warning",
+			"ids": [
+				"ddns.at_least_5_minutes_in_all_ddns",
+				"ddns.at_least_the_check_interval_or",
+				"ddns.force_interval_zero"
+			],
+			"where": "ui/core/src/plugin-page.ts:1344 (level), :2746-2756 (check vs hint)"
+		},
+		{
+			"pattern": "ext.d empty: state on a block, list section or children; text on an item, a column or a row value",
+			"kind": "state | text",
+			"ids": [
+				"wireguard.no_peers",
+				"owut.not_checked_yet",
+				"ddns.nothing_yet"
+			],
+			"where": "ui/web/src/blocks.tsx:15,21,92; ui/web/src/form.tsx:133"
+		}
+	],
+	"format": "A text may name its kind: { \"text\", \"key\", \"kind\" }, kind one of explain, hint, example, advice, warning, error, state, confirm, text; absent, the field's default (the defaults above) applies. A text that mixes kinds is an array of such parts, joined by core's sentences() in the UI language, the hidden ones left out: \"help\": [{ \"text\": \"One file per period.\", \"key\": \"nlbwmon.one_file_per_period\", \"kind\": \"explain\" }, { \"text\": \"The default under /var is in RAM: emptied on reboot.\", \"key\": \"nlbwmon.default_in_ram\", \"kind\": \"warning\" }]. Checker (ui/core/src/ext-check.ts keyedText/text): accept \"kind\" (needs \"key\", as a split part does), accept an array of 2-4 parts where the field is multi-part (help, note, intro, empty, confirm, text, readOnlyNote; never a label, title, choice or map value), and note each part with its kind. An older client calls unknown() on the new key (ext-check.ts:24-28): it drops the contribution or entry, and a fault in a definition's own keys, so a definition using kinds needs a version floor (\"sewr\": 3, or the existing floor mechanism), and the schema (tools/ext-schema.ts) its enum. sewr-ext-check: refuse an unknown kind; warn on a kind equal to the field's default (redundant), on a hideable kind for a whole text in a protected-default field without a protected part (e.g. an empty made only advice: the state would vanish), on a part array with a single part, and on keys shared by parts of different kinds. Alternative left to the owner: put the kind in the key's segment before the last as core's aside ids do (ID.explain.name), which needs no new key and no floor but ties a key rename to every kind change and can't express a split.",
+	"notes": [
+		"readOnlyNote is joined into the section help as one string (ui/core/src/plugin-page.ts:2649: [s.help, s.readOnlyNote].join(\" \")). Once help is hideable, that join must become sentences(aside(help), protect(state, readOnlyNote)) or the note drawn on its own, or hiding explanations hides that a section is read-only.",
+		"Field defaults differ by place for the same field name: empty is state on a block/section/children but a cell value (text) on an item, column or row value; message takes its kind from level. A default per field name alone is not enough: the client needs field + container.",
+		"The text block (type \"text\") defaults to text here because it is drawn as body copy and may say anything; if the owner prefers explain as its default, ddns.each_service_shows_its_registered_address needs no change.",
+		"unavailable reads like advice (\"Install the iperf3 package to …\"), and the core-b rule makes a how-to-fix detail advice; but it is the only thing saying why a button is disabled, so it is kept state. The rubric doesn't decide a fix-hint that stands alone.",
+		"A check with level \"hint\" is drawn in the warning slot (ui/web/src/form.tsx:257), so ddns.force_interval_zero (\"0: the service updates the provider once, then stops.\") is a warning by place though its words explain; the place wins. Authors may read level \"hint\" as the aside kind hint: the schema description should say it is a non-blocking warning.",
+		"Confirms whose detail names a risk are one text in a definition today; the splits proposed for them change no visibility (both parts protected) and need the parts form on confirm. If the owner keeps confirm single, they can stay confirm.",
+		"A form field's placeholder is a value with no key (docs/i18n.md, Step 10 (d)): wireguard's peer description placeholder \"Phone\" is English that is never translated (listed as a leak). Others (vpn.example.com, eth0.2, 192.168.1.10) are fine.",
+		"speedtest-monitor's hour choices (\"00:00\" … \"23:00\") have no key by design (left to the locale); not listed.",
+		"pbr's choice labels tcp, udp, tcp udp, icmp, prerouting, forward, output are the uci values themselves, keyed as text: listed as keep words. A definition has no way to mark a keyless literal on purpose (sewr-ext-check warns on any keyless text with a letter); if the owner wants the rubric's literal action for definitions, the checker needs one (e.g. kind \"keep\" or a plain string allowed in choices).",
+		"Several helps mix an explanation with advice or syntax (ddns event network, wireguard private key \"Remove it once the peer has it\", bonding monitor interval \"100 is usual\"); both hideable, not split, per the rubric."
+	]
+}

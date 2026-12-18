@@ -95,7 +95,7 @@ function Admin(props: ViewProps & { may: May; reports: Reports; web?: SettingsFo
 	const auth = useController(() => new WebAuthEditor(ubus), [ubus], { expired: onExpired });
 	const as = useStore(auth);
 	const mayAuth = !!web && may(adminAccess.webAuth);
-	const authPath = web?.view.loaded ? authConfigOf(web.form) : undefined;
+	const authPath = web?.view.loaded && !web.view.stale ? authConfigOf(web.form) : undefined;
 	const authRead = useRef(false);
 	useEffect(() => {
 		if (!mayAuth || authPath === undefined || !web) return;
@@ -180,12 +180,12 @@ function Admin(props: ViewProps & { may: May; reports: Reports; web?: SettingsFo
 		else if (cert.data) {
 			const c = certificateView(cert.data);
 			if ('text' in c) tail.push({ key: 'cert-text', note: { text: c.text, dim: true } });
-			else tail.push(...c.facts.map(([label, value]): FormLine => ({
-				key: `cert-${label}`,
+			else tail.push(...c.facts.map(([label, value, fact]): FormLine => ({
+				key: `cert-${fact}`,
 				node: () => (
 					<Columns cells={[
 						{ text: '', width: 2 }, { text: label, width: 11, dim: true }, { text: value },
-						...(label === 'Valid' && c.left ? [{ text: `${SEP}${c.left.text}`, color: c.left.bad ? 'red' : 'yellow' }] : []),
+						...(fact === 'valid' && c.left ? [{ text: `${SEP}${c.left.text}`, color: c.left.bad ? 'red' : 'yellow' }] : []),
 					]} />
 				),
 			})));

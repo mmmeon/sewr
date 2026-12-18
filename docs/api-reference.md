@@ -633,7 +633,7 @@ The login the session is, and its record: { KEY: value }, the clients' keys (ui/
 
 ## sewr-backup
 
-Configuration backup (sysupgrade -b, with the installed packages' list as -k adds it) handed out in chunks, restore of an uploaded backup after checking what it holds, factory reset, /etc/sysupgrade.conf, the packages' list a restore or a flash with -k left, and raw flash partitions (/dev/mtdblockN) handed out in chunks. Files travel as base64. One command runs at a time; after a restore or reset everything that would run one answers restarting. Package `sewr`; contract: [api/ubus/sewr-backup.json](../api/ubus/sewr-backup.json).
+Settings backup (sysupgrade -b, with the installed packages' list as -k adds it) handed out in chunks, restore of an uploaded backup after checking what it holds, factory reset, /etc/sysupgrade.conf, the packages' list a restore or a flash with -k left, and raw flash partitions (/dev/mtdblockN) handed out in chunks. Files travel as base64. One command runs at a time; after a restore or reset everything that would run one answers restarting. Package `sewr`; contract: [api/ubus/sewr-backup.json](../api/ubus/sewr-backup.json).
 
 | Method | ACL | Stability |
 |---|---|---|

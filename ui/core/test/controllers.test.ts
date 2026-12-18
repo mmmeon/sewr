@@ -5,7 +5,10 @@
 
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { Store, Ubus, ubusAccess, UbusError, Uci } from '../src/client.ts';
+import { ANONYMOUS_SID, Store, Ubus, ubusAccess, UbusError, Uci } from '../src/client.ts';
+import { cached, clearCache } from '../src/page-cache.ts';
+import { FormState } from '../src/form-state.ts';
+import { systemSettings } from '../src/system.ts';
 import { AccessController } from '../src/access-controller.ts';
 import {
 	alwaysVisible, Confirm, Countdown, DismissApplied, LoadController, PollController, Probe, Reachability, secondsLeft, SignIn, StagedRisk, type Visibility,
@@ -920,4 +923,173 @@ test('staged risk: reports merge, a clean check clears "couldn\'t check", nothin
 	assert.equal(risk.state.risk, undefined);
 	assert.equal(kept.at(-1), undefined);
 	risk.stop();
+});
+
+// --- this session's cache of the pages' data (page-cache.ts)
+
+const SID_A = 'a'.repeat(32);
+const SID_B = 'b'.repeat(32);
+
+test('page cache: a revisit renders the last data, stale, before its load answers, then the fresh data', async () => {
+	clearCache();
+	const session = { sid: SID_A };
+	const slot = { session, key: 'services' };
+	const visit = () => {
+		const rt = runtime();
+		const l = loader<string[]>();
+		const render = () => rt.render(() => rt.hooks.useLoad(l.load, String, () => {}, true, [], slot));
+		return { rt, l, render };
+	};
+	const first = visit();
+	assert.equal(first.render().data, undefined);
+	first.l.pending[0].resolve(['dnsmasq']);
+	await settle();
+	assert.deepEqual(first.render().data, ['dnsmasq']);
+	first.rt.unmount();
+
+	const again = visit();
+	const shown = again.render();
+	assert.deepEqual(shown.data, ['dnsmasq']);
+	assert.equal(shown.stale, true);
+	assert.equal(again.l.pending.length, 1); // its own load asked all the same
+	again.l.pending[0].resolve(['dnsmasq', 'odhcpd']);
+	await settle();
+	const fresh = again.render();
+	assert.deepEqual(fresh.data, ['dnsmasq', 'odhcpd']);
+	assert.ok(!fresh.stale);
+	again.rt.unmount();
+
+	// a load that fails leaves the copy shown, still stale
+	const failing = new LoadController(() => Promise.reject(new Error('timeout')), { describe: String, expired: () => {} }, slot);
+	await failing.reload();
+	assert.deepEqual(failing.state.data, ['dnsmasq', 'odhcpd']);
+	assert.equal(failing.state.stale, true);
+	assert.match(failing.state.error!, /timeout/);
+	// a loader without a slot isn't kept
+	assert.equal(new LoadController(async () => 1, { describe: String, expired: () => {} }).state.data, undefined);
+	clearCache();
+});
+
+test('page cache: a poll starts from the copy, with no prev from it, and keeps its own loads', async () => {
+	clearCache();
+	const slot = { session: { sid: SID_A }, key: 'overview' };
+	const poll = (l: ReturnType<typeof loader<number>>) => new PollController(l, 60_000, { expired: () => {}, cache: slot });
+	const l1 = loader<number>();
+	const c1 = poll(l1);
+	c1.start();
+	l1.pending[0].resolve(1);
+	await settle();
+	c1.stop();
+
+	const l2 = loader<number>();
+	const c2 = poll(l2);
+	assert.deepEqual(c2.state, { data: 1, stale: true });
+	c2.start();
+	l2.pending[0].resolve(2);
+	await settle();
+	// (a rate needs two of this poll's own: the copy isn't the last poll)
+	assert.deepEqual(c2.state, { data: 2 });
+	c2.refresh();
+	l2.pending[1].resolve(3);
+	await settle();
+	assert.deepEqual(c2.state, { data: 3, prev: 2 });
+	c2.stop();
+	assert.deepEqual(poll(loader<number>()).state, { data: 3, stale: true });
+	clearCache();
+});
+
+test('page cache: a page opened again knows its access at once, asked again all the same, its answers kept as they were', async () => {
+	clearCache();
+	const r = accessRouter(['sewr-monitor.processes']);
+	r.ubus.sid = SID_A;
+	const first = new AccessController(r.ubus, checks, { expired: () => assert.fail() });
+	first.start();
+	await settle();
+	first.stop();
+
+	const again = new AccessController(r.ubus, checks, { expired: () => assert.fail() });
+	assert.equal(again.known, true);
+	assert.equal(again.may(checks[0]), true);
+	const shown = again.state.answers;
+	let changes = 0;
+	again.subscribe(() => changes++);
+	again.start();
+	await settle();
+	assert.equal(r.requests.length, 2); // asked again
+	assert.equal(again.state.answers, shown); // the same answers: nothing loads again
+	assert.equal(changes, 0);
+	again.stop();
+
+	// a re-ask that fails keeps them (a session's answers don't change)
+	r.down = true;
+	const down = new AccessController(r.ubus, checks, { expired: () => assert.fail() });
+	down.start();
+	await settle();
+	assert.equal(down.may(checks[0]), true);
+	assert.equal(down.state.error?.kind, 'unreachable');
+	clearCache();
+	assert.equal(new AccessController(r.ubus, checks, { expired: () => assert.fail() }).known, false);
+});
+
+test('page cache: gone on sign-out, and never another session\'s', async () => {
+	clearCache();
+	const session = { sid: SID_A };
+	const slot = { session, key: 'clients' };
+	const load = (v: number) => new LoadController(async () => v, { describe: String, expired: () => {} }, slot).reload();
+	await load(1);
+	assert.equal(cached(slot), 1);
+	clearCache(); // signed out (or the session expired)
+	assert.equal(cached(slot), undefined);
+	assert.deepEqual(new LoadController(async () => 2, { describe: String, expired: () => {} }, slot).state, {});
+
+	await load(1);
+	session.sid = SID_B; // signed in again
+	assert.equal(cached(slot), undefined);
+	await load(2);
+	session.sid = SID_A;
+	assert.equal(cached(slot), undefined); // the other session's went with a new one's
+	session.sid = SID_B;
+	assert.equal(cached(slot), 2);
+
+	// a load that began before a sign-out isn't kept after it
+	const l = loader<number>();
+	const c = new LoadController(l.load, { describe: String, expired: () => {} }, slot);
+	const done = c.reload();
+	session.sid = ANONYMOUS_SID;
+	clearCache();
+	l.pending[0].resolve(3);
+	await done;
+	session.sid = SID_B;
+	assert.equal(cached(slot), undefined);
+	clearCache();
+});
+
+test('page cache: a settings form shows its cached config but takes no edits until its own read is in', async () => {
+	clearCache();
+	const r = uciRouter();
+	r.ubus.sid = SID_A;
+	const form = () => new FormState(new Uci(r.ubus), systemSettings, { cache: { session: r.ubus, key: systemSettings } });
+	const first = form();
+	assert.equal(first.state.loaded, false);
+	assert.equal(await first.load(), true);
+	assert.ok(!first.state.stale);
+
+	const calls = r.calls.length;
+	const again = form();
+	assert.equal(r.calls.length, calls); // nothing asked for the copy
+	assert.equal(again.state.loaded, true);
+	assert.equal(again.state.stale, true);
+	assert.equal(again.state.sections[0].rows[0].values.hostname, 'OpenWrt');
+	again.change(0, 'hostname', 'router');
+	assert.equal(again.state.dirty, false);
+	assert.equal(await again.save(), false);
+
+	await new Uci(r.ubus).set('system', 'cfg01e48a', { hostname: 'changed' });
+	assert.equal(await again.load(), true);
+	assert.ok(!again.state.stale);
+	assert.equal(again.state.sections[0].rows[0].values.hostname, 'changed');
+	assert.equal(again.state.notice, undefined);
+	again.change(0, 'hostname', 'router');
+	assert.equal(again.state.dirty, true);
+	clearCache();
 });

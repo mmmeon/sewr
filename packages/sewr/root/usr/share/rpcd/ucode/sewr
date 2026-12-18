@@ -953,7 +953,10 @@ function committed(config) {
 
 // a client's name for itself, as apply takes it (web, terminal); null if
 // none or not one
-const client_name = c => type(c) == 'string' && match(c, /^[a-z][a-z0-9-]{0,31}$/) ? c : null;
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const CLIENT_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+const client_name = c => type(c) == 'string' && match(c, CLIENT_NAME) ? c : null;
 
 // What the history needs of the apply about to be made from the session's
 // delta files d: each config as committed and as the apply will commit it,
@@ -1055,6 +1058,7 @@ history_record = (s, applied, base) => {
 // sewr-*, and packages' *-sewr), and of definitions the format, guard
 // kinds and features (sewr.ext). Slots, widgets and validators are the
 // clients' own: the router doesn't read definitions.
+const PLUGIN_OBJECT = /^(sewr(-[a-z]+)?|[a-z0-9][a-z0-9_.-]{0,58}-sewr)$/;
 function info() {
 	const v = trim(readfile(VERSION, 64) ?? '');
 	const names = ubus.list() ?? keys(objects);
@@ -1062,7 +1066,7 @@ function info() {
 	return {
 		version: match(v, /^([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}-r[0-9]{1,5}|dev)$/) ? v : null,
 		api: API,
-		objects: sort(filter(names, n => type(n) == 'string' && match(n, /^(sewr(-[a-z]+)?|[a-z0-9][a-z0-9_.-]{0,58}-sewr)$/))),
+		objects: sort(filter(names, n => type(n) == 'string' && match(n, PLUGIN_OBJECT))),
 		ext: { format: ext.FORMAT, guards: [ ...ext.GUARD_KINDS ], features: [ ...ext.FEATURES ] },
 	};
 }
@@ -1165,6 +1169,7 @@ const line_ok = v => type(v) == 'string' && length(v) <= 300 && !match(v, /[[:cn
 
 // sewr-app-owut's check as its cron wrote it (docs/notifications.md, The
 // firmware check), each field checked; null if there's none or it's unreadable
+const PACKAGE_NAME = /^[A-Za-z0-9._+-]{1,128}$/;
 function owut_check() {
 	const c = sewr('common').read_json(OWUT_CHECK, OWUT_MAX);
 	if (!c)
@@ -1182,7 +1187,7 @@ function owut_check() {
 	if (type(c.blocked) == 'bool')
 		out.blocked = c.blocked;
 	if (type(c.missing) == 'array')
-		out.missing = slice(filter(c.missing, n => str_ok(n, /^[A-Za-z0-9._+-]{1,128}$/)), 0, 50);
+		out.missing = slice(filter(c.missing, n => str_ok(n, PACKAGE_NAME)), 0, 50);
 	if (type(c.latest) == 'object') {
 		out.latest = {};
 		for (let b, v in c.latest)
@@ -1355,6 +1360,7 @@ function with_login(req, done) {
 	return replied ? null : req.defer();
 }
 
+const CONFIG_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const methods = {
 	// What this router's sewr has: { version, api, objects, ext: { format,
 	// guards, features } } (api/README.md, Discovery). Not queued: it asks
@@ -1377,7 +1383,7 @@ const methods = {
 		call: req => serial(req, reply => {
 			const sid = req.args.ubus_rpc_session, names = req.args.configs;
 			if (!sid || type(names) != 'array' || length(names) > COMMITTED_MAX
-				|| length(filter(names, n => type(n) == 'string' && match(n, /^[A-Za-z0-9_-]{1,64}$/))) != length(names))
+				|| length(filter(names, n => type(n) == 'string' && match(n, CONFIG_NAME))) != length(names))
 				return reply(null, STATUS_INVALID_ARGUMENT);
 			// what can't work for any config: UNKNOWN_ERROR (logged)
 			if (!committed_ready())

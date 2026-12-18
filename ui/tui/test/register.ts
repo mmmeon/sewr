@@ -26,3 +26,9 @@ registerHooks({
 		return { format: 'module', source: out.code, shortCircuit: true };
 	},
 });
+
+// a page at once, and its "Loading…", as the tests were written (held.tsx;
+// its own tests set them)
+const { pace } = await import('../src/held.tsx');
+pace.holdMs = 0;
+pace.loadingMs = 0;

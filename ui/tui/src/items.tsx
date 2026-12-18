@@ -20,7 +20,7 @@
 // as of each key (a form's rows as they are now). What the page does with
 // other keys (s saves, n adds a row) is its own (onKey).
 
-import { aside, asideShown, type Choice, linesIn, linesText, normalizeEntry, type ShownField, shownLine, shownText as plain, t, toggleChoice, uciList, type UciValue, validateItem } from '@sewr/core';
+import { aside, asideShown, type Choice, linesIn, linesText, normalizeEntry, type ShownField, protect, shownLine, shownText as plain, t, toggleChoice, uciList, type UciValue, validateItem } from '@sewr/core';
 import { Box, type Key, usePaste } from 'ink';
 import { Text } from './ink-text.tsx';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -504,7 +504,7 @@ export function ItemsView({ entries, width, height, before = [], after = [], key
 					: listing ? <Text> </Text>
 					: <Text inverse={on && !e} dimColor={value.dim || ro}>{value.text || ' '}</Text>}
 				{on && fd.secret && revealHint(masked) && <Text dimColor>  {revealHint(masked)}</Text>}
-				{on && !e && fd.generate && !fixed(f) && <Text dimColor>  (N {fd.generate.label.toLowerCase()})</Text>}
+				{on && !e && fd.generate && !fixed(f) && asideShown('hint') && <Text dimColor>  ({keyHint('N', asAction(fd.generate.label))})</Text>}
 			</Text>
 		), id);
 		const pad = ' '.repeat(indent.length + labelWidth + 2);
@@ -519,8 +519,8 @@ export function ItemsView({ entries, width, height, before = [], after = [], key
 			choices.slice(start, start + fit).forEach(([c, label], k) => popup.push(
 				<Text wrap="truncate">{pad}<Text inverse={start + k === e.index}>{e.multi ? (on.includes(c) ? '[x] ' : '[ ] ') : ''}{label}</Text></Text>,
 			));
-			if (!choices.length) popup.push(<Text dimColor>{t('sewr.tui.items.nothing_matches', '{pad}nothing matches', { pad })}</Text>);
-			else if (choices.length > fit) popup.push(<Text dimColor>{pad}{start + 1}{G.dash}{Math.min(choices.length, start + fit)} of {choices.length}</Text>);
+			if (!choices.length) popup.push(<Text dimColor>{protect('state', t('sewr.tui.items.nothing_matches', '{pad}nothing matches', { pad }))}</Text>);
+			else if (choices.length > fit) popup.push(<Text dimColor>{pad}{t('sewr.tui.items.position', '{from}{dash}{to} of {count}', { from: start + 1, dash: G.dash, to: Math.min(choices.length, start + fit), count: choices.length })}</Text>);
 		}
 		if (e?.kind === 'text' && e.entry === undefined) {
 			const sug = suggested(fd, e.text);
@@ -534,13 +534,14 @@ export function ItemsView({ entries, width, height, before = [], after = [], key
 			const index = e.kind === 'list' ? e.index : e.entry!;
 			[...entries, ''].forEach((entry, k) => add(`${id}/e${k}`, (
 				<Text wrap="truncate">{pad}{e.kind === 'text' && k === index ? <Typing text={e.text} pos={e.pos} masked={!shownLine(e.text)} width={padRoom} />
-					: <Text inverse={k === index} color={entry && validateItem(fd, entry) ? 'red' : undefined} dimColor={k === entries.length}>{k < entries.length ? plain(entry) || ' ' : '+ add'}</Text>}</Text>
+					: <Text inverse={k === index} color={entry && validateItem(fd, entry) ? 'red' : undefined} dimColor={k === entries.length}>{k < entries.length ? plain(entry) || ' ' : t('sewr.tui.items.add_entry', '+ add')}</Text>}</Text>
 			)));
 			add(`${id}/keys`, <Text dimColor>{pad}{tidyKeys(`${e.kind === 'text' ? [keyHint('enter', t('sewr.tui.keys.hint.done', 'done')), keyHint('esc', t('sewr.tui.keys.hint.keep', 'keep'))].join(SEP) : [keyHint('enter', t('sewr.tui.keys.hint.change', 'change')), keyHint('d', t('sewr.tui.keys.hint.remove', 'remove')), keyHint('esc', t('sewr.tui.keys.hint.done', 'done'))].join(SEP)}`)}</Text>);
 		}
 		if (f.error ?? pathSaid[id]) add(`${id}/error`, <Text color="red" wrap="truncate">{pad}{f.error ?? pathSaid[id]}</Text>);
 		else if (f.hint) add(`${id}/hint`, <Text color="yellow" wrap="truncate">{pad}{f.hint}</Text>);
-		if (on && f.path) add(`${id}/path`, <Text dimColor wrap="truncate">{t('sewr.tui.items.to_read_in_the_text', '{pad}{local_path} to read in: the text isn\'t typed here', { pad, local_path: LOCAL_PATH() })}</Text>);
+		const toRead = on && f.path ? aside('explain', t('sewr.tui.items.explain.to_read_in_the_text', '{pad}{local_path} to read in: the text isn\'t typed here', { pad, local_path: LOCAL_PATH() })) : '';
+		if (toRead) add(`${id}/path`, <Text dimColor wrap="truncate">{toRead}</Text>);
 		if (on && fd.help) add(`${id}/help`, <Text dimColor wrap="truncate">{pad}{fd.help}</Text>);
 	};
 

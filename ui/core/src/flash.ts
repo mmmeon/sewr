@@ -7,7 +7,7 @@
 import { type Ubus, UbusStatus } from './client.ts';
 import { BackupError, readChunks } from './backup.ts';
 import { t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 export interface FlashPartition {
@@ -32,13 +32,13 @@ export async function loadFlash(ubus: Ubus): Promise<FlashPartition[]> {
 
 // What to know before downloading one, or undefined.
 export function flashNote(p: FlashPartition): string | undefined {
-	if (!p.readable) return t('sewr.core.flash.no_block_device', 'The router has no /dev/mtdblock{index} for it (a kernel without mtdblock?): it can\'t be read here.', { index: p.index });
-	if (p.mounted === 'rw') return t('sewr.core.flash.mounted_rw', 'It\'s mounted read-write (the settings overlay?): what\'s written while it downloads makes a copy that may not read back.');
+	if (!p.readable) return protect('state', t('sewr.core.flash.no_block_device', 'The router has no /dev/mtdblock{index} for it (a kernel without mtdblock?): it can\'t be read here.', { index: p.index }));
+	if (p.mounted === 'rw') return protect('warning', t('sewr.core.flash.mounted_rw', 'It\'s mounted read-write (the settings overlay?): what\'s written while it downloads makes a copy that may not read back.'));
 	return undefined;
 }
 
 // said wherever raw flash is offered
-export const FLASH_INTRO = () => sentences(aside('explain', t('sewr.core.flash.explain.intro', 'A partition\'s raw contents, as LuCI\'s "Save mtdblock contents" downloads them: for recovering a router with a flasher, or keeping its calibration data.')), t('sewr.core.flash.keep_private', 'It can hold the settings with their passwords and keys: keep it private. sewr never writes flash: putting one back is mtd over SSH, or a flasher.'));
+export const FLASH_INTRO = () => sentences(aside('explain', t('sewr.core.flash.explain.intro', 'A partition\'s raw contents, as LuCI\'s "Save mtdblock contents" downloads them: for recovering a router with a flasher, or keeping its calibration data.')), protect('warning', t('sewr.core.flash.keep_private', 'It can hold the settings with their passwords and keys: keep it private. sewr never writes flash: putting one back is mtd over SSH, or a flasher.')));
 
 // <host>.mtd<N>.<name>.bin, as LuCI names it (the name's runs of other
 // characters than letters and digits as -)

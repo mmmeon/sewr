@@ -8,7 +8,7 @@
 // the results by page are in the menu itself, its list hidden (base.css)
 // while the field has a query.
 
-import { markParts, matchRanges, t } from '@sewr/core';
+import { markParts, matchRanges, protect, t } from '@sewr/core';
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { LIMIT, type SearchState } from './use-search.ts';
@@ -42,9 +42,9 @@ export function SearchList({ s, label, onKey, input, open, inMenu, onFocus, onBl
 		else if (!open && p.matches(':popover-open')) p.hidePopover();
 	}, [open]);
 	const said = !q.trim() ? '' : results
-		? results === LIMIT ? t('sewr.web.search-list.results_or_more', '{count, plural, one {# or more result} other {# or more results}}', { count: results })
-			: t('sewr.web.search-list.results', '{count, plural, one {# result} other {# results}}', { count: results })
-		: t('sewr.core.common.nothing_found', 'Nothing found.');
+		? results === LIMIT ? protect('state', t('sewr.web.search-list.results_or_more', '{count, plural, one {# or more result} other {# or more results}}', { count: results }))
+			: protect('state', t('sewr.web.search-list.results', '{count, plural, one {# result} other {# results}}', { count: results }))
+		: protect('state', t('sewr.core.common.nothing_found', 'Nothing found.'));
 	let i = 0;
 	const under: ComponentChildren = <>
 		<p class="muted small" id={`${id}-h`} data-aside="hint">{t('sewr.web.search-list.hint.keys', '↑/↓ choose, Enter opens, Esc {inline, select, yes {clears} other {closes}}', { inline: inline ? 'yes' : 'no' })}</p>
@@ -57,7 +57,7 @@ export function SearchList({ s, label, onKey, input, open, inMenu, onFocus, onBl
 						return (
 							// (the input keeps focus: the chosen option is its activedescendant;
 							// a press on one doesn't take it, so an inline search stays open)
-							<div key={e.id} id={s.option(n)} role="option" aria-selected={n === at} data-kind={e.kind}
+							<div key={e.id} id={s.option(n)} role="option" data-path={e.path} aria-selected={n === at} data-kind={e.kind}
 								onMouseMove={() => n !== at && s.setAt(n)} onMouseDown={ev => ev.preventDefault()} onClick={() => s.open(e)}>
 								<span class="search-title">{markParts(e.title, matchRanges(e.title, q)).map(([tv, m], k) => (m ? <mark key={k}>{tv}</mark> : tv))}</span>
 								<span class="search-crumb">{e.crumb}</span>

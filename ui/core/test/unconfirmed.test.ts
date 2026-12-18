@@ -7,7 +7,7 @@
 // are what the router's sewr answers (api/ubus/sewr.json, notices), hostile
 // names included.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { UserActivity } from '../src/activity.ts';
 import { formatClock, formatWhen } from '../src/format.ts';
 import { memoryDismissals, Notices } from '../src/notices.ts';
@@ -15,7 +15,21 @@ import { parseRouterChecks, RouterNotices, type RouterNoticesGrants, sayRouterCh
 import { parseUnconfirmed, sayUnconfirmed, UNCONFIRMED_NOTICE, type UnconfirmedApply, unconfirmedText } from '../src/unconfirmed.ts';
 import { endpoint } from './router.ts';
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+// time passes only as a test says (mock.timers), a millisecond at a time,
+// what each one set off settled (the fake router's replies, the timers
+// they set) before the next: the same order as real time, without its load
+beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }));
+afterEach(() => mock.timers.reset());
+const settle = async () => {
+	for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
+};
+const sleep = async (ms: number) => {
+	await settle();
+	for (let i = 0; i < ms; i++) {
+		mock.timers.tick(1);
+		await settle();
+	}
+};
 const T1 = 'a'.repeat(31) + '1', T2 = 'a'.repeat(31) + '2';
 // the part as the router sends it
 const part = (o: Record<string, unknown> = {}) => ({ token: T1, cause: 'reboot', configs: ['firewall', 'network'], changed: [], ...o });

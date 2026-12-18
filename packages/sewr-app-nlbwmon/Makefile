@@ -5,13 +5,13 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=sewr-app-nlbwmon
-PKG_VERSION:=0.1.7
+PKG_VERSION:=0.1.8
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
 
 SEWR_TITLE:=nlbwmon bandwidth on sewr
-SEWR_DEPENDS:=sewr (>=0.1.0), !sewr-web (<0.2.0), nlbwmon (>=0)
+SEWR_DEPENDS:=sewr (>=0.1.0), !sewr-web (<0.3.1), nlbwmon (>=0)
 define SEWR_DESCRIPTION
   nlbwmon's per-host and per-protocol traffic of the current or a past accounting
   period and its settings, as a sewr page (a definition in

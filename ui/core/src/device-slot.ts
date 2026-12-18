@@ -33,7 +33,7 @@ function checkType(o: Record<string, unknown>, at: string, d: SlotContext): Devi
 	const label = text(o.label, `${at}.label`, LABEL_MAX);
 	const on = own(o, 'on') ? oneOf(o.on, `${at}.on`, ['none', 'base', 'ports'] as const, 'on', 'none') : 'none';
 	const given = own(o, 'fields') ? fieldList(o.fields, `${at}.fields`, d, 'device', DEVICE_SLOT_OPTIONS) : [];
-	for (const [i, f] of given.entries()) if (f.choicesFrom || f.generate || f.computed) unknown(`${at}.fields[${i}]`, 'a device type\'s field with a source or a button');
+	for (const [i, f] of given.entries()) if (f.choicesFrom || f.generate || f.computed) unknown(`${at}.fields[${i}]`, t('sewr.core.device-slot.field_source_or_button', 'a device type\'s field with a source or a button'));
 	const summary = summaryOf(o.summary, `${at}.summary`, given);
 	const mine = given.filter(f => !DEVICE_SLOT_OPTIONS.includes(f.option));
 	// (an `on` this client doesn't know leaves it out: it may be one with a base)

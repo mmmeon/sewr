@@ -1,5 +1,5 @@
 import {
-	type AccountPrefsStore, type Changes, type Client, type ExtShared, type JobWatch, type Lease, type Notices, PAGES, type PageInfo, perLocale, type Risk, type StagedSnapshots, type Ubus,
+	type AccountPrefsStore, type Changes, type Client, type ExtShared, type JobWatch, type Lease, type Notices, PAGES, type PageInfo, perLocaleList, type Risk, type StagedSnapshots, type Ubus,
 } from '@sewr/core';
 import type { ComponentType } from 'preact';
 import Overview from './screens/overview.tsx';
@@ -54,7 +54,7 @@ const builtIn = (path: string): Page['load'] => async () => {
 };
 
 // each page's screen, by path
-const screens: Record<string, Page['load']> = {
+const screenImports: Record<string, Page['load']> = {
 	'/': async () => ({ default: Overview }),
 	'/graphs': () => import('./screens/graphs.tsx'),
 	'/wireless': () => import('./screens/clients.tsx'),
@@ -83,7 +83,12 @@ const screens: Record<string, Page['load']> = {
 	'/settings': () => import('./screens/settings.tsx'),
 };
 
-export const pages: Page[] = perLocale(() => PAGES.map(p => ({ ...p, load: screens[p.path] })));
+// a screen's import is one per page, shared by what asks for it (a
+// preload on hover or focus, then the navigation) and made again under
+// another address if it failed (retryable)
+const screens: Record<string, Page['load']> = Object.fromEntries(Object.entries(screenImports).map(([p, load]) => [p, p === '/' ? load : retryable(load)]));
+
+export const pages: Page[] = perLocaleList(() => PAGES.map(p => ({ ...p, load: screens[p.path] })));
 
 // the hash as a page's path and the query after it (#/dhcp?mac=…)
 export function hashParts(hash = location.hash): { path: string; query: URLSearchParams } {

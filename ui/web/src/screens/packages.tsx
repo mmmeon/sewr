@@ -17,6 +17,7 @@ import {
 	type Client, UPDATE_LISTS_FIRST, updateListsLabel, upgradePick, upgradesErrorText, UPGRADES_NOTE, UPGRADES_TITLE, UPGRADE_WORDS,
 	NO_UPGRADES, PACKAGES_TABS, packagesTabLabel, dependentsOf, DETAILS_WORDS, PackageDetails, upgradesTogether, upgradeAllAsked, upgradeAllWanted,
 	installQuestion, offersTranslations, PackageInstall, TRANSLATIONS_WORDS, listNames, installedAlreadyText,
+	FeedsEditor, loadPackageUploadInfo,
 } from '@sewr/core';
 import { DetailsBlock, FeedsCard, OptionsCard, UploadCard } from './packages-extras.tsx';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
@@ -24,7 +25,7 @@ import JobDialog from '../job-dialog.tsx';
 import { JobCard, useJob } from '../package-job.tsx';
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import { hashParts, type ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { useController, useLoad, useStore } from '../hooks.ts';
 import { useAccess } from '../screen-hooks.ts';
 import { useTabs } from '../tabs.tsx';
@@ -61,6 +62,11 @@ export default function PackagesScreen({ ubus, onExpired, client, job: given }: 
 		return (job ? loadAfterJob : loadInstalled)(ubus);
 	}, packageError, onExpired, true, [ubus]);
 	const canAct = access.may(packagesAccess.start);
+	// the upload's limits and the feeds, asked with the lists (not once they've shown)
+	const uploadInfo = useLoad(() => loadPackageUploadInfo(ubus), packageError, onExpired, canAct && access.may(packagesAccess.upload), [ubus]);
+	const feeds = useController(() => new FeedsEditor(ubus), [ubus], { expired: onExpired });
+	const wantFeeds = access.may(packagesAccess.feeds);
+	useEffect(() => void (wantFeeds && feeds.load()), [feeds, wantFeeds]);
 
 	const jobs = useJob(ubus, onExpired, given?.watch, () => {
 		afterJob.current = true;
@@ -117,7 +123,7 @@ export default function PackagesScreen({ ubus, onExpired, client, job: given }: 
 	const { panel, bar } = useTabs('/packages', tabs, t('sewr.core.pages.title.packages', 'Packages'));
 
 	if (installed.error && !installed.data) return <main class="page"><p class="error" data-state="bad" role="alert">{packagesLoadErrorText(installed.error)} <button class="link" onClick={() => void installed.reload()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
-	if (!installed.data || !access.known) return <main class="page"><Loading /></main>;
+	if (!installed.data || !access.known) return <PagePending title={pageTitle('/packages')} />;
 	const data = installed.data;
 	const row = {
 		client, canAct, busy, starting, confirm, click, act, actError, actedIn, about, dependents: options.dependents,
@@ -160,7 +166,7 @@ export default function PackagesScreen({ ubus, onExpired, client, job: given }: 
 			</div>
 			<div {...panel('install')}>
 				<SearchCard {...{ ubus, onExpired, data, ...row }} />
-				{canAct && access.may(packagesAccess.upload) && <UploadCard ubus={ubus} onExpired={onExpired} actions={actions} client={client} busy={busy}
+				{canAct && access.may(packagesAccess.upload) && <UploadCard ubus={ubus} onExpired={onExpired} info={uploadInfo} actions={actions} client={client} busy={busy}
 					mayUntrusted={access.may(packagesAccess.untrusted)} watch={jobs.watch}
 					byName={p => {
 						const had = data.packages.find(x => x.name === p.name);
@@ -169,7 +175,7 @@ export default function PackagesScreen({ ubus, onExpired, client, job: given }: 
 					}} />}
 			</div>
 			<div {...panel('installed')}><InstalledCard data={data} row={row} /></div>
-			{access.may(packagesAccess.feeds) && <div {...panel('feeds')}><FeedsCard ubus={ubus} onExpired={onExpired} canWrite={access.may(packagesAccess.setFeed)} /></div>}
+			{access.may(packagesAccess.feeds) && <div {...panel('feeds')}><FeedsCard e={feeds} canWrite={access.may(packagesAccess.setFeed)} /></div>}
 		</main>
 	);
 }

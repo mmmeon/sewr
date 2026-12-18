@@ -9,7 +9,7 @@
 // status under its row, as lines.
 
 import {
-	actionQuestion, type ActionPanels, ASKING, BINARY_MAX, type FormState, type InterfacesContext, LIST_HELP, type PanelAction, type Panels, type PanelView, type Protocol, qrBlocks, qrMatrix, rowButtons,
+	actionQuestion, type ActionPanels, ASKING, BINARY_MAX, type FormState, type InterfacesContext, panelFieldHelp, type PanelAction, type Panels, type PanelView, type Protocol, protect, qrBlocks, qrMatrix, rowButtons,
 	type RowView, runLabel, SHOW_SECRET_NOTE, type StatusValue, type StatusView, TEXT_MAX, errorText,
 } from '@sewr/core';
 import { type GlyphMode, Text, useGlyphs } from './ink-text.tsx';
@@ -21,7 +21,7 @@ import { LOCAL_PATH, LOCAL_PATH_SAVED, panelFile, saveAsked } from './files.ts';
 import { useStore } from './hooks.ts';
 import { type Question, useTakeBack } from './keys.ts';
 import { G, SEP } from './glyphs.ts';
-import { inSentence, t } from '@sewr/core';
+import { aside, inSentence, sentences, t } from '@sewr/core';
 
 // what the terminal keeps of a panel besides core's: the paths typed, the QR code drawn, what a save said
 interface Local {
@@ -89,7 +89,9 @@ export function QrLine({ line }: { line: string }) {
 }
 
 // in ASCII mode on a terminal that draws no styles, there's no QR code to draw
-export const QR_UNSTYLED = () => t('sewr.tui.action-panel.qr_unstyled', 'The terminal shows no inverse video, which the QR code is drawn with in ASCII. Save the text instead, or start sewr with --unicode.');
+export const QR_UNSTYLED = () => sentences(
+	protect('error', t('sewr.tui.action-panel.qr_no_inverse_video', 'The terminal shows no inverse video, which the QR code is drawn with in ASCII.')),
+	aside('advice', t('sewr.tui.action-panel.advice.save_or_unicode', 'Save the text instead, or start sewr with --unicode.')));
 
 // a QR code's lines for the terminal, or why there are none (columns, rows: its room)
 export const qrFit = (m: boolean[][], g: GlyphMode, columns: number, rows: number) =>
@@ -98,7 +100,9 @@ export const qrFit = (m: boolean[][], g: GlyphMode, columns: number, rows: numbe
 // a QR code's rows, or why they don't fit (columns, rows: the terminal's room)
 export function qrLines(blocks: string[], columns: number, rows: number): { lines: string[] } | { tooSmall: string } {
 	const w = Math.max(0, ...blocks.map(columnsOf));
-	return w > columns || blocks.length > rows ? { tooSmall: t('sewr.tui.action-panel.the_terminal_is_too_small', 'The terminal is too small for the QR code: it needs {width}{times}{height}, there\'s {columns}{times}{rows}. Save the text instead, or make the terminal larger.', { width: w, times: G.times, height: blocks.length, columns, rows }) } : { lines: blocks };
+	return w > columns || blocks.length > rows ? { tooSmall: sentences(
+		protect('error', t('sewr.tui.action-panel.qr_too_small', 'The terminal is too small for the QR code: it needs {width}{times}{height}, there\'s {columns}{times}{rows}.', { width: w, times: G.times, height: blocks.length, columns, rows })),
+		aside('advice', t('sewr.tui.action-panel.advice.save_or_enlarge', 'Save the text instead, or make the terminal larger.'))) } : { lines: blocks };
 }
 
 // What a row's buttons add to it (i: its section; offered: the protocols
@@ -155,8 +159,8 @@ export function useButtonParts(panels: Panels, ask: (q: Question) => () => void,
 				// a local file's text (a definition never gives the path)
 				fields.push(textField(option, t('sewr.tui.action-panel.from_file', '{label}: from file', { label: f.label }), l.paths[f.name] ?? '', x => patch(key, { paths: { ...l.paths, [f.name]: x } }),
 					t('sewr.tui.action-panel.a_file_of_at_most', '{help, select, yes {{local_path}, a file of at most {kib} KiB. {help_text}} other {{local_path}, a file of at most {kib} KiB}}', { local_path: LOCAL_PATH(), kib: (f.binary ? BINARY_MAX : TEXT_MAX) / 1024, help: f.help ? 'yes' : 'no', help_text: f.help ?? '' })));
-				if (value) lines.push(<Text dimColor wrap="truncate">{t('sewr.tui.action-panel.characters_read', '{label}: {count} characters read', { label: f.label, count: value.length })}</Text>);
-			} else fields.push(textField(option, f.label, value, x => panels.type(key, f.name, x), f.type === 'list' ? [f.help, LIST_HELP()].filter(Boolean).join('. ') : f.help, f.placeholder));
+				if (value) lines.push(<Text dimColor wrap="truncate">{protect('state', t('sewr.tui.action-panel.characters_read', '{label}: {count} characters read', { label: f.label, count: value.length }))}</Text>);
+			} else fields.push(textField(option, f.label, value, x => panels.type(key, f.name, x), panelFieldHelp(f), f.placeholder));
 			if (error) lines.push(<Text color="red" wrap="truncate">{f.label}: {error}</Text>);
 		}
 		const run = async () => {
@@ -204,7 +208,7 @@ export function statusLines(view: StatusView): ReactNode[] {
 			continue;
 		}
 		if (b.title) out.push(<Text bold wrap="truncate">{b.title}</Text>);
-		if (!b.rows.length) out.push(<Text dimColor wrap="truncate">{b.empty ?? 'None.'}</Text>);
+		if (!b.rows.length) out.push(<Text dimColor wrap="truncate">{b.empty ?? protect('state', t('sewr.core.common.none_listed', 'None.'))}</Text>);
 		for (const r of b.rows) out.push(
 			<Text wrap="truncate">
 				{r[0]?.state !== undefined ? <Text color={r[0].state ? 'green' : undefined} dimColor={!r[0].state}>{value(r[0])}</Text> : <Text bold>{r[0]?.text}</Text>}

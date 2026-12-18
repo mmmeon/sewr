@@ -95,7 +95,7 @@ test('two packages with one option or choice: the first file keeps it, the other
 	]);
 	const left = ext.definitions.map(d => d.contributions[0].left);
 	assert.equal(left[0], undefined);
-	assert.match(left[1]!, /a\.json makes the same section\.fields contribution and comes first/);
+	assert.match(left[1]!, /a\.json makes the same section\.fields addition and comes first/);
 	assert.equal(left[2], undefined);
 	assert.match(left[3]!, /c\.json makes the same/);
 	assert.equal(left[4], undefined);
@@ -158,7 +158,7 @@ test('a clash along a chain: what\'s said of a holder that isn\'t shown itself i
 		file('c.json', part({ fields: [flag('two')] }, 'c')),
 	]);
 	const left = ext.definitions.map(d => d.contributions[0].left);
-	assert.match(left[1]!, /a\.json makes the same section\.fields contribution and comes first: it's kept/);
+	assert.match(left[1]!, /a\.json makes the same section\.fields addition and comes first: it's kept/);
 	assert.match(left[2]!, /b\.json comes first with the same section\.fields key, though it isn't shown either/);
 	assert.ok(!/it's kept/.test(left[2]!));
 });
@@ -181,7 +181,7 @@ test('a secret field of a package: masked in the change list once the list is in
 test('clash notes: a key goes by whoever holds it, shown or not', () => {
 	const notes = (...parts: object[]) => checkExtensions(parts.map((c, i) => file(`${'abc'[i]}.json`, part(c, 'abc'[i])))).definitions.map(d => d.contributions[0].left);
 	const left = notes({ fields: [flag('one')] }, { fields: [flag('one'), flag('two')] }, { fields: [flag('one')] });
-	assert.match(left[2]!, /a\.json makes the same section\.fields contribution and comes first: it's kept/);
+	assert.match(left[2]!, /a\.json makes the same section\.fields addition and comes first: it's kept/);
 	// the first left out for what this client doesn't know: not kept
 	const unknownFirst = notes({ after: 'nope', fields: [flag('one')] }, { fields: [flag('one')] });
 	assert.match(unknownFirst[1]!, /a\.json comes first with the same section\.fields key, though it isn't shown either/);

@@ -625,7 +625,7 @@ test('a first load the session\'s end cut short loads once signed in again: Sche
 	}
 	expired = 0;
 	const a = adminRouter();
-	a.s.deny = 2; // the SSH form's context asks for the keys too
+	a.s.deny = 1; // (the SSH form's context and the key list: one call for both)
 	const q = page('/admin', a, { height: 40, query: { tab: 'ssh' }, onExpired: () => expired++ });
 	try {
 		await signedInAgain(q, () => expired);
@@ -778,9 +778,9 @@ test('Administration: a login added through its draft, at once; a key\'s options
 		await t.until(/finish\./);
 
 		// the keys are on the SSH tab
-		assert.doesNotMatch(t.frame(), /Options of me@x/);
+		assert.doesNotMatch(t.frame(), /Options of key me@x/);
 		await t.press('t');
-		await downTo(t, /Options of me@x/);
+		await downTo(t, /Options of key me@x/);
 		await t.press(KEY.enter);
 		await downTo(t, /No terminal/);
 		await t.press(KEY.enter);

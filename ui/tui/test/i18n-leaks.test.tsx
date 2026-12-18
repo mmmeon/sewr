@@ -199,6 +199,9 @@ test('every page in another language: no English the catalogue doesn\'t word but
 		t.unmount();
 	}
 	if (process.env.SEWR_LEAKS_WRITE) writeFileSync(ALLOW, `${[...found].sort().join('\n')}\n`);
-	const allowed = new Set(readFileSync(ALLOW, 'utf8').split('\n').filter(Boolean));
-	assert.deepEqual([...found].filter(l => !allowed.has(l)).sort(), []);
+	// a chart's bars and the spaces around them vary with the samples the
+	// demo's clock gives, not with the words: compared without them
+	const shape = (l: string) => l.replace(/[▁-█]+/g, '▃').replace(/\s+/g, ' ').trim();
+	const allowed = new Set(readFileSync(ALLOW, 'utf8').split('\n').filter(Boolean).map(shape));
+	assert.deepEqual([...found].filter(l => !allowed.has(shape(l))).sort(), []);
 });

@@ -7,6 +7,7 @@
 
 import { call, type Call, type Json, type Loader, type LoadStats, Requests, type Result, Ubus } from './client.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 export interface DeviceCounters {
 	rx: number; // bytes
@@ -308,7 +309,7 @@ export class Slots {
 export const MEMORY_LOW = 0.1;
 export function memoryLow(total: number, available: number): string | undefined {
 	if (!(total > 0) || !(available >= 0) || available >= total * MEMORY_LOW) return undefined;
-	return t('sewr.core.monitor.only_of_the_router_s', 'Only {percent}% of the router\'s memory is available: programs may be stopped by the kernel to free some.', { percent: Math.round((100 * available) / total) });
+	return protect('warning', t('sewr.core.monitor.only_of_the_router_s', 'Only {percent}% of the router\'s memory is available: programs may be stopped by the kernel to free some.', { percent: Math.round((100 * available) / total) }));
 }
 
 // for one chart: a "nice" top of the y axis at or above max (1, 2, 2.5,

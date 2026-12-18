@@ -17,7 +17,7 @@ import { earlierText, UPLOAD_CANCELLED, uploadingText } from './earlier-upload.t
 import type { ImageFile } from './firmware.ts';
 import { perLocale, t } from '../i18n.ts';
 import { formatDateTime, formatTime } from '../intl.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 export const OPTIONS_TITLE = () => t('sewr.core.views.packages.options_title', 'Options');
@@ -37,17 +37,17 @@ export const UPGRADE_WORDS = perLocale(() => ({
 	starting: t('sewr.core.views.packages.upgrading', 'Upgrading…'),
 }));
 export const INSTALL_TITLE = () => t('sewr.core.page-tabs.install', 'Install');
-export const INSTALL_NOTE = () => sentences(aside('hint', t('sewr.core.views.packages.hint.install_note', 'Search the package lists by name or description, then install from the router\'s feeds.')), t('sewr.core.views.packages.install_runs_scripts', 'Installing runs the package\'s scripts as root.'));
-export const UPDATE_LISTS_FIRST = () => t('sewr.core.views.packages.update_lists_first', 'Update the package lists first (above).');
+export const INSTALL_NOTE = () => sentences(aside('hint', t('sewr.core.views.packages.hint.install_note', 'Search the package lists by name or description, then install from the router\'s feeds.')), protect('warning', t('sewr.core.views.packages.install_runs_scripts', 'Installing runs the package\'s scripts as root.')));
+export const UPDATE_LISTS_FIRST = () => protect('warning', t('sewr.core.views.packages.update_lists_first', 'Update the package lists first (above).'));
 export const INSTALLED_TITLE = () => t('sewr.core.page-tabs.installed', 'Installed');
 export const NO_INSTALLED_MATCH = () => t('sewr.core.views.packages.no_installed_match', 'No installed package matches.');
 export const SEARCH_LABEL = () => t('sewr.core.views.packages.search_label', 'Name or description');
-export const SEARCH_PLACEHOLDER = () => t('sewr.core.views.packages.search_placeholder', 'e.g. tcpdump');
+export const SEARCH_PLACEHOLDER = () => aside('example', t('sewr.core.views.packages.example.search_placeholder', 'e.g. tcpdump'));
 export const FILTER_PLACEHOLDER = () => t('sewr.core.views.packages.search_label', 'Name or description');
-export const WAITING_FOR_APK = () => t('sewr.core.views.packages.waiting_for_apk', 'Waiting for apk…');
+export const WAITING_FOR_APK = () => protect('state', t('sewr.core.views.packages.waiting_for_apk', 'Waiting for apk…'));
 export const PACKAGE_WORDS = perLocale(() => ({
 	filter: t('sewr.core.common.filter', 'Filter'), search: t('sewr.core.common.search_action', 'Search'), searching: t('sewr.core.views.packages.searching', 'Searching…'), stop: t('sewr.core.views.packages.stop', 'Stop…'), stopping: t('sewr.core.views.packages.stopping', 'Stopping…'), shown: t('sewr.core.views.packages.shown', 'Shown'),
-	all: (n: number) => t('sewr.core.views.packages.all_packages', 'All {count} packages', { count: n }), starting: 'starting…', earlier: (n: number) => `… ${n} earlier lines`,
+	all: (n: number) => t('sewr.core.views.packages.all_packages', 'All {count} packages', { count: n }), starting: t('sewr.core.views.packages.package_words.starting', 'starting…'), earlier: (n: number) => t('sewr.core.views.packages.package_words.earlier', '{count, plural, one {… # earlier line} other {… # earlier lines}}', { count: n }),
 }));
 export const SEARCH_SHOWN = 200; // results shown
 export const FIRST_SHOWN = () => t('sewr.core.views.packages.first_shown', 'The first {count} are shown: search for something longer.', { count: SEARCH_SHOWN });
@@ -63,7 +63,7 @@ export function packagesSummary(data: Installed): string {
 		? t('sewr.core.views.packages.installed_upgrades', '{count, plural, one {{installed} installed · one upgrade.} other {{installed} installed · # upgrades.}}', { count: data.upgrades.length, installed: data.packages.length })
 		: t('sewr.core.views.packages.installed', '{count} installed.', { count: data.packages.length });
 	const lists = data.lists.updated === undefined
-		? t('sewr.core.views.packages.no_package_lists_yet_they', 'No package lists yet (they\'re kept in RAM, so a restart drops them): update them to see upgrades and search the feeds.')
+		? protect('state', t('sewr.core.views.packages.no_package_lists_yet_they', 'No package lists yet (they\'re kept in RAM, so a restart drops them): update them to see upgrades and search the feeds.'))
 		: t('sewr.core.views.packages.package_lists_updated', 'Package lists updated {when}.', { when: data.lists.age !== undefined ? t('sewr.core.views.packages.ago', '{duration} ago', { duration: formatDuration(data.lists.age) }) : formatDateTime(new Date(data.lists.updated * 1000)) });
 	return `${head} ${lists}`;
 }
@@ -82,14 +82,14 @@ export function packageDetail(p: InstalledPackage | FoundPackage, installedAs?: 
 		...(own?.upgrade ? { upgrade: own.upgrade } : {}),
 		rest: [
 			own?.size !== undefined ? ` · ${formatBytes(own.size)}` : '',
-			own && !own.world ? ' · dependency' : '',
-			installedAs !== undefined ? ` · installed${installedAs !== p.version ? ` (${installedAs})` : ''}` : '',
+			own && !own.world ? ` · ${t('sewr.core.views.packages.detail_dependency', 'dependency')}` : '',
+			installedAs === undefined ? '' : ` · ${installedAs !== p.version ? t('sewr.core.views.packages.detail_installed_as', 'installed ({version})', { version: installedAs }) : t('sewr.core.views.packages.detail_installed', 'installed')}`,
 		].join(''),
 	};
 }
 
 // why a package can't be removed now (undefined: it can)
-export const neededByText = (p: InstalledPackage | FoundPackage) => ('world' in p && p.requiredBy.length ? t('sewr.core.views.packages.needed_by', 'Needed by {names}.', { names: listNames(p.requiredBy) }) : undefined);
+export const neededByText = (p: InstalledPackage | FoundPackage) => ('world' in p && p.requiredBy.length ? protect('state', t('sewr.core.views.packages.needed_by', 'Needed by {names}.', { names: listNames(p.requiredBy) })) : undefined);
 
 // what's asked before an action (undefined: it's done at once); refused:
 // never done from here (the question says why, with nothing to confirm)
@@ -98,7 +98,7 @@ export const neededByText = (p: InstalledPackage | FoundPackage) => ('world' in 
 export function packageActionQuestion(action: PackageAction, name: string, client: Client, o: RiskAbout = {}) {
 	const risk = packageRisk(action, name, client, o);
 	if (!risk.ask) return undefined;
-	const label = action === 'upgrade_all' ? t('sewr.core.views.packages.upgrade_everything', 'Upgrade everything') : t('sewr.core.views.packages.action_label', '{action, select, install {Install {name}} install_file {Install {name}} remove {{dependents, select, yes {Remove {name} and what needs it} other {Remove {name}}}} upgrade {Upgrade {name}} upgrade_all {Upgrade all {name}} other {Update lists {name}}}', { action, name, dependents: o.opts?.dependents && o.dependents?.length ? 'yes' : 'no' });
+	const label = action === 'upgrade_all' ? protect('confirm', t('sewr.core.views.packages.upgrade_everything', 'Upgrade everything')) : protect('confirm', t('sewr.core.views.packages.action_label', '{action, select, install {Install {name}} install_file {Install {name}} remove {{dependents, select, yes {Remove {name} and what needs it} other {Remove {name}}}} upgrade {Upgrade {name}} upgrade_all {Upgrade all {name}} other {Update lists {name}}}', { action, name, dependents: o.opts?.dependents && o.dependents?.length ? 'yes' : 'no' }));
 	return { label, ask: risk.refused ? t('sewr.core.views.packages.stays', '{name} stays.', { name }) : t('sewr.core.common.action_now', '{label} now?', { label }), detail: risk.text ?? '', strong: !!(risk.strong || risk.refused), refused: !!risk.refused };
 }
 
@@ -106,7 +106,7 @@ export function packageActionQuestion(action: PackageAction, name: string, clien
 // what upgrading the risky ones among them means, and what apk brings along
 export function upgradeManyQuestion(pkgs: { name: string; upgradeFeed?: string }[], client: Client) {
 	const names = pkgs.map(p => p.name);
-	const label = t('sewr.core.views.packages.upgrade_packages', '{count, plural, one {Upgrade # package} other {Upgrade # packages}}', { count: names.length });
+	const label = protect('confirm', t('sewr.core.views.packages.upgrade_packages', '{count, plural, one {Upgrade # package} other {Upgrade # packages}}', { count: names.length }));
 	const risky = names.filter(n => packageRisk('upgrade', n, client).ask);
 	const kernel = risky.filter(n => n.startsWith('kmod-') || n === 'kernel');
 	const apps = pkgs.filter(p => upgradeKind(p) === 'apps').map(p => p.name);
@@ -134,19 +134,19 @@ export function jobMeta(j: PackageJob): string {
 	].join('');
 }
 
-export const START_UNANSWERED = () => t('sewr.core.views.packages.start_unanswered', 'The router didn\'t answer properly, so it may have started: the last action shows it if it does (watched for 40 s)');
-export const START_NONE = () => t('sewr.core.views.packages.start_none', 'No new action started on the router: nothing was done. Try again.');
+export const START_UNANSWERED = () => protect('error', t('sewr.core.views.packages.start_unanswered', 'The router didn\'t answer properly, so it may have started: the last action shows it if it does (watched for 40 s)'));
+export const START_NONE = () => protect('error', t('sewr.core.views.packages.start_none', 'No new action started on the router: nothing was done. Try again.'));
 
 // whose output it is, and what it says before any comes
 export const jobOutputLabel = (j: PackageJob | undefined) => (j?.action === 'owut_upgrade' ? t('sewr.core.views.packages.owut_s_output', 'owut\'s output')
 	: j?.action === 'fetch' ? t('sewr.core.views.packages.fetch_output', 'uclient-fetch\'s output') : t('sewr.core.packages.apk_output', 'apk\'s output'));
-export const jobWaiting = (j: PackageJob | undefined) => (j?.action === 'owut_upgrade' ? t('sewr.core.views.packages.waiting_for_owut', 'Waiting for owut…')
-	: j?.action === 'fetch' ? t('sewr.core.views.packages.waiting_for_fetch', 'Waiting for uclient-fetch…') : WAITING_FOR_APK());
+export const jobWaiting = (j: PackageJob | undefined) => (j?.action === 'owut_upgrade' ? protect('state', t('sewr.core.views.packages.waiting_for_owut', 'Waiting for owut…'))
+	: j?.action === 'fetch' ? protect('state', t('sewr.core.views.packages.waiting_for_fetch', 'Waiting for uclient-fetch…')) : WAITING_FOR_APK());
 
 // a search's result in words: too many, none, how many
 export function searchResultText(r: SearchResult & { term: string }): { text: string; notice?: boolean } {
 	if (r.tooMany) return { text: t('sewr.core.views.packages.too_many_packages_match_search', 'Too many packages match "{term}": search for something longer.', { term: r.term }), notice: true };
-	if (!r.packages.length) return { text: t('sewr.core.views.packages.nothing_matches', 'Nothing matches "{term}".', { term: r.term }) };
+	if (!r.packages.length) return { text: protect('state', t('sewr.core.views.packages.nothing_matches', 'Nothing matches "{term}".', { term: r.term })) };
 	return {
 		text: r.descriptions
 			? t('sewr.core.views.packages.packages_match', '{count, plural, one {One package matches "{term}".} other {# packages match "{term}".}}', { count: r.packages.length, term: r.term })
@@ -205,7 +205,7 @@ interface ActionsState {
 }
 
 // another job runs on the router: which, and to wait
-export const anotherRuns = (job: PackageJob) => t('sewr.core.views.packages.another_action_runs_on_the', 'Another action runs on the router: {job}. Wait for it to end.', { job: jobTitle(job) });
+export const anotherRuns = (job: PackageJob) => protect('error', t('sewr.core.views.packages.another_action_runs_on_the', 'Another action runs on the router: {job}. Wait for it to end.', { job: jobTitle(job) }));
 
 // a download's key (PackageActions' starting and error)
 export const FETCH_KEY = 'fetch:';
@@ -347,7 +347,7 @@ export class PackageSearch extends PageActions<{ searching: boolean; result?: Se
 
 export const DETAILS_WORDS = {
 	get show() { return t('sewr.core.views.packages.details_words.show', 'Details'); }, get hide() { return t('sewr.core.views.packages.details_words.hide', 'Hide details'); }, get loading() { return t('sewr.core.views.packages.details_words.loading', 'Loading details…'); }, get files() { return t('sewr.core.views.packages.details_words.files', 'Files'); }, get depends() { return t('sewr.core.views.packages.depends_on', 'Depends on'); }, get provides() { return t('sewr.core.views.packages.details_words.provides', 'Provides'); },
-	get installIf() { return t('sewr.core.views.packages.details_words.install_if', 'Installed along with'); }, get requiredBy() { return t('sewr.core.views.packages.details_words.required_by', 'Needed by'); }, get none() { return t('sewr.core.views.packages.details_words.none', 'nothing'); }, get notFound() { return t('sewr.core.views.packages.details_words.not_found', 'Neither installed nor in the package lists (any more).'); },
+	get installIf() { return t('sewr.core.views.packages.details_words.install_if', 'Installed along with'); }, get requiredBy() { return t('sewr.core.views.packages.details_words.required_by', 'Needed by'); }, get none() { return t('sewr.core.views.packages.details_words.none', 'nothing'); }, get notFound() { return protect('state', t('sewr.core.views.packages.details_words.not_found', 'Neither installed nor in the package lists (any more).')); },
 };
 export const detailsErrorText = (error: string) => t('sewr.core.views.packages.can_t_load_the_details', 'Can\'t load the details: {error}', { error });
 
@@ -355,7 +355,7 @@ export const detailsErrorText = (error: string) => t('sewr.core.views.packages.c
 export function detailLines(p: PackageInfo): { label: string; text: string; mono?: boolean }[] {
 	const deps = (l: string[]) => (l.length ? l.map(d => {
 		const x = dependencyParts(d);
-		return x.conflict ? `not ${x.name}${x.constraint}` : `${x.name}${x.constraint}`;
+		return x.conflict ? t('sewr.core.views.packages.dependency_conflict', 'not {dependency}', { dependency: `${x.name}${x.constraint}` }) : `${x.name}${x.constraint}`;
 	}).join(', ') : DETAILS_WORDS.none);
 	return [
 		{ label: t('sewr.core.views.packages.version', 'Version'), text: p.installed ? t('sewr.core.views.packages.version_installed', '{version} (installed)', { version: p.version }) : t('sewr.core.views.packages.version_listed', '{version} (in the lists, not installed)', { version: p.version }) },
@@ -373,10 +373,10 @@ export function detailLines(p: PackageInfo): { label: string; text: string; mono
 
 // what's said of the files after the list (undefined: nothing to say)
 export function filesNote(p: PackageInfo): string | undefined {
-	if (!p.installed) return t('sewr.core.views.packages.its_files_are_known_once', 'Its files are known once it\'s installed.');
+	if (!p.installed) return protect('state', t('sewr.core.views.packages.its_files_are_known_once', 'Its files are known once it\'s installed.'));
 	if (p.filesTooMany) return t('sewr.core.views.packages.too_many_files_to_list', 'Too many files to list here (apk info -L over SSH lists them).');
 	if (p.filesCount !== undefined) return t('sewr.core.views.packages.the_first_of_files', 'The first {shown} of {count} files.', { shown: p.files?.length ?? 0, count: p.filesCount });
-	if (!p.files?.length) return t('sewr.core.views.packages.no_files', 'No files.');
+	if (!p.files?.length) return protect('state', t('sewr.core.views.packages.no_files', 'No files.'));
 	return undefined;
 }
 
@@ -408,10 +408,10 @@ export class PackageDetails extends PageActions<{ name?: string; loading: boolea
 // --- the feeds
 
 export const FEEDS_TITLE = () => t('sewr.core.page-tabs.feeds', 'Feeds');
-export const FEEDS_INTRO = () => sentences(aside('explain', t('sewr.core.views.packages.explain.feeds_intro', 'Where apk gets packages: one repository per line (its packages.adb URL, maybe after @tag), # for a comment. customfeeds.list is for your own; distfeeds.list is OpenWrt\'s, written by the firmware.')), t('sewr.core.views.packages.distfeeds_not_kept', 'A sysupgrade usually doesn\'t keep changes to distfeeds.list.'), aside('advice', t('sewr.core.views.packages.advice.update_after_change', 'Update the lists after a change.')));
-export const FEED_WORDS = { get save() { return t('sewr.core.common.save', 'Save'); }, get saving() { return t('sewr.core.common.saving', 'Saving…'); }, get undo() { return t('sewr.core.common.undo_changes', 'Undo changes'); }, get saved() { return t('sewr.core.views.packages.feed_words.saved', 'Saved. Update the lists to use it.'); }, get unchanged() { return t('sewr.core.common.no_change', 'No change.'); } };
+export const FEEDS_INTRO = () => sentences(aside('explain', t('sewr.core.views.packages.explain.feeds_intro', 'Where apk gets packages: one repository per line (its packages.adb URL, maybe after @tag), # for a comment. customfeeds.list is for your own; distfeeds.list is OpenWrt\'s, written by the firmware.')), protect('warning', t('sewr.core.views.packages.distfeeds_not_kept', 'A sysupgrade usually doesn\'t keep changes to distfeeds.list.')), aside('advice', t('sewr.core.views.packages.advice.update_after_change', 'Update the lists after a change.')));
+export const FEED_WORDS = { get save() { return t('sewr.core.common.save', 'Save'); }, get saving() { return t('sewr.core.common.saving', 'Saving…'); }, get undo() { return t('sewr.core.common.undo_changes', 'Undo changes'); }, get saved() { return protect('state', t('sewr.core.views.packages.feed_words.saved', 'Saved. Update the lists to use it.')); }, get unchanged() { return protect('state', t('sewr.core.common.no_change', 'No change.')); } };
 export const feedsLoadErrorText = (error: string) => t('sewr.core.views.packages.can_t_read_the_feeds', 'Can\'t read the feeds: {error}', { error });
-export const feedTooLongText = () => t('sewr.core.common.file_too_long_kib', 'Too long: at most {kib} KiB', { kib: FEED_MAX / 1024 });
+export const feedTooLongText = () => protect('error', t('sewr.core.common.file_too_long_kib', 'Too long: at most {kib} KiB', { kib: FEED_MAX / 1024 }));
 // a file's name, short
 export const feedLabel = (f: FeedFile) => f.path.replace(/^.*\//, '');
 
@@ -492,7 +492,7 @@ export const packageUrlShown = (url: string, touched: boolean) => (touched && ur
 export function downloadQuestion(url: string): { label: string; ask: string; detail: string; strong: boolean; url: string } | undefined {
 	const u = url.trim();
 	if (!/^http:\/\//.test(u)) return undefined;
-	const label = t('sewr.core.views.packages.download_over_http', 'Download over http');
+	const label = protect('confirm', t('sewr.core.views.packages.download_over_http', 'Download over http'));
 	return { label, ask: t('sewr.core.common.action_now', '{label} now?', { label }), detail: httpNote(), strong: false, url: u };
 }
 // a LuCI package installed from a file: its translations, offered as a second install
@@ -527,11 +527,11 @@ export function uploadVerdictText(c: UploadCheck, fileName: string): { text: str
 export function uploadFacts(c: UploadCheck, localHash?: string): { label: string; text: string; mono?: boolean; bad?: boolean }[] {
 	const p = c.package;
 	return [
-		{ label: t('sewr.core.views.packages.size', 'Size'), text: `${sizeText(c.size)}${p?.size !== undefined ? `, ${sizeText(p.size)} installed` : ''}` },
+		{ label: t('sewr.core.views.packages.size', 'Size'), text: p?.size !== undefined ? t('sewr.core.views.packages.upload_size_installed', '{size}, {installed} installed', { size: sizeText(c.size), installed: sizeText(p.size) }) : sizeText(c.size) },
 		...(p?.arch ? [{ label: t('sewr.core.views.packages.architecture', 'Architecture'), text: p.arch, mono: true }] : []),
 		...(p?.license ? [{ label: t('sewr.core.views.packages.licence', 'Licence'), text: p.license }] : []),
 		...(p?.description ? [{ label: t('sewr.core.views.packages.description', 'Description'), text: p.description }] : []),
-		...(p ? [{ label: t('sewr.core.views.packages.depends_on', 'Depends on'), text: p.depends.length ? p.depends.join(', ') : 'nothing', mono: p.depends.length > 0 }] : []),
+		...(p ? [{ label: t('sewr.core.views.packages.depends_on', 'Depends on'), text: p.depends.length ? p.depends.join(', ') : DETAILS_WORDS.none, mono: p.depends.length > 0 }] : []),
 		...(c.url ? [{ label: t('sewr.core.views.packages.downloaded_from', 'Downloaded from'), text: c.url, mono: true }] : []),
 		...(c.sha256 ? [{ label: 'SHA-256', text: c.sha256, mono: true }] : []),
 		...(c.sha256 && localHash && localHash !== c.sha256 ? [{ label: t('sewr.core.common.upload', 'Upload'), text: t('sewr.core.common.upload_damaged', 'Differs from the file you chose: the upload was damaged. Upload it again.'), bad: true }] : []),
@@ -741,11 +741,11 @@ export class PackageUpload extends PageActions<PackageUploadState, PageOn & { ch
 	// login's grant
 	blocked = (mayUntrusted: boolean): string | undefined => {
 		const { uploaded, checked, untrusted, phase } = this.state;
-		if (!uploaded || !checked || phase !== 'idle') return t('sewr.core.views.packages.upload_and_check_a_package', 'Upload and check a package first');
-		if (!checked.valid) return t('sewr.core.views.packages.apk_doesnt_read_it', 'apk doesn\'t read it as a package');
-		if (checked.sha256 && uploaded.localHash && uploaded.localHash !== checked.sha256) return t('sewr.core.views.packages.the_upload_was_damaged_upload', 'The upload was damaged: upload it again');
+		if (!uploaded || !checked || phase !== 'idle') return protect('state', t('sewr.core.views.packages.upload_and_check_a_package', 'Upload and check a package first'));
+		if (!checked.valid) return protect('state', t('sewr.core.views.packages.apk_doesnt_read_it', 'apk doesn\'t read it as a package'));
+		if (checked.sha256 && uploaded.localHash && uploaded.localHash !== checked.sha256) return protect('state', t('sewr.core.views.packages.the_upload_was_damaged_upload', 'The upload was damaged: upload it again'));
 		if (!checked.trusted && !mayUntrusted) return NO_UNTRUSTED_GRANT();
-		if (!checked.trusted && !untrusted) return t('sewr.core.views.packages.allow_untrusted_to_install_it', 'Allow untrusted to install it');
+		if (!checked.trusted && !untrusted) return protect('state', t('sewr.core.views.packages.allow_untrusted_to_install_it', 'Allow untrusted to install it'));
 		return undefined;
 	};
 

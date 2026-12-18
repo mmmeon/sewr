@@ -17,7 +17,7 @@ import type { SlotList } from './ext-recheck.ts';
 import { PageActions, type PageOn } from '../page-actions.ts';
 import { errorText } from '../errors.ts';
 import { t } from '../i18n.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 
 export const HISTORY_NOTE = () => aside('explain', t('sewr.core.views.history.explain.history_note', 'Applies made and kept through sewr, newest first (secret values as ••••). "Undo this apply" stages its reverse, for the bar to apply. Applies made with LuCI or uci, or rolled back, aren\'t here.'));
 export const historyKeepText = (keep: History['keep']) => (keep
@@ -27,10 +27,10 @@ export const NO_HISTORY = () => t('sewr.core.views.history.no_history', 'No appl
 export const UNDO = () => t('sewr.core.views.history.undo', 'Undo this apply');
 export const UNDOING = () => t('sewr.core.views.history.undoing', 'Staging its reverse…');
 // what the page says of a record it can't undo, before the reasons
-export const CANT_UNDO = () => t('sewr.core.views.history.cant_undo', 'Can\'t be undone here:');
-export const UNREADABLE_RECORD = () => t('sewr.core.views.history.unreadable_record', 'This record couldn\'t be read (a write cut short?).');
+export const CANT_UNDO = () => protect('state', t('sewr.core.views.history.cant_undo', 'Can\'t be undone here:'));
+export const UNREADABLE_RECORD = () => protect('state', t('sewr.core.views.history.unreadable_record', 'This record couldn\'t be read (a write cut short?).'));
 export const historyLoadErrorText = (error: string) => t('sewr.core.views.history.can_t_read_the_history', 'Can\'t read the history: {error}', { error });
-export const HISTORY_MASKED = () => t('sewr.core.views.history.history_masked', 'Every value is hidden: what other packages add couldn\'t be listed, so their secret settings can\'t be told apart from the rest.');
+export const HISTORY_MASKED = () => protect('warning', t('sewr.core.views.history.history_masked', 'Every value is hidden: what other packages add couldn\'t be listed, so their secret settings can\'t be told apart from the rest.'));
 export const UNDO_HELP = () => aside('explain', t('sewr.core.views.history.explain.undo_help', 'Stages the reverse of this apply, all of it or nothing, where every change can be put back exactly; the bar applies it.'));
 
 // what a client calls itself, as the page names it
@@ -164,7 +164,7 @@ export class HistoryPage extends PageActions<HistoryState, PageOn> {
 			this.set({ undoing: undefined, result: { id, ok: false, text: t('sewr.core.views.history.can_t_undo_it_exactly', 'Can\'t undo it exactly, so nothing is staged:'), lines: out.conflicts } });
 			return false;
 		}
-		const left = out.left.length ? ` ${t('sewr.core.views.history.part_of_it_may_still', 'Part of it may still be staged in {configs}: check the changes in the bar before applying.', { configs: out.left.join(', ') })}` : '';
+		const left = out.left.length ? ` ${protect('error', t('sewr.core.views.history.part_of_it_may_still', 'Part of it may still be staged in {configs}: check the changes in the bar before applying.', { configs: out.left.join(', ') }))}` : '';
 		if ('failed' in out) this.set({ undoing: undefined, result: { id, ok: false, text: out.left.length ? t('sewr.core.views.history.couldn_t_finish_the_undo', 'Couldn\'t finish the undo: {failed}.{left}', { failed: out.failed, left }) : t('sewr.core.views.history.couldnt_stage_the_undo', 'Couldn\'t stage the undo: {failed}. What it staged was taken back.', { failed: out.failed }) } });
 		else this.set({ undoing: undefined, result: { id, ok: false, text: t('sewr.core.views.history.the_undo_didn_t_stage', '{certain, select, yes {The undo didn\'t stage as it should, so it was taken back where that was certain.} other {The undo didn\'t stage as it should, so it was taken back.}}{left}', { certain: out.left.length ? 'yes' : 'no', left }), lines: out.reverted } });
 		return false;

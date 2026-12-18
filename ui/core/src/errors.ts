@@ -5,6 +5,7 @@
 
 import { ClientError, UbusError, ubusErrorWords, UbusStatus } from './client.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // the router said no; message: for the page, as it is
 export class PageError extends Error {
@@ -33,8 +34,8 @@ export const demoAnswer = (e: unknown): 'refused' | 'missing' | undefined => (!(
 // what to say for one of the demo's answers; undefined for anything else
 export const demoText = (e: unknown): string | undefined => {
 	const a = demoAnswer(e);
-	return a === 'refused' ? t('sewr.core.errors.demo_not_done', 'not done, this is the demo: there\'s no router')
-		: a && t('sewr.core.errors.not_in_demo', 'not in the demo');
+	return a === 'refused' ? protect('error', t('sewr.core.errors.demo_not_done', 'not done, this is the demo: there\'s no router'))
+		: a && protect('error', t('sewr.core.errors.not_in_demo', 'not in the demo'));
 };
 
 // Any error in words: a page's own, the demo's, another's message. The

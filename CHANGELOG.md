@@ -4,6 +4,52 @@ Each package is versioned on its own, by [docs/versioning.md](docs/versioning.md
 What's done and what's left is in [ui/ROADMAP.md](ui/ROADMAP.md); what's
 untested is in [docs/known-issues.md](docs/known-issues.md).
 
+## sewr 0.1.8, sewr-web 0.3.1 (beta)
+
+Released together: sewr 0.1.8 and sewr-web 0.3.1 (patches while they are
+0.x: nothing removed); the packages whose definitions use text kinds, which
+need sewr-web 0.3.1 (`!sewr-web (<0.3.1)`): sewr-app-ddns, sewr-app-pbr,
+sewr-app-wireguard 0.1.7, sewr-app-nlbwmon, sewr-app-vnstat2 and
+sewr-def-speedtest-monitor 0.1.8; the themes sewr-theme-reference 0.1.7
+and sewr-theme-vanilla 0.1.2. Not changed: sewr-app-owut, sewr-def-bonding,
+sewr-def-macvlan, sewr-def-veth, sewr-theme-sacred and sewr-theme-tacit.
+
+### sewr-web and the terminal client
+
+- Faster starts and moves: the shell is painted before the script runs,
+  a page's code loads when its link is hovered or focused, the calls of one
+  moment go out as one request, a page opened before shows from memory
+  while it loads again, the last page stays up until the next is ready,
+  and Health keeps its last check for the session.
+- Text kinds: a text in a definition may say what it is (`kind`: explain,
+  hint, example, advice, warning, error, state, confirm, text), and the
+  first four can be hidden in sewr settings. Split sentences are said as one
+  message, and English the catalogue missed goes through it.
+- sewr settings moved from System to Plugins, as "sewr".
+
+### Terminal client (ui/tui, npm `@sewr/tui` 0.1.2)
+
+- The same changes as the web UI's where they apply: the last page stays up
+  until the next is ready, Health keeps its last check, a page's access
+  checks come from the session's ACL, text kinds (hideable asides), sewr
+  settings under Plugins. Executables for the releases page built as
+  `sewr-0.1.2-*` with a `SHA256SUMS`.
+
+### sewr
+
+- Faster calls where pages open: one keys and one users call for
+  Administration, `sewr-logins` lists in under 10 ms, and Packages asks for
+  the upload's limits and the feeds with its lists.
+
+### Themes and definitions
+
+- sewr-theme-reference: the Search button has the menu items' width,
+  alignment and padding, with a border under it; the notices and the offline
+  banner pad as the page does.
+- sewr-theme-vanilla: a border between the navigation and the page.
+- sewr-app-nlbwmon: Downloads by host and protocol is the first card after
+  the period, and Uploads by host and protocol follows it.
+
 ## sewr 0.1.7, sewr-web 0.3.0 (beta)
 
 Released together: sewr 0.1.7 (new methods, nothing removed: a patch

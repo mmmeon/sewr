@@ -4,14 +4,14 @@
 // a package's page is. Loaded only when the router lists something for
 // the screen (extras.tsx).
 
-import type { Column, ListButton, ListExtras, RowKeys } from '@sewr/core';
+import { type Column, type ListButton, type ListExtras, type RowKeys, t } from '@sewr/core';
 import type { useConfirm } from './confirm.tsx';
 import { RowButtons } from './screens/action-panel.tsx';
 
-export const BUTTONS = 'Actions';
+export const BUTTONS = () => t('sewr.web.blocks.actions', 'Actions');
 
 export const heads = (columns: Column<any>[], x: ListExtras): Column<any>[] => [
-	...columns, ...x.columns(), ...x.state.actions.length ? [{ key: '+buttons', header: BUTTONS }] : [],
+	...columns, ...x.columns(), ...x.state.actions.length ? [{ key: '+buttons', header: BUTTONS() }] : [],
 ];
 
 const press = (x: ListExtras) => (b: ListButton) => x.press(b);
@@ -23,7 +23,7 @@ export function Cells({ x, row, confirm }: { x: ListExtras; row: RowKeys; confir
 	const buttons = x.buttons(row);
 	return <>
 		{x.columns().map(c => <td key={c.key} data-label={c.header}>{cells[c.key]}</td>)}
-		{buttons.length > 0 && <td data-label={BUTTONS}><RowButtons buttons={buttons} panels={x.panels} press={press(x)} part="buttons" confirm={confirm} /></td>}
+		{buttons.length > 0 && <td data-label={BUTTONS()}><RowButtons buttons={buttons} panels={x.panels} press={press(x)} part="buttons" confirm={confirm} /></td>}
 	</>;
 }
 

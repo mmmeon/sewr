@@ -14,7 +14,7 @@
 // the window instead, each notice as it's raised shown above it a while
 // (notice-toasts.tsx, a chunk of its own).
 
-import { type Notice, noticeLine, type Notices, noticeText, t } from '@sewr/core';
+import { type Notice, noticeLine, type Notices, noticeText, protect, t } from '@sewr/core';
 import type { ComponentChildren, ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { escapeCancels } from './focus.ts';
@@ -104,7 +104,7 @@ export function NoticesSection({ notices }: { notices: Notices }) {
 			<details ref={details} onToggle={toggled} onKeyDown={escape}>
 				<summary>{top ? <><span data-state={stateOf(top)}>{noticeText(top)}</span>{rest.length > 0 && <span class="muted"> · {t('sewr.core.common.count_more', '{count} more', { count: rest.length })}</span>}</> : t('sewr.web.notices.notice_count', '{count, plural, one {{count} notice} other {{count} notices}}', { count: all.length })}</summary>
 				{open && (List ? <List lead={top} rest={rest} store={notices} /> : <>
-					{failed && <p class="muted">{t('sewr.web.notices.couldn_t_load_the_full', 'Couldn\'t load the full list.')}</p>}
+					{failed && <p class="muted">{protect('error', t('sewr.web.notices.couldn_t_load_the_full', 'Couldn\'t load the full list.'))}</p>}
 					<NoticeItems lead={top} rest={rest} body={ownActions(notices)} />
 				</>)}
 			</details>

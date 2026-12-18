@@ -48,7 +48,9 @@ export default function InterfacesScreen(props: ScreenProps) {
 	const canAct = useAccess(props.ubus, ACTIONS, () => {}).may(...ACTIONS);
 	const actions = useController(() => new InterfaceActions(props.ubus), [props.ubus]);
 	const zones = useController(() => new ZoneAssign(props.ubus, props.changes, props.snapshots), [props.ubus]);
-	const zoned = zoneOffered(form.context, props.writable, props.allowed('/firewall', 'write'));
+	// (nothing staged from a cached copy of the form: its own read first)
+	const writable = props.writable && !settings.view.stale;
+	const zoned = zoneOffered(form.context, writable, props.allowed('/firewall', 'write'));
 	const host = location.hostname;
 	const panels = useController(() => new ActionPanels(props.ubus, host, props.onExpired), [props.ubus]);
 	useEffect(() => panels.prune(), [settings.view]);
@@ -70,7 +72,7 @@ export default function InterfacesScreen(props: ScreenProps) {
 	const offered = protoChoices(form.context, protocols).map(([p]) => p);
 	const parts = (i: number, r: RowView, index: number) => {
 		// a protocol's buttons on the row (an import, a peer's export)
-		const buttons = rowButtons(form, protocols, i, index, props.writable, offered);
+		const buttons = rowButtons(form, protocols, i, index, writable, offered);
 		const more = buttons.length > 0 && <RowButtons key={r.key} buttons={buttons} panels={panels} press={b => panels.press(form, protocols, i, b)} />;
 		if (i === CHILDREN) return more ? { extra: more } : undefined;
 		if (i !== IFACES) return undefined;
@@ -92,6 +94,7 @@ export default function InterfacesScreen(props: ScreenProps) {
 			</>,
 		};
 	};
+	const note = interfacesNote(path => props.allowed(path, 'read'));
 
 	return (
 		<main class="page">
@@ -99,7 +102,7 @@ export default function InterfacesScreen(props: ScreenProps) {
 			{settings.notes.map(n => <p key={n} class="muted small">{n}</p>)}
 			<SettingsFormView settings={settings} writable={props.writable} elsewhere={props.editingElsewhere} deciding={!props.lockKnown} parts={parts} />
 			<ExtrasNotes extras={extras} />
-			<p class="muted small"><Note parts={interfacesNote(path => props.allowed(path, 'read'))} /></p>
+			{note.some(Boolean) && <p class="muted small"><Note parts={note} /></p>}
 		</main>
 	);
 }

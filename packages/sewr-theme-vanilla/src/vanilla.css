@@ -131,7 +131,7 @@
    navigation a drawer from the left under it. Base has the toggle's
    workings. */
 .layout:not(.login)[data-nav="rail"] { display: grid; grid-template-columns: var(--vanilla-nav) minmax(var(--vanilla-page-min), 1fr); min-height: 100dvh; }
-[data-nav="rail"] .site-header { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; z-index: 5; }
+[data-nav="rail"] .site-header { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; z-index: 5; border-right: var(--rule); }
 [data-nav="rail"] .main { display: flex; flex-direction: column; }
 .site-header .brand { padding: 1.25rem 1rem; font-size: 1.125rem; font-weight: 550; color: var(--fg); text-decoration: none; }
 .menu { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -166,7 +166,7 @@
 .ext-notes { padding: 0 1rem 1rem; }
 
 [data-nav="bar"] .notices { top: var(--header-height, 0px); }
-[data-nav="bar"] .site-header { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+[data-nav="bar"] .site-header { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: var(--rule); }
 [data-nav="bar"] .site-header .brand { padding: .75rem var(--pad); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Menu: Vanilla's plain button on the dark panel, held down while open */
 [data-nav="bar"] .menu-toggle { margin-right: var(--pad); padding: calc(.4rem - var(--vanilla-border)) 1rem; border: var(--vanilla-border) solid var(--control); white-space: nowrap; }

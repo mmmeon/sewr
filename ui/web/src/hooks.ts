@@ -3,7 +3,7 @@
 // every screen's polls. Hooks only some screens use are in
 // screen-hooks.ts, so they load with those screens.
 
-import { bindHooks, confirmHook, countdownHook, type Loader, loadHook, pollHook, type ReachableSource, type Visibility } from '@sewr/core';
+import { bindHooks, type CacheSlot, confirmHook, countdownHook, type Loader, loadHook, pollHook, type ReachableSource, type Visibility } from '@sewr/core';
 import { createContext } from 'preact';
 import * as preact from 'preact/hooks';
 
@@ -26,6 +26,7 @@ export const documentVisibility: Visibility = {
 };
 
 // a screen's poll: only while the tab is visible and the router answers
-export function usePoll<T>(create: () => Loader<T>, deps: unknown[], onExpired: () => void, intervalMs = 5000) {
-	return poll(create, deps, onExpired, intervalMs, { visibility: documentVisibility, reachable: preact.useContext(Reachable) });
+// (cache: core's usePoll's)
+export function usePoll<T>(create: () => Loader<T>, deps: unknown[], onExpired: () => void, intervalMs = 5000, cache?: CacheSlot) {
+	return poll(create, deps, onExpired, intervalMs, { visibility: documentVisibility, reachable: preact.useContext(Reachable), cache });
 }

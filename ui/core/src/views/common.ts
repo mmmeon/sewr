@@ -11,6 +11,7 @@ import { dbmText, signalLevel } from '../format.ts';
 import { type LoadStats } from '../client.ts';
 import type { Section } from '../load.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 import { formatTime } from '../intl.ts';
 
 // how something is doing, which each UI shows its own way (a colour, a
@@ -36,7 +37,7 @@ export const upDown = (up: boolean) => ({ state: up ? 'up' as const : 'down' as 
 
 // shown for a value that isn't there
 export const NONE = '–';
-export const LOADING = () => t('sewr.core.views.common.loading', 'Loading…');
+export const LOADING = () => protect('state', t('sewr.core.views.common.loading', 'Loading…'));
 
 export interface Column<K extends string = string> {
 	key: K;
@@ -53,7 +54,7 @@ export interface ViewRow<K extends string = string> {
 
 // why a section has nothing to show (undefined: it has data)
 export function sectionNote(s: Section<unknown>): string | undefined {
-	return s.status === 'ok' ? undefined : s.status === 'loading' ? LOADING() : t('sewr.core.views.common.not_shown', 'Not shown: {reason}.', { reason: s.reason });
+	return s.status === 'ok' ? undefined : s.status === 'loading' ? LOADING() : protect('state', t('sewr.core.views.common.not_shown', 'Not shown: {reason}.', { reason: s.reason }));
 }
 
 // the same section with its data made into rows
@@ -100,7 +101,7 @@ export const noAccessText = (group: string) => t('sewr.core.views.common.not_sho
 export const orNone = (v: string | number | undefined | null) => (v === undefined || v === null || v === '' ? NONE : String(v));
 
 // the question for typing the router's name, the name drawn strong
-export const typeNameParts = (name: string) => around(n => t('sewr.core.common.type_router_name', 'Type the router\'s name, {name}, to confirm', { name: n }), name);
+export const typeNameParts = (name: string) => around(n => protect('confirm', t('sewr.core.common.type_router_name', 'Type the router\'s name, {name}, to confirm', { name: n })), name);
 
 // a sentence with one part drawn strong ({strong} in it, put in as
 // strong), as before, the part, after

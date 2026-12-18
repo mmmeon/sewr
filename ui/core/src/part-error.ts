@@ -1,4 +1,5 @@
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 // Words for what the plugins' replies say in codes, for the pages that
 // read them (kmsg, netstate, processes): a part of a result that couldn't
 // be had, and busy. A module of its own, out of errors.ts, so the first
@@ -23,6 +24,6 @@ export function partError(x: unknown, command?: string): string | undefined {
 }
 
 // what a busy answer says (what: `{ refused: 'busy', what }`'s)
-export const busyText = (what: unknown) => (what === 'limit' ? t('sewr.core.part-error.the_router_is_busy_too', 'the router is busy (too many asking at once): try again')
-	: what === 'job' ? t('sewr.core.part-error.the_router_is_busy_with', 'the router is busy with a package job: try again when it has finished')
-	: t('sewr.core.part-error.the_router_is_busy_try', 'the router is busy: try again'));
+export const busyText = (what: unknown) => (what === 'limit' ? protect('state', t('sewr.core.part-error.the_router_is_busy_too', 'the router is busy (too many asking at once): try again'))
+	: what === 'job' ? protect('state', t('sewr.core.part-error.the_router_is_busy_with', 'the router is busy with a package job: try again when it has finished'))
+	: protect('state', t('sewr.core.part-error.the_router_is_busy_try', 'the router is busy: try again')));

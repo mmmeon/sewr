@@ -35,7 +35,7 @@ export function deviceOptions<C>(): Field<C>[] {
 		tri<C>('ipv6', 'IPv6', aside('explain', t('sewr.core.device-options.explain.ipv6_help', 'Off: the device has no IPv6 at all, not even a link-local address'))),
 		{
 			option: 'mtu6', label: t('sewr.core.device-options.ipv6_mtu', 'IPv6 MTU'), type: 'number', min: 1280, max: 9200, placeholder: t('sewr.core.device-options.the_mtu', 'the MTU'), depends: ipv6On,
-			help: aside('explain', t('sewr.core.device-options.explain.mtu6_help', 'At most the device\'s MTU; netifd takes 1280 or more')),
+			help: aside('hint', t('sewr.core.device-options.hint.mtu6_help', 'At most the device\'s MTU; netifd takes 1280 or more')),
 		},
 		count<C>('dadtransmits', t('sewr.core.device-options.dad_transmits', 'Duplicate address probes'), '1', aside('explain', t('sewr.core.device-options.explain.dad_help', 'How many times a new IPv6 address is checked for before it\'s used')), { depends: ipv6On }),
 		tri<C>('ip6segmentrouting', t('sewr.core.device-options.ipv6_segment_routing', 'IPv6 segment routing'), undefined),

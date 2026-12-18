@@ -45,7 +45,8 @@ test('a table\'s values per row as columns after its own (– where its call fai
 	const asked: Question[] = [];
 	const t = draw(menuPage('perrow.json', TEXT), routerWith(calls), q => asked.push(q));
 	try {
-		await t.until('Up');
+		// (the page and its form's headings at once, the form's rows once read)
+		await t.until(f => f.includes('Up') && f.includes('one · seen'));
 		const frame = t.frame();
 		assert.match(frame, /Link\s+Bytes\s+State\s+Today/);
 		assert.match(frame, /wan\s+1000 B\s+Up\s+↓ 2\.00 KiB/);

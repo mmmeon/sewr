@@ -19,7 +19,7 @@ import type { Client } from './views/common.ts';
 import { perLocale, t } from './i18n.ts';
 import { fixed, formatList } from './intl.ts';
 import { type ActionOptions, listNames, packageNames, type PackageAction, type PackageJob, parseJob, rpcdReloading } from './package-job.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 // --- names
@@ -90,7 +90,7 @@ const batchInstalled = async (ubus: Ubus) => {
 function installed(l: Result<any>, u: Result<any>): Installed {
 	if (!l.ok) throw l.error;
 	notBusy(l.data);
-	if (l.data?.too_many === true) throw new Error('More packages than the router can list in one answer');
+	if (l.data?.too_many === true) throw new Error(t('sewr.core.packages.too_many_to_list', 'More packages than the router can list in one answer'));
 	const busy = u.ok && refusal(u.data) === 'busy';
 	const newer = new Map<string, { version: string; feed?: string }>();
 	if (u.ok) for (const p of Array.isArray(u.data?.packages) ? u.data.packages.filter(isNamedPackage) : [])
@@ -170,7 +170,7 @@ const KEEP = new Set(['sewr', 'sewr-web', 'apk', 'apk-tools', 'apk-mbedtls', 'ap
 // names in one upgrade at most (apk.uc's NAMES_MAX)
 export const UPGRADE_NAMES_MAX = 256;
 
-const UPLOAD_GONE = () => t('sewr.core.packages.upload_gone', 'The uploaded package isn\'t on the router any more (installed, replaced by another upload, or unused for 10 minutes): upload it again');
+const UPLOAD_GONE = () => protect('error', t('sewr.core.packages.upload_gone', 'The uploaded package isn\'t on the router any more (installed, replaced by another upload, or unused for 10 minutes): upload it again'));
 
 // Starts an action on the router: { started: true, job }, or { started:
 // false, job } (another one runs: that one). An install or an upgrade
@@ -286,20 +286,20 @@ const FIRMWARE_WAY = () => aside('advice', t('sewr.core.packages.advice.firmware
 // firmware), and what it restarts; undefined: nothing to say
 function upgradeText(p: { name: string; upgradeFeed?: string } | undefined, name: string, { kind }: Client): { text: string; strong?: boolean } | undefined {
 	const restarts = isPage(name) || name === 'sewr'
-		? t('sewr.core.packages.upgrading_restarts_what_talks_to', 'Upgrading {name} restarts what {client, select, web {this page} other {sewr}} talks to the router through: it may lose the router for a moment and reconnect. If it doesn\'t come back, only SSH helps.', { name, client: kind })
-		: isSystem(name) ? t('sewr.core.packages.is_part_of_the_system', '{name} is part of the system: services may restart while it\'s upgraded. If the router stops answering, only SSH or a restart helps.', { name }) : '';
+		? protect('warning', t('sewr.core.packages.upgrading_restarts_what_talks_to', 'Upgrading {name} restarts what {client, select, web {this page} other {sewr}} talks to the router through: it may lose the router for a moment and reconnect. If it doesn\'t come back, only SSH helps.', { name, client: kind }))
+		: isSystem(name) ? protect('warning', t('sewr.core.packages.is_part_of_the_system', '{name} is part of the system: services may restart while it\'s upgraded. If the router stops answering, only SSH or a restart helps.', { name })) : '';
 	if (name === 'base-files') return {
 		strong: true,
-		text: sentences(t('sewr.core.packages.base_files', 'base-files comes with the firmware: apk can\'t write its files under /rom (the upgrade ends with an error), keeps its new /etc defaults beside yours as .apk-new, and /etc/openwrt_release then names a release the router isn\'t running.'), FIRMWARE_WAY()),
+		text: sentences(protect('warning', t('sewr.core.packages.base_files', 'base-files comes with the firmware: apk can\'t write its files under /rom (the upgrade ends with an error), keeps its new /etc defaults beside yours as .apk-new, and /etc/openwrt_release then names a release the router isn\'t running.')), FIRMWARE_WAY()),
 	};
 	if (isFirmware(name)) return {
-		strong: true, text: sentences(t('sewr.core.packages.belongs_to_the_kernel', '{name} belongs to the kernel: OpenWrt builds kernel modules for one kernel, so upgrading one on its own can fail or leave it unloadable.', { name }), FIRMWARE_WAY()),
+		strong: true, text: sentences(protect('warning', t('sewr.core.packages.belongs_to_the_kernel', '{name} belongs to the kernel: OpenWrt builds kernel modules for one kernel, so upgrading one on its own can fail or leave it unloadable.', { name })), FIRMWARE_WAY()),
 	};
 	if (p && upgradeKind(p) === 'system') {
 		const from = p.upgradeFeed === undefined ? t('sewr.core.packages.may_be_one_of_openwrt', '{name} may be one of OpenWrt\'s own system packages (this router doesn\'t say which feed it comes from)', { name })
 			: p.upgradeFeed === 'target' || p.upgradeFeed === 'kmods' ? t('sewr.core.packages.comes_from_openwrt_s_feed', '{name} comes from OpenWrt\'s feed for this router\'s target', { name })
 			: p.upgradeFeed === 'other' ? t('sewr.core.packages.comes_from_one_of_openwrt', '{name} comes from one of OpenWrt\'s own feeds', { name }) : t('sewr.core.packages.comes_from_openwrts_feed', '{name} comes from OpenWrt\'s {feed} feed', { name, feed: p.upgradeFeed });
-		return { text: sentences(t('sewr.core.packages.system_upgrade', '{from}. OpenWrt advises against upgrading the system\'s packages with apk: it doesn\'t check that they still fit the rest of the firmware.', { from }), FIRMWARE_WAY(), restarts) };
+		return { text: sentences(protect('warning', t('sewr.core.packages.system_upgrade', '{from}. OpenWrt advises against upgrading the system\'s packages with apk: it doesn\'t check that they still fit the rest of the firmware.', { from })), FIRMWARE_WAY(), restarts) };
 	}
 	return restarts ? { text: restarts } : undefined;
 }
@@ -328,10 +328,10 @@ export function removalRisk(name: string, { kind }: Client): PackageRisk & { tex
 		ask: true, strong: true,
 		text: t('sewr.core.packages.is_part_of_the', '{name} is part of the system: the router may stop starting, routing or being reachable without it, and only SSH, a serial console or a reset helps then. {also}', { name, also }),
 	};
-	return { ask: true, text: t('sewr.core.packages.its_files_go_configuration_files', 'Its files go; configuration files you changed stay. {also}', { also }) };
+	return { ask: true, text: protect('confirm', t('sewr.core.packages.its_files_go_configuration_files', 'Its files go; configuration files you changed stay. {also}', { also })) };
 }
 
-const OVERWRITE_NOTE = () => t('sewr.core.packages.overwrite_note', 'Files other packages own are overwritten where this one has them too (--force-overwrite): those packages may stop working, and removing either later takes the files away.');
+const OVERWRITE_NOTE = () => protect('warning', t('sewr.core.packages.overwrite_note', 'Files other packages own are overwritten where this one has them too (--force-overwrite): those packages may stop working, and removing either later takes the files away.'));
 
 // What doing action to name means; ask: false for what's harmless (a
 // simulation is). o: the options it's started with, for a removal with
@@ -363,7 +363,7 @@ export function packageRisk(action: PackageAction, name: string | undefined, cli
 	};
 	if (action === 'install_file') return opts.untrusted
 		? { ask: true, strong: true, text: t('sewr.core.packages.no_key_this_router', 'No key this router has signed this package, so nothing says where it comes from or that it\'s unchanged: its scripts run as root. Install it only if you built it or trust whoever did.') }
-		: { ask: true, text: t('sewr.core.packages.the_package_is_signed_by', '{overwrite, select, yes {The package is signed by a key the router has. Its scripts run as root. {overwrite_note}} other {The package is signed by a key the router has. Its scripts run as root.}}', { overwrite: opts.overwrite ? 'yes' : 'no', overwrite_note: OVERWRITE_NOTE() }) };
+		: { ask: true, text: protect('confirm', t('sewr.core.packages.the_package_is_signed_by', '{overwrite, select, yes {The package is signed by a key the router has. Its scripts run as root. {overwrite_note}} other {The package is signed by a key the router has. Its scripts run as root.}}', { overwrite: opts.overwrite ? 'yes' : 'no', overwrite_note: OVERWRITE_NOTE() })) };
 	if (action === 'install' && opts.overwrite) return { ask: true, text: OVERWRITE_NOTE() };
 	const up = action === 'upgrade' && name ? upgradeText(o.pkg, name, client) : undefined;
 	return up ? { ask: true, ...up } : { ask: false };
@@ -524,12 +524,14 @@ export function packageFileError(size: number, name: string, info?: PackageUploa
 	return undefined;
 }
 
-export const DOWNLOAD_RUNNING = () => t('sewr.core.packages.a_download_is_running', 'A download is running: wait for it to end, or stop it, then upload');
+export const DOWNLOAD_RUNNING = () => protect('state', t('sewr.core.packages.a_download_is_running', 'A download is running: wait for it to end, or stop it, then upload'));
+// the same, as the router's refusal of an upload
+const DOWNLOAD_RUNNING_REFUSED = () => protect('error', t('sewr.core.packages.a_download_is_running_refused', 'A download is running: wait for it to end, or stop it, then upload'));
 // why an upload can't begin now: a download runs (the router refuses one meanwhile)
 export const uploadWaits = (j: PackageJob | undefined): string | undefined => (j?.running && j.action === 'fetch' ? DOWNLOAD_RUNNING() : undefined);
 
 function uploadRefused(r: any): void {
-	if (busyJob(r) && r.job?.action === 'fetch') throw new PackageError(DOWNLOAD_RUNNING());
+	if (busyJob(r) && r.job?.action === 'fetch') throw new PackageError(DOWNLOAD_RUNNING_REFUSED());
 	if (busyJob(r)) throw new PackageError(t('sewr.core.packages.apk_is_installing_the_upload', 'apk is installing the upload there is: wait for it to end'));
 	notBusy(r);
 	const said = uploadRefusedText(r, mib);
@@ -628,7 +630,7 @@ export function packageUrlError(url: string, o: { http?: boolean } = {}): string
 }
 
 // What downloading over http means, for the confirmation.
-export const httpNote = (): string => t('sewr.core.packages.http_note', 'Over http, anyone between the router and the server can see what is downloaded, or swap the file for another. The router still checks the signature: a package no key it has signed needs "allow untrusted" to install, as an upload does.');
+export const httpNote = (): string => protect('warning', t('sewr.core.packages.http_note', 'Over http, anyone between the router and the server can see what is downloaded, or swap the file for another. The router still checks the signature: a package no key it has signed needs "allow untrusted" to install, as an upload does.'));
 
 // Starts a download of url into an upload of this session's: { started:
 // true, job, upload (its id: checkPackageUpload and startAction's
@@ -669,6 +671,6 @@ export function listedText(c: UploadCheck): string | undefined {
 	if (c.trusted || !c.package?.name || !c.listed?.length) return undefined;
 	const name = c.package.name;
 	return listedByName(c)
-		? t('sewr.core.packages.listed_same', 'The router\'s package lists have {name} at this version: install it by name instead, which apk checks against the signed list (OpenWrt signs its lists, not each package).', { name })
-		: t('sewr.core.packages.listed_other', 'The router\'s package lists have {name} at {versions}: installing it by name is checked against the signed list (OpenWrt signs its lists, not each package).', { name, versions: formatList(c.listed) });
+		? protect('warning', t('sewr.core.packages.listed_same', 'The router\'s package lists have {name} at this version: install it by name instead, which apk checks against the signed list (OpenWrt signs its lists, not each package).', { name }))
+		: protect('warning', t('sewr.core.packages.listed_other', 'The router\'s package lists have {name} at {versions}: installing it by name is checked against the signed list (OpenWrt signs its lists, not each package).', { name, versions: formatList(c.listed) }));
 }

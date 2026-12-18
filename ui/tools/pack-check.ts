@@ -2,7 +2,7 @@
 // builds them first) and installs each tarball into an empty directory of
 // its own, from the tarball alone:
 //
-// - sewr (ui/tui): only the bundle (its start, the bundle and undici),
+// - @sewr/tui (ui/tui): only the bundle (its start, the bundle and undici),
 //   README and LICENSE in it, no dependencies, and `sewr --help` runs from
 //   node_modules/.bin
 // - @sewr/client (ui/client): a consumer file imports it and runs, and
@@ -55,25 +55,25 @@ function install(name: string, tarball: string): string {
 }
 
 try {
-	// sewr
+	// @sewr/tui
 	{
 		const p = pack('tui');
 		const files = p.files.map(f => f.path).sort();
 		const want = ['LICENSE', 'README.md', 'dist/sewr-main.mjs', 'dist/sewr.mjs', 'dist/undici.mjs', 'package.json'];
-		if (JSON.stringify(files) !== JSON.stringify(want)) fail(`sewr ships ${files.join(', ')}, not ${want.join(', ')}`);
+		if (JSON.stringify(files) !== JSON.stringify(want)) fail(`@sewr/tui ships ${files.join(', ')}, not ${want.join(', ')}`);
 		const dir = install('tui', p.filename);
-		const meta = JSON.parse(readFileSync(join(dir, 'node_modules/sewr/package.json'), 'utf8'));
-		if (meta.dependencies || meta.peerDependencies || meta.optionalDependencies) fail('sewr has runtime dependencies');
-		if (meta.private) fail('sewr is private');
+		const meta = JSON.parse(readFileSync(join(dir, 'node_modules/@sewr/tui/package.json'), 'utf8'));
+		if (meta.dependencies || meta.peerDependencies || meta.optionalDependencies) fail('@sewr/tui has runtime dependencies');
+		if (meta.private) fail('@sewr/tui is private');
 		const bin = join(dir, 'node_modules/.bin', process.platform === 'win32' ? 'sewr.cmd' : 'sewr');
 		// usage goes to stderr
 		const r = spawnSync(bin, ['--help'], { cwd: dir, encoding: 'utf8' });
 		if (r.status !== 0 || !r.stderr.startsWith('usage: sewr')) fail(`sewr --help: exit ${r.status}, printed:\n${r.stderr}${r.stdout}`);
 		// the -k chunk loads from where it's installed
 		const undici = run(process.execPath, ['--input-type=module', '-e',
-			"const m = await import('sewr/dist/undici.mjs'); console.log(typeof m.Agent, typeof m.fetch);"], dir).trim();
+			"const m = await import('@sewr/tui/dist/undici.mjs'); console.log(typeof m.Agent, typeof m.fetch);"], dir).trim();
 		if (undici !== 'function function') fail(`undici.mjs exports: ${undici}`);
-		console.log('sewr: installed, --help runs, undici.mjs loads');
+		console.log('@sewr/tui: installed, --help runs, undici.mjs loads');
 	}
 
 	// @sewr/client

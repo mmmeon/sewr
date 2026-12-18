@@ -23,8 +23,8 @@ import { type CheckContext, type ChoiceContext, type Choice, type Field, type Fo
 import { type AccessCheck, call, type Json, type Result, uciText as text, uciList, type Uci, type UciSection } from './client.ts';
 import { type ContextMore, moreContext } from './context-more.ts';
 import { band as bandOf } from './wifi.ts';
-import { perLocale, t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
 
 export type Band = '2g' | '5g' | '6g' | '60g';
@@ -264,7 +264,7 @@ export const wirelessValidators = { wpaKey, ssid };
 
 // --- the page
 
-const ENCRYPTION: Choice[] = perLocale((): Choice[] => ([
+const ENCRYPTION: Choice[] = perLocaleList((): Choice[] => ([
 	['sae', t('sewr.core.wireless.wpa3_sae_strong_security', 'WPA3-SAE (strong security)')],
 	['sae-mixed', t('sewr.core.wireless.wpa2_psk_wpa3_sae_mixed', 'WPA2-PSK/WPA3-SAE mixed mode (strong security)')],
 	['psk2', t('sewr.core.wireless.wpa2_psk_strong_security', 'WPA2-PSK (strong security)')],
@@ -274,7 +274,7 @@ const ENCRYPTION: Choice[] = perLocale((): Choice[] => ([
 ]));
 
 const short: Record<string, string> = {
-	sae: 'WPA3', 'sae-mixed': 'WPA2/WPA3', psk2: 'WPA2', 'psk-mixed': 'WPA/WPA2', psk: 'WPA', owe: 'OWE', none: 'open',
+	sae: 'WPA3', 'sae-mixed': 'WPA2/WPA3', psk2: 'WPA2', 'psk-mixed': 'WPA/WPA2', psk: 'WPA', owe: 'OWE',
 	wpa3: 'WPA3-EAP', 'wpa3-mixed': 'WPA2/WPA3-EAP', wpa2: 'WPA2-EAP', 'wpa-mixed': 'WPA/WPA2-EAP', wpa: 'WPA-EAP',
 };
 
@@ -322,7 +322,7 @@ const INNER_LABEL: Record<string, string> = { MSCHAPV2: 'MSCHAPv2', 'EAP-MSCHAPV
 // after '+' too (psk2+ccmp)
 export const hasKey = (v: string) => /^(psk|sae)/.test(v.trim());
 
-const MODES: Choice[] = perLocale((): Choice[] => ([['ap', t('sewr.core.wireless.access_point', 'Access point')], ['sta', t('sewr.core.wireless.client_joins_another_network', 'Client (joins another network)')]]));
+const MODES: Choice[] = perLocaleList((): Choice[] => ([['ap', t('sewr.core.wireless.access_point', 'Access point')], ['sta', t('sewr.core.wireless.client_joins_another_network', 'Client (joins another network)')]]));
 const editable = ['ap', 'sta'];
 
 function radioTitle(v: FormValues, name?: string): string {
@@ -333,7 +333,7 @@ function radioSummary(v: FormValues): string | undefined {
 	const parts = [text(v.band) && bandLabel(text(v.band))];
 	if (v.disabled === '1') return [...parts, t('sewr.core.wireless.radio_off', 'off')].filter(Boolean).join(' · ');
 	const ch = text(v.channel);
-	parts.push(ch === 'auto' || !ch ? t('sewr.core.wireless.automatic_channel', 'automatic channel') : `channel ${ch}`, text(v.htmode));
+	parts.push(ch === 'auto' || !ch ? t('sewr.core.wireless.automatic_channel', 'automatic channel') : t('sewr.core.wireless.summary_channel', 'channel {channel}', { channel: ch }), text(v.htmode));
 	return parts.filter(Boolean).join(' · ');
 }
 
@@ -369,8 +369,8 @@ const networkSummary = (shorts: Record<string, string>) => (v: FormValues): stri
 	const enc = (text(v.encryption) || 'none').replace(/\+.*$/, ''); // a cipher after '+' (psk2+ccmp) doesn't change it
 	const line = [
 		text(v.device),
-		mode === 'sta' ? 'client' : !mode ? t('sewr.core.wireless.no_mode', 'no mode') : mode !== 'ap' ? t('sewr.core.wireless.not_editable_here', '{mode} (not editable here)', { mode }) : '',
-		editable.includes(mode) ? (own(short, enc) ? short[enc] : own(shorts, enc) ? shorts[enc] : enc) : '',
+		mode === 'sta' ? t('sewr.core.wireless.summary_client', 'client') : !mode ? t('sewr.core.wireless.no_mode', 'no mode') : mode !== 'ap' ? t('sewr.core.wireless.not_editable_here', '{mode} (not editable here)', { mode }) : '',
+		editable.includes(mode) ? (enc === 'none' ? t('sewr.core.wireless.summary_open', 'open') : own(short, enc) ? short[enc] : own(shorts, enc) ? shorts[enc] : enc) : '',
 		uciList(v.network).join(', '),
 		v.disabled === '1' ? t('sewr.core.wireless.network_off', 'off') : '',
 	].filter(Boolean).join(' · ');
@@ -417,7 +417,7 @@ function checkNetwork(v: FormValues, ctx: CheckContext<WirelessContext>): FormEr
 	if (on(v) && isEap(enc) && (!saved || (before!.disabled === '1' && v.disabled !== '1'))) errors.ieee80211r = t('sewr.core.wireless.not_with_eap_turn_it', 'Not with EAP: turn it off');
 	if (!isEap(enc)) return errors;
 	const brought = !before || newMode || !isEap(text(before.encryption));
-	const need = (o: string, again: boolean, message = 'Required') => {
+	const need = (o: string, again: boolean, message = t('sewr.core.common.required', 'Required')) => {
 		if (!uciList(v[o]).length && (again || uciList(before?.[o]).length)) errors[o] ??= message;
 	};
 	if (mode === 'ap') {
@@ -438,7 +438,7 @@ const apOrClient = { mode: editable };
 
 // a value wpa_supplicant's file has between ", which neither reader escapes
 // (supplicant.uc's escape_string hex-encodes only control and non-ASCII)
-const quotedText: Validator = s => lineText(s) ?? (s.includes('"') ? 'No "' : undefined);
+const quotedText: Validator = s => lineText(s) ?? (s.includes('"') ? t('sewr.core.wireless.no_double_quote', 'No "') : undefined);
 const quotedPath: Validator = s => validators.abspath(s) ?? quotedText(s);
 
 // EAP (WPA-Enterprise): an access point's RADIUS servers, a client's own
@@ -488,7 +488,9 @@ const eapPart: SectionPart<WirelessContext> = perLocale((): SectionPart<Wireless
 		{ option: 'password', label: t('sewr.core.common.password', 'Password'), type: 'text', secret: true, raw: true, validate: quotedText, depends: inner, clearWhenHidden: true },
 		{
 			option: 'ca_cert', label: t('sewr.core.wireless.ca_certificate', 'CA certificate'), type: 'text', validate: quotedPath, depends: onClient, clearWhenHidden: true, placeholder: '/etc/ssl/certs/ca.pem',
-			help: aside('explain', t('sewr.core.wireless.explain.a_file_on_the_router', 'A file on the router, to check the server by. Without one any server is taken')),
+			help: sentences(
+				aside('explain', t('sewr.core.wireless.explain.ca_cert_help', 'A file on the router, to check the server by.')),
+				protect('warning', t('sewr.core.wireless.ca_cert_none_any_server', 'Without one any server is taken.'))),
 		},
 		{ option: 'client_cert', label: t('sewr.core.wireless.client_certificate', 'Client certificate'), type: 'text', validate: quotedPath, depends: withCert, clearWhenHidden: true, help: aside('explain', t('sewr.core.wireless.explain.a_file_on_the', 'A file on the router')) },
 		// supplicant.uc reads the first names, hostapd.sh the second
@@ -514,12 +516,12 @@ const roamingPart: SectionPart<WirelessContext> = perLocale((): SectionPart<Wire
 			help: aside('explain', t('sewr.core.wireless.explain.for_several_access_points_with', 'For several access points with this network\'s name: devices move between them faster')),
 		},
 		{
-			option: 'mobility_domain', label: t('sewr.core.wireless.mobility_domain', 'Mobility domain'), type: 'text', validate: s => (/^[0-9a-fA-F]{4}$/.test(s) ? undefined : '4 hex digits'), placeholder: t('sewr.core.wireless.from_the_name', 'from the name'),
+			option: 'mobility_domain', label: t('sewr.core.wireless.mobility_domain', 'Mobility domain'), type: 'text', validate: s => (/^[0-9a-fA-F]{4}$/.test(s) ? undefined : t('sewr.core.wireless.four_hex_digits', '4 hex digits')), placeholder: t('sewr.core.wireless.from_the_name', 'from the name'),
 			depends: onRoaming, help: aside('explain', t('sewr.core.wireless.explain.the_same_on_all_the', 'The same on all the access points. Empty: worked out from the network\'s name')),
 		},
 		{ option: 'nasid', label: t('sewr.core.wireless.nas_identifier', 'NAS identifier'), type: 'text', validate: lineText, depends: [onAp, onRoaming], help: aside('explain', t('sewr.core.wireless.explain.this_access_point_s_name', 'This access point\'s name to the RADIUS server and its peers. Empty: its address')) },
 		{ option: 'ft_over_ds', label: t('sewr.core.wireless.roam_through_the_wired_network', 'Roam through the wired network'), type: 'flag', default: '0', depends: onRoaming, help: aside('explain', t('sewr.core.wireless.explain.off_over_the_air_which', 'Off: over the air, which more devices handle')) },
-		{ option: 'reassociation_deadline', label: t('sewr.core.wireless.reassociation_deadline', 'Reassociation deadline'), type: 'number', min: 1000, max: 65535, placeholder: '20000', depends: onRoaming, help: aside('explain', t('sewr.core.wireless.explain.beacon_units_help', 'In units of 1.024 ms')) },
+		{ option: 'reassociation_deadline', label: t('sewr.core.wireless.reassociation_deadline', 'Reassociation deadline'), type: 'number', min: 1000, max: 65535, placeholder: '20000', depends: onRoaming, help: aside('hint', t('sewr.core.wireless.hint.beacon_units_help', 'In units of 1.024 ms')) },
 	],
 }));
 
@@ -553,7 +555,7 @@ export const wirelessForm = (parts: SectionPart<WirelessContext>[], more?: Conte
 		{
 			id: 'radios',
 			title: t('sewr.core.wireless.radios', 'Radios'),
-			help: sentences(aside('explain', t('sewr.core.wireless.explain.every_radio_carries_the_networks', 'Every radio carries the networks below.')), t('sewr.core.wireless.radio_change_restarts', 'Changing a radio restarts all of its networks.')),
+			help: sentences(aside('explain', t('sewr.core.wireless.explain.every_radio_carries_the_networks', 'Every radio carries the networks below.')), protect('warning', t('sewr.core.wireless.radio_change_restarts', 'Changing a radio restarts all of its networks.'))),
 			type: 'wifi-device',
 			rowTitle: radioTitle,
 			summary: radioSummary,
@@ -620,7 +622,7 @@ export const wirelessForm = (parts: SectionPart<WirelessContext>[], more?: Conte
 					option: 'key', label: t('sewr.core.common.password', 'Password'), type: 'text', required: true, secret: true, raw: true, validate: wpaKey, clearWhenHidden: true, clearWhen: leftEap,
 					loadAs: v => (/^[1-4]$/.test(v) ? '' : v),
 					depends: { ...apOrClient, encryption: v => typeof v === 'string' && hasKey(v) },
-					help: aside('explain', t('sewr.core.wireless.explain.passphrase_help', '8 to 63 characters')),
+					help: aside('hint', t('sewr.core.wireless.hint.passphrase_help', '8 to 63 characters')),
 				},
 				// a WEP network's keys: shown for it (as they are), removed when it
 				// gets another encryption, as LuCI does

@@ -1,6 +1,6 @@
 import {
 	allowed as mayCall, healthCountHook, healthFact, DRIFT_SEEN_ASK, DRIFT_UNREAD, type DriftFact, inFlight, DRIFT_START_ASK, driftAccess, driftHook, type DriftView, driftView, type Fact, interfaceColumns, type Section, type Tone, leaseColumns, loadOverviewUpgrades,
-	NO_INTERFACES, NO_LEASES, NO_WIRELESS, overviewCardsHook, OverviewLoader, overviewTiles, overviewView, upgradesFact, wifiColumns, graphsHistory,
+	NO_INTERFACES, NO_LEASES, NO_WIRELESS, overviewCardsHook, OverviewLoader, overviewTiles, overviewView, protect, upgradesFact, wifiColumns, graphsHistory,
 } from '@sewr/core';
 import { tileLines } from './tiles.tsx';
 import { Box } from 'ink';
@@ -9,7 +9,7 @@ import { columnsOf, fitColumns, wrapText } from './cursor.tsx';
 import { type ReactNode, useContext, useRef } from 'react';
 import { base, Live, usePageLoad, usePoll, useStore } from './hooks.ts';
 import { keyHint, keyLine, useKeys, usePageInput } from './keys.ts';
-import { Footer, Heading, More, Status, toneColor, type ViewProps } from './parts.tsx';
+import { Footer, Heading, More, Pending, Status, toneColor, type ViewProps } from './parts.tsx';
 import { Table } from './table.tsx';
 import { driftActionLabel, t } from '@sewr/core';
 
@@ -93,7 +93,7 @@ function driftRows(v: DriftView | undefined, width: number, budget: number): Rea
 // than the key; an error as one too
 function driftFacts(v: DriftView | undefined, width: number): DriftFact[] {
 	if (!v) return [];
-	const facts: DriftFact[] = [...v.short, ...(v.error ? [{ label: t('sewr.core.common.configs', 'Configs'), value: t('sewr.tui.overview.couldnt_be_checked', 'couldn\'t be checked') }] : [])];
+	const facts: DriftFact[] = [...v.short, ...(v.error ? [{ label: t('sewr.core.common.configs', 'Configs'), value: protect('error', t('sewr.tui.overview.couldnt_be_checked', 'couldn\'t be checked')) }] : [])];
 	return facts.map((f, i) => (i || !v.action || v.busy ? f
 		: { ...f, value: `${fitColumns(f.value, Math.max(1, width - columnsOf(f.label) - 1 - 4))} (s)` }));
 }
@@ -125,7 +125,9 @@ const sectionRows = (s: Section<unknown[]>) => 2 + (s.status === 'ok' && s.data.
 export function OverviewView({ ubus, intervalMs, width, height, onExpired, allowed, open, ext, changes, client }: ViewProps) {
 	const { slots, list } = useOverviewCheck(ubus, ext);
 	const loader = useRef<OverviewLoader | undefined>(undefined);
-	const { data, prev, error, refresh } = usePoll(() => (loader.current = new OverviewLoader(ubus, { extra: slots, history: graphsHistory(ubus, intervalMs) })), [ubus], onExpired, intervalMs);
+	// (opened again this session: its last data at once, stale, then this poll's)
+	const { data, prev, error, refresh, stale } = usePoll(() => (loader.current = new OverviewLoader(ubus, { extra: slots, history: graphsHistory(ubus, intervalMs) })), [ubus], onExpired, intervalMs,
+		{ session: ubus, key: 'overview' });
 	// packages' cards, after the page's own have answered
 	const live = useContext(Live);
 	const more = useOverviewCards(list, !!data && data.wireless.status !== 'loading', ext, () => import('./overview-cards.tsx'), m => m.makeCards(ubus, live));
@@ -163,11 +165,14 @@ export function OverviewView({ ubus, intervalMs, width, height, onExpired, allow
 			ask({ text: dv.action === 'seen' ? DRIFT_SEEN_ASK() : DRIFT_START_ASK(), yes: driftActionLabel(dv.action), onYes: () => void drift.seen() });
 	});
 
-	if (!data) return <Status data={data} error={error} />;
+	// (laid out before the first reply: the sections' headings)
+	if (!data) return error ? <Status data={data} error={error} />
+		: <Pending titles={[t('sewr.core.common.interfaces', 'Interfaces'), t('sewr.core.pages.title.wireless', 'Wireless'), t('sewr.core.common.dhcp_leases', 'DHCP leases')]} />;
 	const v = overviewView(data, prev);
-	// the tiles, a line each: the polls' stats into the window Graphs keeps too
+	// the tiles, a line each: the polls' stats into the window Graphs keeps
+	// too (a cached poll isn't a sample)
 	const history = graphsHistory(ubus, intervalMs);
-	if (data.stats) history.addReply(data.stats, data);
+	if (data.stats && !stale) history.addReply(data.stats, data);
 	const tiles = data.stats ? tileLines(overviewTiles(history, data.interfaces.status === 'ok' ? data.interfaces.data : [], client), width) : [];
 	const own = [...v.facts, ...(fact ? [{ ...fact, value: `${fact.value} (p)` }] : []), ...(healthIs ? [{ ...healthIs, value: `${healthIs.value} (H)` }] : [])];
 	// the leases get the rows the rest leaves (their header and a line for those not shown too)
@@ -197,7 +202,7 @@ export function OverviewView({ ubus, intervalMs, width, height, onExpired, allow
 			))}
 			{tiles}
 			{changed}
-			<Status data={data} error={error} />
+			<Status data={data} error={error} stale={stale} />
 
 			<Heading title={t('sewr.core.common.interfaces', 'Interfaces')} section={v.interfaces}>
 				{rows => (rows.length ? <Table width={width} rows={rows} columns={interfaceColumns}

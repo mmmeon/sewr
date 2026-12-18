@@ -4,11 +4,11 @@
 import { formatDuration } from '../format.ts';
 import type { Lease } from '../leases.ts';
 import { type Column, NONE, type ViewRow } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 
 export type LeaseColumn = 'host' | 'address' | 'mac' | 'expires' | 'duid' | 'iaid';
 
-export const leaseColumns: Column<LeaseColumn>[] = perLocale(() => ([
+export const leaseColumns: Column<LeaseColumn>[] = perLocaleList(() => ([
 	{ key: 'host', header: t('sewr.core.common.host', 'Host') },
 	{ key: 'address', header: t('sewr.core.common.address', 'Address') },
 	{ key: 'mac', header: 'MAC' },
@@ -33,4 +33,4 @@ export const leaseRows = (items: Lease[]): LeaseRow[] => items.map(l => ({
 	cells: { host: l.hostname ?? NONE, address: l.ip, mac: l.mac, expires: expiresText(l.expires), duid: l.duid ?? NONE, iaid: l.iaid ?? NONE },
 }));
 
-export const expiresText = (s: number | undefined) => (s == null ? 'never' : formatDuration(s));
+export const expiresText = (s: number | undefined) => (s == null ? t('sewr.core.views.leases.never_expires', 'never') : formatDuration(s));

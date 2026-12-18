@@ -18,9 +18,11 @@ import { useController, useReloadWhenLive, useStore, useUnderWay } from './hooks
 import type { Entry } from './items.tsx';
 import { askAbout, type Question } from './keys.ts';
 import { useJobLines, useJobWatch } from './package-job.tsx';
-import type { ViewProps } from './parts.tsx';
+import { retryText, type ViewProps } from './parts.tsx';
 import { SEP } from './glyphs.ts';
 import { aside } from '@sewr/core';
+
+// a load error, and the key that tries again
 
 // --- the packages a restored list has
 
@@ -53,7 +55,7 @@ export function useReinstallLines({ ubus, onExpired, client, given, enabled, may
 
 	if (!enabled || s.absent || (!s.list && !s.loadError) || (s.list && !s.list.exists)) return out([]);
 	const entries: Entry[] = [{ key: 'ri-head', heading: REINSTALL_TITLE() }];
-	if (s.loadError) entries.push({ key: 'ri-error', note: { text: t('sewr.tui.backup.r_to_retry', '{error} (r to retry)', { error: reinstallLoadErrorText(s.loadError) }), color: 'red' } });
+	if (s.loadError) entries.push({ key: 'ri-error', note: { text: retryText(reinstallLoadErrorText(s.loadError)), color: 'red' } });
 	if (!s.list) return out(entries);
 	const list = s.list;
 	const rows = reinstallRows(s);
@@ -165,7 +167,7 @@ export function useFlashLines({ ubus, onExpired, hostname, host, enabled, mayRea
 	const out = (entries: Entry[]) => ({ entries, failed, retry: () => void (failed && f.load()) });
 	if (!enabled || s.absent || (s.partitions && !s.partitions.length) || (!s.partitions && !s.loadError)) return out([]);
 	const entries: Entry[] = [{ key: 'fl-head', heading: FLASH_TITLE() }, { key: 'fl-intro', note: { text: FLASH_INTRO(), dim: true } }];
-	if (s.loadError) entries.push({ key: 'fl-error', note: { text: t('sewr.tui.backup.r_to_retry', '{error} (r to retry)', { error: flashLoadErrorText(s.loadError) }), color: 'red' } });
+	if (s.loadError) entries.push({ key: 'fl-error', note: { text: retryText(flashLoadErrorText(s.loadError)), color: 'red' } });
 	if (!s.partitions) return out(entries);
 	if (mayRead) entries.push({
 		key: 'fl-dir', field: {

@@ -201,8 +201,8 @@ test('Routes: IP rules in the form; Routing: IPv4\'s rules and other tables', as
 	const r = setup({ network: [...network, { '.anonymous': true, '.type': 'rule', '.name': 'cfg11c0d2', src: '10.20.0.0/16', lookup: 'vpn', priority: '100' }] });
 	const { t } = page('/routes', r);
 	try {
-		await t.until('IPv4 rules');
-		assert.match(t.frame(), /from 10\.20\.0\.0\/16 → table vpn · priority 100/);
+		await t.until(/from 10\.20\.0\.0\/16 → table vpn · priority 100/);
+		assert.match(t.frame(), /IPv4 rules/);
 	} finally {
 		t.unmount();
 	}

@@ -61,6 +61,16 @@ test('session job: one check on start; no job running, no more polls', async () 
 	j.stop();
 });
 
+test('session job: Packages opened while the first poll is under way adds no second round', async () => {
+	const r = jobRouter([done]);
+	const j = new SessionJob(r.ubus, new Notices(), new UserActivity(60_000), { mayStop: true, expired: () => {}, output: () => {}, intervalMs: 10 });
+	j.start();
+	j.check();
+	await sleep(300);
+	assert.equal(r.jobCalls(), 1);
+	j.stop();
+});
+
 test('session job: fast while it runs, its progress the newest line; ended, a notice until dismissed (per job) or Packages opened', async () => {
 	const r = jobRouter([running, running, done]);
 	const notices = new Notices();

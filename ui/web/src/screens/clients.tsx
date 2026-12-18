@@ -1,20 +1,20 @@
-import { clientColumns, clientKeys, type ClientRow, CLIENTS_LIST, CLIENTS_POLL_MS, ClientsLoader, clientsView, NO_CLIENTS, SignalHistory, t } from '@sewr/core';
+import { clientColumns, PENDING, clientKeys, type ClientRow, CLIENTS_LIST, CLIENTS_POLL_MS, ClientsLoader, clientsView, NO_CLIENTS, SignalHistory, SSID_MISSING, t } from '@sewr/core';
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { LineChart } from '../chart.tsx';
 import { usePoll } from '../hooks.ts';
-import { Card, Dot, Footer, Heads, LoadError, Loading, None } from '../parts.tsx';
+import { Card, Dot, Footer, Heads, LoadError, None, TableFrame } from '../parts.tsx';
 import { ExtrasBelow, ExtrasCells, type Extras, extrasHeads, ExtrasNotes, useExtras } from '../extras.tsx';
 import type { ScreenProps } from '../pages.ts';
 
 export default function ClientsScreen(props: ScreenProps) {
 	const { ubus, onExpired } = props;
-	const { data, error, refresh } = usePoll(() => new ClientsLoader(ubus), [ubus], onExpired, CLIENTS_POLL_MS);
-	// the signal chart: from the same polls as the list, kept in this page only
+	const { data, error, refresh, stale } = usePoll(() => new ClientsLoader(ubus), [ubus], onExpired, CLIENTS_POLL_MS, { session: ubus, key: 'clients' });
+	// the signal chart: from the same polls as the list (not a cached one), kept in this page only
 	const [history] = useState(() => new SignalHistory(CLIENTS_POLL_MS));
 	const [, setTick] = useState(0);
 	useEffect(() => {
-		if (!data) return;
+		if (!data || stale) return;
 		history.add(data);
 		setTick(tv => tv + 1);
 	}, [data]);
@@ -23,12 +23,12 @@ export default function ClientsScreen(props: ScreenProps) {
 	const shown = v?.stations.status === 'ok' ? v.stations.data.rows : undefined;
 	const extras = useExtras(props, CLIENTS_LIST, shown?.map(s => clientKeys(s)), { done: refresh });
 	return (
-		<main class="page">
+		<main class="page" aria-busy={stale || undefined}>
 			<LoadError error={error} />
-			{!v ? <Loading /> : <>
-				<Card title={t('sewr.core.pages.title.wireless_clients', 'Wireless clients')} section={v.stations}>
-					{s => <Stations rows={s.rows} summary={s.summary} extras={extras} />}
-				</Card>
+			<Card title={t('sewr.core.pages.title.wireless_clients', 'Wireless clients')} section={v?.stations ?? PENDING} frame={<TableFrame columns={clientColumns} />}>
+				{s => <Stations rows={s.rows} summary={s.summary} extras={extras} />}
+			</Card>
+			{v && <>
 				<ExtrasNotes extras={extras} />
 				{v.stations.status === 'ok' && <SignalChart history={history} />}
 				<Footer text={v.footer} />
@@ -53,7 +53,7 @@ function Stations({ rows, summary, extras }: { rows: ClientRow[]; summary: strin
 							</div>}
 						</td>
 						<td data-label={t('sewr.core.common.wifi_network', 'Network')}>
-							{s.ssid ?? <span class="muted">(no SSID)</span>}
+							{s.ssid ?? <span class="muted">{SSID_MISSING()}</span>}
 							{s.band && <span class="muted"> · {s.band}</span>}
 						</td>
 						<td data-label={t('sewr.core.common.signal', 'Signal')}>

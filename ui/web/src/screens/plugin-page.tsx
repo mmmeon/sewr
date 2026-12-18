@@ -17,7 +17,7 @@ import { documentVisibility, Reachable, useController, useStore } from '../hooks
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import { hashParts, type ScreenProps } from '../pages.ts';
 import { useTabs } from '../tabs.tsx';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { RowButtons } from './action-panel.tsx';
 import { DownloadBlock, FileBlock, LogBlock, QrBlock, UploadBlock } from '../widgets.tsx';
 import { TileView } from '../tile.tsx';
@@ -43,7 +43,7 @@ export default function PluginPageScreen(props: ScreenProps & { page: PluginPage
 	const extras = useExtras(props, slotted?.slots ?? NO_SLOTS, undefined);
 	const slot: SlotEnv | undefined = slotted && extras && { table: slotted.table, extras };
 
-	if (!s.loaded) return <main class="page"><Loading /></main>;
+	if (!s.loaded) return <PagePending title={page.title} />;
 	return (
 		<main class="page">
 			<section class="card">
@@ -68,6 +68,8 @@ function BlockView({ block: b, d, props, slot }: { block: Block; d: PluginPageDa
 	if (drawsRows(b) && !source) return null;
 	switch (b.type) {
 		case 'text':
+			// (its words hidden, as an explanation may be: nothing)
+			if (!b.text) return null;
 			return <section class="card">{b.title && <h2>{b.title}</h2>}<p class="pre-line">{b.text}</p></section>;
 		case 'input': {
 			const input = page.inputs.get(b.input)!;

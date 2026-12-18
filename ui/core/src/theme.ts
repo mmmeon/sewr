@@ -1,4 +1,4 @@
-import { perLocale, t } from './i18n.ts';
+import { perLocaleList, t } from './i18n.ts';
 // The web UI's colour scheme: the system's (auto) or one chosen, kept in
 // the browser (localStorage). The page is light or dark by its <html>'s
 // data-darkmode, as luci-theme-minimal's header.ut sets it (no
@@ -8,7 +8,7 @@ import { perLocale, t } from './i18n.ts';
 
 export type ThemePref = 'auto' | 'light' | 'dark';
 
-export const THEME_PREFS: readonly (readonly [ThemePref, string])[] = perLocale(() => ([['auto', t('sewr.core.theme.auto', 'Auto')], ['light', t('sewr.core.theme.light', 'Light')], ['dark', t('sewr.core.theme.dark', 'Dark')]]));
+export const THEME_PREFS: readonly (readonly [ThemePref, string])[] = perLocaleList(() => ([['auto', t('sewr.core.theme.auto', 'Auto')], ['light', t('sewr.core.theme.light', 'Light')], ['dark', t('sewr.core.theme.dark', 'Dark')]]));
 
 // a stored preference; anything else (nothing stored, an old or odd value)
 // is auto

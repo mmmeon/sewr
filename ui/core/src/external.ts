@@ -20,6 +20,7 @@ import { spokenSeconds } from './announce.ts';
 import { ROUTER_BACKOFF } from './controllers.ts';
 import { formatClock, formatWhen } from './format.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { formatList } from './intl.ts';
 import { CONFIG_NAME, plainName } from './format-value.ts';
 import type { Notices, NoticeTone } from './notices.ts';
@@ -200,7 +201,7 @@ function lineOf(e: ExternalEntry, elapsed: number, now: number | undefined): Ext
 	if (!isRollback(e)) {
 		// (stale, too big, planted: not shown unless it blocks)
 		if (!e.blocks) return undefined;
-		const text = t('sewr.core.external.unreadable', 'An outside tool ({tool}) has a rollback pending that sewr can\'t read; it blocks sewr\'s applies until it has ended.', { tool: e.tool });
+		const text = protect('warning', t('sewr.core.external.unreadable', 'An outside tool ({tool}) has a rollback pending that sewr can\'t read; it blocks sewr\'s applies until it has ended.', { tool: e.tool }));
 		return { key: `${e.tool}:`, tone: 'warn', text, spoken: text };
 	}
 	if (e.ignored) return undefined;
@@ -212,20 +213,20 @@ function lineOf(e: ExternalEntry, elapsed: number, now: number | undefined): Ext
 		case 'restored':
 		case 'cleared':
 			if (!shownEnd(e, elapsed)) return undefined;
-			return line('info', t('sewr.core.external.ended', '{state, select, confirmed {{name} kept its changes.} cleared {{name}\'s rollback was dropped by hand.} other {{what, select, own {{name} rolled back its changes.} other {{name} rolled back its changes to {restores}.}}}}', { ...said, state: e.state }));
+			return line('info', protect('state', t('sewr.core.external.ended', '{state, select, confirmed {{name} kept its changes.} cleared {{name}\'s rollback was dropped by hand.} other {{what, select, own {{name} rolled back its changes.} other {{name} rolled back its changes to {restores}.}}}}', { ...said, state: e.state })));
 		case 'failed':
-			return line('bad', t('sewr.core.external.failed', '{name}\'s rollback failed: {what, select, own {its changes} other {{restores}}} may be half restored. Check with the tool.', said));
+			return line('bad', protect('error', t('sewr.core.external.failed', '{name}\'s rollback failed: {what, select, own {its changes} other {{restores}}} may be half restored. Check with the tool.', said)));
 	}
-	if (e.overdue) return line('warn', t('sewr.core.external.overdue', '{name}\'s rollback is overdue: it was due over a minute ago, and the tool hasn\'t said how it ended. sewr can\'t confirm or undo it.', said));
-	if (e.state === 'restoring') return line('running', t('sewr.core.external.restoring', '{name} is rolling back {what, select, own {its changes} other {{restores}}}.', said));
+	if (e.overdue) return line('warn', protect('warning', t('sewr.core.external.overdue', '{name}\'s rollback is overdue: it was due over a minute ago, and the tool hasn\'t said how it ended. sewr can\'t confirm or undo it.', said)));
+	if (e.state === 'restoring') return line('running', protect('state', t('sewr.core.external.restoring', '{name} is rolling back {what, select, own {its changes} other {{restores}}}.', said)));
 	// armed, waiting: the deadline once known, else when it fires by at the latest
 	if (e.remaining !== undefined) {
 		const left = e.remaining - elapsed;
-		if (left <= 0) return line('warn', t('sewr.core.external.due_now', '{name}\'s rollback of {what, select, own {its changes} other {{restores}}} is due now, unless it has confirmed. sewr can\'t confirm or undo it.', said));
-		const within = (time: string) => t('sewr.core.external.rolls_back_in', '{name} will roll back {what, select, own {its changes} other {{restores}}} in {time} unless it confirms. sewr can\'t confirm or undo it.', { ...said, time });
+		if (left <= 0) return line('warn', protect('warning', t('sewr.core.external.due_now', '{name}\'s rollback of {what, select, own {its changes} other {{restores}}} is due now, unless it has confirmed. sewr can\'t confirm or undo it.', said)));
+		const within = (time: string) => protect('warning', t('sewr.core.external.rolls_back_in', '{name} will roll back {what, select, own {its changes} other {{restores}}} in {time} unless it confirms. sewr can\'t confirm or undo it.', { ...said, time }));
 		return {
 			key, tone: 'warn', text: within(countdownText(left)), spoken: within(spokenLeft(left)),
-			lead: countdownText(left), rest: t('sewr.core.external.rolls_back_unless', '{name} will roll back {what, select, own {its changes} other {{restores}}} unless it confirms. sewr can\'t confirm or undo it.', said),
+			lead: countdownText(left), rest: protect('warning', t('sewr.core.external.rolls_back_unless', '{name} will roll back {what, select, own {its changes} other {{restores}}} unless it confirms. sewr can\'t confirm or undo it.', said)),
 			ticks: true,
 		};
 	}
@@ -238,8 +239,8 @@ function lineOf(e: ExternalEntry, elapsed: number, now: number | undefined): Ext
 	}
 	const by = { ...said, latest: latest === undefined ? 'no' : 'yes', time: latest ?? '' };
 	return line('warn', e.after !== undefined
-		? t('sewr.core.external.rolls_back_after_apply', '{name} will roll back {what, select, own {its changes} other {{restores}}} {span} after its apply finishes{latest, select, yes {, by {time} at the latest} other {}}, unless it confirms. sewr can\'t confirm or undo it.', { ...by, span: spanText(e.after) })
-		: t('sewr.core.external.rolls_back_at_latest', '{name} will roll back {what, select, own {its changes} other {{restores}}} unless it confirms{latest, select, yes {, by {time} at the latest} other {}}. sewr can\'t confirm or undo it.', by));
+		? protect('warning', t('sewr.core.external.rolls_back_after_apply', '{name} will roll back {what, select, own {its changes} other {{restores}}} {span} after its apply finishes{latest, select, yes {, by {time} at the latest} other {}}, unless it confirms. sewr can\'t confirm or undo it.', { ...by, span: spanText(e.after) }))
+		: protect('warning', t('sewr.core.external.rolls_back_at_latest', '{name} will roll back {what, select, own {its changes} other {{restores}}} unless it confirms{latest, select, yes {, by {time} at the latest} other {}}. sewr can\'t confirm or undo it.', by)));
 }
 
 // The lines to show, in the reply's order (those that block first), then
@@ -249,11 +250,11 @@ export function externalLines(x: External | undefined, elapsed: number, now?: nu
 	if (!x) return [];
 	const lines = x.entries.map(e => lineOf(e, elapsed, now)).filter((l): l is ExternalLine => !!l);
 	if (x.more) {
-		const text = t('sewr.core.external.more_not_listed', '{count, plural, one {# more outside rollback isn\'t listed.} other {# more outside rollbacks aren\'t listed.}}', { count: x.more });
+		const text = protect('state', t('sewr.core.external.more_not_listed', '{count, plural, one {# more outside rollback isn\'t listed.} other {# more outside rollbacks aren\'t listed.}}', { count: x.more }));
 		lines.push({ key: '+more', tone: 'info', text, spoken: text });
 	}
 	if (x.untrusted) {
-		const text = t('sewr.core.external.untrusted', 'The router\'s folder for outside tools\' rollbacks can be written by others than root, so sewr ignores it: a tool\'s rollback may be pending unseen.');
+		const text = protect('warning', t('sewr.core.external.untrusted', 'The router\'s folder for outside tools\' rollbacks can be written by others than root, so sewr ignores it: a tool\'s rollback may be pending unseen.'));
 		lines.push({ key: '+untrusted', tone: 'warn', text, spoken: text });
 	}
 	return lines;
@@ -271,8 +272,8 @@ export function externalBlocked(x: External | undefined): string | undefined {
 	const blocking = x?.entries.filter(e => e.blocks) ?? [];
 	if (!blocking.length) return undefined;
 	const [e] = blocking, more = blocking.length - 1;
-	if (!isRollback(e)) return t('sewr.core.external.blocked_unreadable', '{more, plural, =0 {Applying is blocked: an outside tool\'s rollback ({tool}) is pending, which sewr can\'t confirm or undo.} other {Applying is blocked: an outside tool\'s rollback ({tool}) and # more are pending, which sewr can\'t confirm or undo.}}', { more, tool: e.tool });
-	return t('sewr.core.external.blocked', '{more, plural, =0 {Applying is blocked: {name}\'s rollback is pending, which sewr can\'t confirm or undo.} other {Applying is blocked: {name}\'s rollback and # more are pending, which sewr can\'t confirm or undo.}}', { more, name: nameOf(e) });
+	if (!isRollback(e)) return protect('warning', t('sewr.core.external.blocked_unreadable', '{more, plural, =0 {Applying is blocked: an outside tool\'s rollback ({tool}) is pending, which sewr can\'t confirm or undo.} other {Applying is blocked: an outside tool\'s rollback ({tool}) and # more are pending, which sewr can\'t confirm or undo.}}', { more, tool: e.tool }));
+	return protect('warning', t('sewr.core.external.blocked', '{more, plural, =0 {Applying is blocked: {name}\'s rollback is pending, which sewr can\'t confirm or undo.} other {Applying is blocked: {name}\'s rollback and # more are pending, which sewr can\'t confirm or undo.}}', { more, name: nameOf(e) }));
 }
 
 // The terminal's notice line: each line a notice (external:TOOL:RUN, so a

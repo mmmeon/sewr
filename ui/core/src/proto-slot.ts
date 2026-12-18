@@ -24,7 +24,7 @@
 // the definition's own object (plugin-page.ts's callSpec).
 
 import { type AccessCheck, uciText } from './client.ts';
-import { bool, DefError, FIELD, ID, isObj, keys, list, name, oneOf, OPTION, optText, own, PROTO, text, unknown } from './ext-check.ts';
+import { bool, DefError, FIELD, ID, isObj, keys, list, name, oneOf, OPTION, optText, own, PLACE, PROTO, text, unknown } from './ext-check.ts';
 import type { Field, FormValues } from './form.ts';
 import type { ChildList, InterfacesContext, ProtoAction, ProtoStatus, Protocol, StatusBlock } from './interfaces.ts';
 import { shownText } from './format-value.ts';
@@ -112,7 +112,7 @@ function checkChildren(v: unknown, at: string, d: SlotContext, u: Uses, parent: 
 	const title = text(x.title, `${at}.title`, MAX.title);
 	const titleOf = rowTitleOf(l.rowTitle, (o, val) => rowValue(given.find(f => f.option === o), val, ', '));
 	const parentLabel = (o: string) => lower(parent.find(p => p.option === o)?.label ?? o);
-	const help = optText(x, 'help', at, 400);
+	const help = optText(x, 'help', at, 400, false, PLACE.help);
 	const summary = l.summary && summaryOf(l.summary.map(s => (s.label ? s : s.option)), `${at}.summary`, given);
 	const check = acrossRows(given, t('sewr.core.proto-slot.already_in_another_of_this', 'Already in another of this interface\'s {label}', { label: lower(title) }), o => t('sewr.core.proto-slot.the_same_as_this_interface', 'The same as this interface\'s {label}', { label: parentLabel(o) }));
 	return { given, list: {
@@ -156,7 +156,7 @@ function checkStatus(v: unknown, at: string, d: SlotContext, u: Uses): ProtoStat
 			return { type, ...(title ? { title } : {}), items: list(x.items, `${a}.items`, MAX.items, statusItem, 1) };
 		}
 		const x = keys(b, a, ['type', 'title', 'rows', 'columns', 'empty'], ['rows', 'columns']);
-		const empty = optText(x, 'empty', a, 200);
+		const empty = optText(x, 'empty', a, 200, false, PLACE.empty);
 		return {
 			type, ...(title ? { title } : {}), rows: name(x.rows, `${a}.rows`, FIELD),
 			columns: list(x.columns, `${a}.columns`, MAX.items, statusItem, 1), ...(empty ? { empty } : {}),
@@ -177,18 +177,18 @@ function checkRowAction(v: unknown, at: string, d: SlotContext, u: Uses, mine: F
 	const a: Action | undefined = d.shared.actions.get(id);
 	if (!a) throw new DefError(t('sewr.core.check.no_action', '{at}: no action “{id}”', { at, id }));
 	// a file to save is a download block's
-	if (a.reply === 'file') unknown(at, 'a row\'s button that makes a file');
+	if (a.reply === 'file') unknown(at, t('sewr.core.proto-slot.row_button_file', 'a row\'s button that makes a file'));
 	// an upload is a page's upload block's
-	if (takesUpload(a.call.params)) unknown(at, 'a row\'s button that takes an upload\'s id');
+	if (takesUpload(a.call.params)) unknown(at, t('sewr.core.proto-slot.row_button_upload', 'a row\'s button that takes an upload\'s id'));
 	// no first user: a confirm naming a field is a page table's row's
-	if (a.confirmField) unknown(at, 'a row\'s button whose confirm names a field');
+	if (a.confirmField) unknown(at, t('sewr.core.proto-slot.row_button_confirm_field', 'a row\'s button whose confirm names a field'));
 	const button = { ...panelAction(id, a), file: d.file, button: a, checks: checksOf(a.call) };
 	const known = o.on === 'children' || o.on === 'rows' || o.on === 'all';
 	const on = oneOf(o.on, `${at}.on`, ['children', 'rows', 'all'] as const, 'on', 'all');
 	// a place this client doesn't know: left out, nothing more to check of it here
 	if (!known) return { ...button, on };
 	// a page to open is a list's, and a page's button's
-	if (a.open !== undefined) unknown(at, 'a row\'s button that opens a page');
+	if (a.open !== undefined) unknown(at, t('sewr.core.proto-slot.row_button_open', 'a row\'s button that opens a page'));
 	// (one this client knows no form of leaves out what uses it)
 	if (a.call === NO_CALL) {
 		u.actions.add(id);
@@ -199,15 +199,15 @@ function checkRowAction(v: unknown, at: string, d: SlotContext, u: Uses, mine: F
 	const iface = [...mine.filter(f => f.type !== 'computed').map(f => f.option), ...PROTO_SLOT_OPTIONS, '.name'];
 	const rowOptions = on === 'children' ? [...child!.given.filter(f => f.type !== 'computed').map(f => f.option), ...child!.named ? ['.name'] : []] : iface;
 	for (const r of formValuesIn(a.call.params)) {
-		if ('row' in r && !rowOptions.includes(r.row)) throw new DefError(`actions.${id}.call.params: no “${r.row}” in the row${r.row === '.name' ? ' (its rows have no names)' : ''}`);
-		if ('parent' in r && (on !== 'children' || !iface.includes(r.parent))) throw new DefError(`actions.${id}.call.params: no “${r.parent}” in the row's parent`);
+		if ('row' in r && !rowOptions.includes(r.row)) throw new DefError(t('sewr.core.proto-slot.not_in_the_row', '{name, select, yes {{at}: no “{field}” in the row (its rows have no names)} other {{at}: no “{field}” in the row}}', { at: `actions.${id}.call.params`, field: r.row, name: r.row === '.name' ? 'yes' : 'no' }));
+		if ('parent' in r && (on !== 'children' || !iface.includes(r.parent))) throw new DefError(t('sewr.core.check.not_in_row_parent', '{at}: no “{field}” in the row\'s parent', { at: `actions.${id}.call.params`, field: r.parent }));
 	}
 	for (const f of a.fields ?? []) if (f.default && typeof f.default === 'object' && !Array.isArray(f.default) && 'row' in f.default) {
 		const opt = f.default.row;
 		const field = (on === 'children' ? child!.given : mine).find(x => x.option === opt && x.type !== 'computed');
-		if (!field && !(on !== 'children' && PROTO_SLOT_OPTIONS.includes(opt))) throw new DefError(`actions.${id}.fields: ${f.name}'s default: no “${opt}” in the row`);
+		if (!field && !(on !== 'children' && PROTO_SLOT_OPTIONS.includes(opt))) throw new DefError(t('sewr.core.proto-slot.default_not_in_the_row', '{at}: {field}\'s default: no “{option}” in the row', { at: `actions.${id}.fields`, field: f.name, option: opt }));
 		// never a secret's value in a panel
-		if (field?.secret) throw new DefError(`actions.${id}.fields: ${f.name}'s default is a secret field's`);
+		if (field?.secret) throw new DefError(t('sewr.core.proto-slot.default_is_secret', '{at}: {field}\'s default is a secret field\'s', { at: `actions.${id}.fields`, field: f.name }));
 	}
 	u.actions.add(id);
 	return { ...button, on };
@@ -257,7 +257,7 @@ function checkProtocol(o: Record<string, unknown>, at: string, d: SlotContext): 
 	const status = p.status && isObj(o.status) ? [String(o.status.source)] : [];
 	// it isn't rows, and only the poll of the screen's live state makes it
 	for (const r of p.rowActions ?? []) for (const s of [...r.button.needs, ...r.button.busyWhile ? [r.button.busyWhile.source] : []])
-		if (status.includes(s)) throw new DefError(`actions.${r.id}: ${s} is the protocol's status: a button's needs and busyWhile take a source of rows`);
+		if (status.includes(s)) throw new DefError(t('sewr.core.proto-slot.status_not_rows', '{at}: {source} is the protocol\'s status: a button\'s needs and busyWhile take a source of rows', { at: `actions.${r.id}`, source: s }));
 	const loaded = loadedSources(u, d.shared, status);
 	if (loaded.size) p.sources = loaded;
 	for (const [id, s] of loaded) inputInProtocol(s, `${at}: ${id}`);

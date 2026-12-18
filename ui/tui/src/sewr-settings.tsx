@@ -24,7 +24,7 @@ import { type Entry, type ItemCtx, ItemsView } from './items.tsx';
 import { asAction, keyHint, moveHint, useKeys, usePageInput } from './keys.ts';
 import type { ViewProps } from './parts.tsx';
 import { defaultSettingsFile } from './settings.ts';
-import { t } from '@sewr/core';
+import { aside, t } from '@sewr/core';
 
 const useDrift = driftHook(base);
 const W = NOTICE_SETTING_WORDS;
@@ -173,7 +173,7 @@ export function SewrSettingsView(props: ViewProps) {
 	else if (tab === 'text') entries.splice(routerFrom), entries.splice(0, textFrom);
 	else entries.splice(textFrom);
 	if (line) entries.unshift({ key: 'tabs', node: () => line });
-	entries.push({ key: 'tui', note: { text: t('sewr.tui.sewr-settings.this_terminal_s_own_settings', 'This terminal\'s own settings are in {file}.', { file: defaultSettingsFile(process.env) }), dim: true } });
+	entries.push({ key: 'tui', note: { text: aside('explain', t('sewr.tui.sewr-settings.explain.this_terminal_s_own_settings', 'This terminal\'s own settings are in {file}.', { file: defaultSettingsFile(process.env) })), dim: true } });
 
 	// the keys line: what Enter does where the cursor is (a kind: turns it
 	// on or off; a button: its label, without the … of one that asks)

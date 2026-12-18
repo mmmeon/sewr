@@ -9,7 +9,7 @@ import { deviceColumns, type DeviceRow, GRAPHS_POLL_MS, graphsHistory, graphsNot
 import { useEffect, useState } from 'preact/hooks';
 import { LineChart } from '../chart.tsx';
 import { hashParts, type ScreenProps } from '../pages.ts';
-import { Footer, Heads, LoadError, Loading, None } from '../parts.tsx';
+import { Footer, Heads, LoadError, None, Pending, TableFrame } from '../parts.tsx';
 import { usePoll } from '../hooks.ts';
 
 export default function GraphsScreen({ ubus, onExpired }: ScreenProps) {
@@ -22,7 +22,10 @@ export default function GraphsScreen({ ubus, onExpired }: ScreenProps) {
 	// the interfaces each device carries (lan → br-lan), once: names for the list
 	useEffect(() => void loadDeviceNames(ubus).then(setNames), [ubus]);
 
-	if (!data) return <main class="page"><LoadError error={error} />{!error && <Loading />}</main>;
+	if (!data) return <main class="page"><LoadError error={error} />{!error && <>
+		<Pending title={t('sewr.web.screens.graphs.live_graphs', 'Live graphs')} />
+		<Pending title={t('sewr.core.common.all_devices', 'All devices')}><TableFrame columns={deviceColumns} /></Pending>
+	</>}</main>;
 
 	// each sample into the window as it's drawn (the same one again adds nothing)
 	history.add(data);

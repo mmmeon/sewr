@@ -271,12 +271,17 @@ function nft(done, warned, kept) {
 // enabled, text, path } (see the top), false if an argument is wrong, {
 // refused } for a line the router doesn't take
 const word = (v, re) => v == null || v == '' || (type(v) == 'string' && match(v, re) != null);
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const SECTION_NAME = /^[A-Za-z0-9_]{1,64}$/;
+const POSITION = /^[a-z]{1,16}-[a-z]{1,16}$/;
+const CHAIN_NAME = /^[a-zA-Z_.][a-zA-Z0-9\/_.-]{0,63}$/;
 function edited(a) {
 	const ok = text_ok(a.text);
 	if (ok !== true)
 		return ok;
-	if (!match(a.type ?? '', /^(nftables|script)$/) || !word(a.section, /^[A-Za-z0-9_]{1,64}$/) || !word(a.position, /^[a-z]{1,16}-[a-z]{1,16}$/)
-		|| !word(a.chain, /^[a-zA-Z_.][a-zA-Z0-9\/_.-]{0,63}$/) || !word(a.enabled, /^[01]$/))
+	if (!match(a.type ?? '', /^(nftables|script)$/) || !word(a.section, SECTION_NAME) || !word(a.position, POSITION)
+		|| !word(a.chain, CHAIN_NAME) || !word(a.enabled, /^[01]$/))
 		return false;
 	const out = { path: EDITED_TEXT, text: common.as_written(a.text) };
 	for (let k in [ 'section', 'type', 'position', 'chain', 'enabled' ])

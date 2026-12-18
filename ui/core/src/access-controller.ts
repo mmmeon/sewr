@@ -2,10 +2,12 @@
 // asks for every page at once itself): a controller and its hook. A module
 // of its own so it loads with those pages, not with the shell.
 
-import { type AccessCheck, allowed, backoffDelay, type BackoffOptions, checkAccess, isSessionGone, Store, type Ubus, UbusError } from './client.ts';
+import { type AccessCheck, accessKey, allowed, askOpen, backoffDelay, type BackoffOptions, checkAccess, isSessionGone, Store, type Ubus, UbusError } from './client.ts';
 import type { ReachableSource } from './controllers.ts';
 import type { BaseHooks } from './hooks.ts';
 import { errorText } from './errors.ts';
+import { cached, type CacheSlot, keep } from './page-cache.ts';
+import { keepAcl, keptAnswers } from './session-acl.ts';
 
 export type AccessErrorKind = 'unreachable' | 'expired' | 'failed';
 
@@ -44,11 +46,32 @@ export class AccessController extends Store<AccessState> {
 	#timer?: ReturnType<typeof setTimeout>;
 	#off?: () => void;
 
+	// a session's answers don't change: a page opened again this session
+	// starts from those it had (page-cache.ts), so it lays out and shows its
+	// own kept data at once; asked again all the same, the same answers
+	// leave the state as it is (no second load of what they allow)
+	#slot: CacheSlot;
+	// the answers of the session's whole ACL, where startup (or another
+	// controller) has it (session-acl.ts): all of them, and rpcd isn't
+	// asked; some, and it's asked only the rest
+	#fromAcl?: Map<string, boolean>;
+
 	constructor(ubus: Ubus, checks: AccessCheck[], opts: AccessOptions) {
-		super({});
+		const slot = { session: ubus, key: `access:${[...new Set(checks.map(accessKey))].sort().join()}` };
+		const fromAcl = keptAnswers(ubus, checks);
+		const settled = fromAcl && checks.every(c => fromAcl.has(accessKey(c)));
+		super({ answers: cached<Map<string, boolean>>(slot) ?? (settled ? fromAcl : undefined) });
 		this.#ubus = ubus;
 		this.#checks = checks;
 		this.#opts = opts;
+		this.#slot = slot;
+		this.#fromAcl = fromAcl;
+	}
+
+	// the kept ACL answers every check: nothing to ask
+	get #settled(): boolean {
+		const a = this.#fromAcl;
+		return !!a && this.#checks.every(c => a.has(accessKey(c)));
 	}
 
 	// rpcd has answered
@@ -68,6 +91,7 @@ export class AccessController extends Store<AccessState> {
 		if (this.#live) return;
 		this.#live = true;
 		this.#tries = 0;
+		if (this.#settled) return;
 		void this.#ask(++this.#gen);
 		this.#off = this.#opts.reachable?.subscribe(({ reachable }) => {
 			if (reachable && this.state.error?.kind === 'expired') void this.#ask(++this.#gen);
@@ -86,8 +110,16 @@ export class AccessController extends Store<AccessState> {
 		const current = () => this.#live && gen === this.#gen;
 		clearTimeout(this.#timer); // defensive: only the last ask sets a retry, so none should be waiting
 		try {
-			const answers = await checkAccess(this.#ubus, this.#checks);
-			if (current()) this.setState({ answers });
+			const sid = this.#ubus.sid;
+			const answers = this.#fromAcl
+				? await askOpen(this.#ubus, this.#checks, this.#fromAcl)
+				: await checkAccess(this.#ubus, this.#checks, keepAcl(this.#ubus));
+			if (!current()) return;
+			keep(this.#slot, sid, answers);
+			const had = this.state.answers;
+			const same = had && had.size === answers.size && [...answers].every(([k, v]) => had.get(k) === v);
+			if (same && !this.state.error) return;
+			this.setState({ answers: same ? had : answers });
 		} catch (e) {
 			if (!current()) return;
 			const message = errorText(e);
@@ -97,9 +129,11 @@ export class AccessController extends Store<AccessState> {
 			}
 			const kind = e instanceof UbusError && e.unreachable ? 'unreachable' : 'failed';
 			const { retry } = this.#opts;
-			if (!retry) return this.setState({ answers: new Map(), error: { kind, message } });
+			// (the session's kept answers stay: they don't change)
+			const had = this.state.answers;
+			if (!retry) return this.setState({ answers: had ?? new Map(), error: { kind, message } });
 			const retryMs = backoffDelay(this.#tries++, retry);
-			this.setState({ error: { kind, message, retryMs } });
+			this.setState({ answers: had, error: { kind, message, retryMs } });
 			this.#timer = setTimeout(() => void this.#ask(gen), retryMs);
 		}
 	}

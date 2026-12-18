@@ -9,7 +9,7 @@ client/  @sewr/client: ubus client, sessions, UCI staging, apply/rollback, uploa
          jobs, typed calls from ../api/ubus (no deps; for other clients too)
 core/    loaders, forms, controllers, view models, sewr's words (no deps but client/)
 web/     Preact single-page app → ../packages/sewr-web/htdocs/ui (the sewr-web OpenWrt package)
-tui/     Ink terminal client, bundled to tui/dist/sewr.mjs (npm `sewr`; tui/sea.ts: executables)
+tui/     Ink terminal client, bundled to tui/dist/sewr.mjs (npm `@sewr/tui`; tui/sea.ts: executables)
 e2e/     browser smoke test and the client's end-to-end check
 ```
 
@@ -89,9 +89,107 @@ holds the two the same, and the results, in English and another language.
 `core/test/startup.test.ts` pins the startup requests, and those right
 after sign-in: a load two parts ask for at once is shared while under
 way (`core/src/shared-load.ts`: Health's count, the lists' upgrades;
-nothing kept after it), and the calls the shell makes in the same tick
-go in one request (`core/src/batch-soon.ts`: the session's job, the
-login's preferences, `sewr notices`; each call's failure its caller's).
+nothing kept after it), and the calls made in the same moment go in one
+request (the client's `merge`, `client/src/ubus.ts`, on in both clients:
+the session's job, the login's preferences, `sewr notices`, a page's
+loads; each call's failure its caller's). uhttpd before 2026-08 (OpenWrt
+25.12 and older) leaves Nagle on, so every reply on a reused connection
+ends about 40 ms late (the client's delayed ACK), and a browser opens six
+connections to it at most: one request is one such wait. A call that
+takes long on the router (`rc list`) or an action goes alone (core's
+`apartCall`, `core/src/load.ts`), since uhttpd runs a batch's calls one
+after the other.
+A page opened again this session starts from its last data
+(`core/src/page-cache.ts`: in memory only, one session's, by the
+session's id and a key per loader; cleared on sign-out, expiry and a new
+sign-in). A poll or load is kept when its page names it
+(`usePoll`'s and `useLoad`'s `cache`, `{ session: ubus, key }`: the
+Overview, Wireless clients, Routing, Startup; Health's check, by its
+controller, its services' read taking 5 s more where one is down, and
+no fix staged from the copy), a settings form always
+(`settingsFormHook`, by its definition, or `cacheKey` for one made anew:
+Wireless, Interfaces); a loader without a key isn't kept. The copy is
+`stale` until the page's own first load answers: the web marks the page
+or form `aria-busy` (dimmed), the terminal says it's loading; a poll's
+`prev` is never the copy (rates, the tiles' and the signal chart's
+samples wait for the poll's own), and a stale form takes no edits
+(`settling`; FormState refuses them, and Save). A page's access answers
+are kept the same way (`AccessController`, by its checks), so a revisit
+isn't held behind its access check; asked again, the same answers change
+nothing.
+A page is laid out before its replies, not a whole-page "Loading…": a
+screen draws its cards' headings at once, each `Pending`
+(`web/src/parts.tsx`: `aria-busy`, "Loading…", a table's head as
+`TableFrame` where it has one) or a `Card` of core's `PENDING` section
+(`core/src/load.ts`), filled in place as its reply comes; a settings
+form its sections' cards (`settings.tsx`); a page whose code, data or
+access is on its way and has no layout of its own yet, `PagePending`,
+its first card headed by the page's title (core's catalogue). The
+terminal the same: `tui/src/parts.tsx`' `Pending` (the sections'
+headings, each loading: Overview, Wireless clients, Routing) and a
+form's sections' headings, its page's own lines and keys working
+meanwhile; a list page keeps its "Loading…".
+In the web those stages are seldom seen: a page opened while another
+shows is drawn hidden, the other kept up (the menu's mark already on
+the new one, a line at the window's top after 0.12 s), and shown in one
+step once it's ready, or after 0.3 s as it is (`web/src/held-page.tsx`,
+in the shell; what decides, `held-watch.ts`, loaded after the first
+page). Ready: no card loading (a `.card` `aria-busy`, or a "Loading…"
+marked `data-loading`: `Loading`, a block's; a page busy over its kept
+copy has its data) and, if the page was left before in this tab, each
+of its blocks then (a `.page`'s children: a card by its heading, a
+note) there again, so one that only shows once a reply says so (the
+Interfaces page's notes of what packages add) is waited for too
+(`sewr-layout` in sessionStorage: a page's height, its cards' by
+heading, its blocks; the last 40 pages). Shown before it's ready, the
+page keeps those heights, its own and each loading card's, until it is,
+so nothing under a card moves when its reply comes. "Loading…" shows
+only after 0.3 s (`base.css`; at once on a page shown after its wait).
+A search result's setting isn't held for: its page shows at once, to be
+scrolled to. A screen's own loading text is `Loading` or carries
+`data-loading`, or the page counts as ready without it.
+The terminal does the same (`tui/src/held.tsx`): the next page drawn
+out of sight (`display` none) and without keys, the last one kept up
+(its keys none meanwhile either) until the next has no "Loading…" for
+40 ms, or 0.3 s has gone by; no memory of a page's parts. Its
+"Loading…" is `Loading`, which counts itself (a note whose text is
+`LOADING()` is drawn as one: `noteLines`; one over a kept copy is
+`stale` and doesn't count), a blank line for its first 0.3 s. The
+tests set both waits to 0 (`tui/test/register.ts`; `held.test.tsx`
+sets its own).
+Before the app's script runs, the page is its layout, not a blank page:
+the build writes the shell's frame and the sign-in page's into
+`index.html` as templates (core's `shell-boot.ts`, `vite.config.ts`),
+and an inline script after them, run once the stylesheets are in, puts
+one in `#app`, `aria-busy` until the app has rendered. With a stored
+session the shell's: the menu as the shell last listed it (`sewr.menu`:
+the session's id, the groups' keys and titles, the pages' paths and
+titles; written once the session's and the packages' pages are known,
+gone at sign-out and expiry), the current page marked and its title on
+`PagePending`'s card (a page not in it: no title), the search and menu
+as the theme's switches say, `data-nav` measured as `nav-mode.ts` does;
+else the sign-in page. Its words are the app's first render's English,
+the menu's as listed. The app's first render is the same markup (the
+shell shows the kept menu until its own is complete), so `render` takes
+it over element for element: it reads the elements' attributes and makes
+them the app's, which `hydrate` doesn't; `data-nav` it drops is set again
+before the frame paints. Focus stays put (a skip link used before the
+script keeps `main` focused). The script is inline, so not in
+`FIRST_LOAD_JS_BUDGET`: some 2.7 kB of `index.html`'s 6.9 kB.
+`core/test/shell-boot.test.ts`, and the e2e smoke: the sign-in page and
+a deep page reloaded, no element of the frame replaced.
+A page's code loads before it's opened: one `pointerover` and `focusin`
+listener on the shell's layout (the nav's links, the search's results,
+the dialog's too: `data-path`) starts the page's import, once
+(core's `preload.ts`), only for a page `canRead` allows. Each screen's
+import is a `retryable` (`pages.ts`, plugin pages' in `extensions.ts`),
+so the navigation takes the one under way or done, and a preload that
+failed shows nothing: the next hover or the opening asks again, under
+another address, and reports as ever (`onChunkError`). A touch's pointer
+doesn't preload (`pointerType`): its pointerover comes with the click,
+so it would start the same load for nothing, and a delay a click
+cancels would just be the click's. `core/test/preload.test.ts`; first
+load +478 bytes.
 
 ### Settings, staging and applying
 
@@ -509,7 +607,7 @@ another feed is built the same way
   package table's `tr` `bad`, `warn`: its row's state),
   `data-phase`, `data-label`, `data-removed`, `data-own`,
   `data-disabled`, `data-kind` (the search's groups and options), `data-place` (the search in the menu, the notices in their corner), `data-current` (the menu's group of the current page), `data-below` (on a package table's `tr` under a row, that row's confirmation and what its buttons say (reasons, busy, result): a theme's row hover covers both), `aria-current`, `aria-expanded`, `aria-selected`,
-  `aria-invalid`, `aria-busy` (the sign-in button while signing in), `aria-disabled` (the bar's Apply while an outside tool's rollback blocks it: it keeps focus, does nothing). On
+  `aria-invalid`, `aria-busy` (the sign-in button while signing in; `main.page` or `form.settings` showing this session's copy of its data, dimmed; a `.card` laid out before its reply), `aria-disabled` (the bar's Apply while an outside tool's rollback blocks it: it keeps focus, does nothing). On
   `<html>`: `data-darkmode` (`true`/`false`) and `data-theme` (unset for
   auto).
 - **Variables.** Set (on `:root`: base works out its steps, `--flow`,

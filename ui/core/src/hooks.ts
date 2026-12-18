@@ -10,6 +10,7 @@
 
 import { Confirm, Countdown, LoadController, type PollState, PollController, type ReachableSource, secondsLeft, type Visibility } from './controllers.ts';
 import { type Loader, type Readable } from './client.ts';
+import type { CacheSlot } from './page-cache.ts';
 
 // what's used of Preact's or React's hooks (method syntax: their own
 // signatures are wider, which method parameters allow)
@@ -79,10 +80,11 @@ export function bindHooks(h: HooksApi) {
 
 // A page's loader, polled (PollController): now, then every intervalMs
 // while visible and the router answers; a new loader (deps changed) starts
-// over. refresh() loads now.
+// over. refresh() loads now. cache: where its data is kept this session,
+// to start from on the next visit (stale until this poll answers).
 export function pollHook({ useLatest, useController, useStore }: BaseHooks) {
 	return function usePoll<T>(create: () => Loader<T>, deps: readonly unknown[], onExpired: () => void, intervalMs: number,
-		env: { visibility?: Visibility; reachable?: ReachableSource } = {}): PollState<T> & { refresh: () => void } {
+		env: { visibility?: Visibility; reachable?: ReachableSource; cache?: CacheSlot } = {}): PollState<T> & { refresh: () => void } {
 		const expired = useLatest(onExpired);
 		const c = useController(() => new PollController(create(), intervalMs, { ...env, expired: () => expired.current() }),
 			[...deps, intervalMs, env.visibility, env.reachable]);
@@ -93,9 +95,10 @@ export function pollHook({ useLatest, useController, useStore }: BaseHooks) {
 // load() now and whenever run or a dep changes (while run is true; pass
 // the ubus client among deps), and on reload(); error: what failed, as
 // describe() says it. data stays as last loaded while a reload fails.
+// cache: as usePoll's (for a load that runs on opening).
 export function loadHook({ useController, useEffect, useStore }: BaseHooks) {
-	return function useLoad<T>(load: () => Promise<T>, describe: (e: unknown) => string, onExpired: () => void, run: boolean, deps: readonly unknown[]) {
-		const c = useController(() => new LoadController(load, { describe, expired: onExpired }), []);
+	return function useLoad<T>(load: () => Promise<T>, describe: (e: unknown) => string, onExpired: () => void, run: boolean, deps: readonly unknown[], cache?: CacheSlot) {
+		const c = useController(() => new LoadController(load, { describe, expired: onExpired }, cache), []);
 		c.load = load;
 		c.opts = { describe, expired: onExpired };
 		useEffect(() => {

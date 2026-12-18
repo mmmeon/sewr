@@ -4,7 +4,7 @@
 // until rpcd answers.
 
 import {
-	accessHook, type AccessCheck, bindHooks, confirmHook, countdownHook, elapsedHook, formReportsHook, loadHook, type Loader, pollHook, type ReachableSource, restartActionHook, restartHook,
+	accessHook, type AccessCheck, bindHooks, type CacheSlot, confirmHook, countdownHook, elapsedHook, formReportsHook, loadHook, type Loader, pollHook, type ReachableSource, restartActionHook, restartHook,
 	ROUTER_BACKOFF, settingsFormHook, type Ubus,
 } from '@sewr/core';
 import * as React from 'react';
@@ -25,8 +25,8 @@ const access = accessHook(base);
 // the shell's: whether polls may run (the router answers, the session is signed in)
 export const Live = React.createContext<ReachableSource | undefined>(undefined);
 
-export function usePoll<T>(create: () => Loader<T>, deps: unknown[], onExpired: () => void, intervalMs: number) {
-	return poll(create, deps, onExpired, intervalMs, { reachable: React.useContext(Live) });
+export function usePoll<T>(create: () => Loader<T>, deps: unknown[], onExpired: () => void, intervalMs: number, cache?: CacheSlot) {
+	return poll(create, deps, onExpired, intervalMs, { reachable: React.useContext(Live), cache });
 }
 
 // Something a page started that quitting would cut short (an upload, a
@@ -71,10 +71,11 @@ export function useReloadWhenLive(needed: () => boolean, reload: () => void) {
 
 // A page's load (core's LoadController) on opening (run: once it may),
 // and again when it was cut short (useReloadWhenLive; one still running
-// then: once more if it ends without data, LoadController.again).
-export function usePageLoad<T>(load: () => Promise<T>, describe: (e: unknown) => string, onExpired: () => void, deps: unknown[], run = true) {
-	const r = useLoad(load, describe, onExpired, run, deps);
-	useReloadWhenLive(() => run && r.data === undefined && !r.error, r.again);
+// then: once more if it ends without data, LoadController.again; data
+// from the cache, stale, counts as none).
+export function usePageLoad<T>(load: () => Promise<T>, describe: (e: unknown) => string, onExpired: () => void, deps: unknown[], run = true, cache?: CacheSlot) {
+	const r = useLoad(load, describe, onExpired, run, deps, cache);
+	useReloadWhenLive(() => run && (r.data === undefined || !!r.stale) && !r.error, r.again);
 	return r;
 }
 

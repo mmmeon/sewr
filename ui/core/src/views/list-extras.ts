@@ -28,6 +28,7 @@ import { cellText, sourceErrorText } from './plugin-page.ts';
 import { sourceKey } from './slot-key.ts';
 import { SlotSources, type SlotSourceState, type Wanted } from './slot-sources.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 // columns a list takes from packages: more wouldn't fit a phone or a terminal
 export const LIST_COLUMNS = 4;
@@ -157,7 +158,7 @@ export class ListExtras extends SlotSources<State> {
 		const over = columns.slice(LIST_COLUMNS);
 		await this.give(wanted, {
 			columns: shown, actions,
-			notes: [...cols.notes, ...acts.notes, ...over.map(c => t('sewr.core.views.list-extras.a_column_from_isn_t', 'A column from {file} isn\'t shown: a list takes {list_columns} from packages.', { file: c.file, list_columns: LIST_COLUMNS }))],
+			notes: [...cols.notes, ...acts.notes, ...over.map(c => protect('state', t('sewr.core.views.list-extras.a_column_from_isn_t', 'A column from {file} isn\'t shown: a list takes {list_columns} from packages.', { file: c.file, list_columns: LIST_COLUMNS })))],
 		});
 	}
 

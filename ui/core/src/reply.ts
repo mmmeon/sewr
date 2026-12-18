@@ -12,6 +12,7 @@ import { int32, INT32_TEXT, isObj, NOT_PLAIN, own, plainLine, shownChars, shownL
 import type { Action } from './plugin-page.ts';
 import { fromBase64 } from './sha256.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 type Json = any;
 export const LIST_MAX = 64;      // entries of a list a reply fills
@@ -25,7 +26,7 @@ export { CALL_MAX };
 export const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
 // what's said of a text or a file that holds a key
-export const SHOW_SECRET_NOTE = () => t('sewr.core.reply.show_secret_note', 'This holds a private key: whoever has it (the text, the file or a photo of the code) can use it.');
+export const SHOW_SECRET_NOTE = () => protect('warning', t('sewr.core.reply.show_secret_note', 'This holds a private key: whoever has it (the text, the file or a photo of the code) can use it.'));
 
 // --- the call
 
@@ -72,7 +73,7 @@ export function notSent(spec: { types?: ParamTypes }, c: { params?: Record<strin
 		// (left out: a panel's optional field left empty)
 		if (typeof v === 'number' || (c.params && !(k in c.params))) continue;
 		const tv = Array.isArray(v) ? v.join(' ') : String(v ?? '');
-		return t('sewr.core.reply.isn_t_not_sent', '{option} “{given}” isn\'t {int32_text}: not sent', { option: k, given: tv.length > 40 ? `${tv.slice(0, 40)}…` : tv, int32_text: INT32_TEXT() });
+		return protect('error', t('sewr.core.reply.isn_t_not_sent', '{option} “{given}” isn\'t {int32_text}: not sent', { option: k, given: tv.length > 40 ? `${tv.slice(0, 40)}…` : tv, int32_text: INT32_TEXT() }));
 	}
 	return undefined;
 }
@@ -109,7 +110,7 @@ export function panelText(s: string): { value: string } | { error: string } {
 	return { value };
 }
 
-export const NOT_UTF8 = () => t('sewr.core.reply.not_utf8', 'Not plain text (it isn\'t UTF-8)');
+export const NOT_UTF8 = () => protect('error', t('sewr.core.reply.not_utf8', 'Not plain text (it isn\'t UTF-8)'));
 
 // A local file's bytes as a textarea takes them, in either client; as
 // bytes, its base64.
@@ -146,7 +147,7 @@ export function messages(v: unknown, max = 300): string[] {
 // busy in words, another code as it is; undefined for any other reply
 export const refusalText = (r: Json): string | undefined => {
 	const no = refusal(r);
-	return no === undefined ? undefined : no === 'busy' ? ACTION_BUSY() : t('sewr.core.common.router_refused_code', 'The router refused it ({code})', { code: shownLine(no) ? no.slice(0, 40) : '?' });
+	return no === undefined ? undefined : no === 'busy' ? ACTION_BUSY_REFUSED() : t('sewr.core.common.router_refused_code', 'The router refused it ({code})', { code: shownLine(no) ? no.slice(0, 40) : '?' });
 };
 
 // a reply's error: its messages, or its refusal (then nothing else of it
@@ -172,7 +173,7 @@ function rowValues(v: unknown, fields: Field[], at: string): { values: Record<st
 		const value: UciValue | undefined = typeof x === 'string' ? x
 			: Array.isArray(x) && x.length <= LIST_MAX && x.every(y => typeof y === 'string') ? x as string[] : undefined;
 		if (value === undefined) return { error: t('sewr.core.reply.not_a_text_or_a', '{at}: {label}: not a text or a list of at most {list_max}', { at, label: f.label, list_max: LIST_MAX }) };
-		if (Array.isArray(value) !== (f.type === 'list')) return { error: `${at}: ${f.label}: ${f.type === 'list' ? t('sewr.core.reply.not_a_list', 'not a list') : 'a list'}` };
+		if (Array.isArray(value) !== (f.type === 'list')) return { error: f.type === 'list' ? t('sewr.core.reply.field_not_a_list', '{at}: {label}: not a list', { at, label: f.label }) : t('sewr.core.reply.field_a_list', '{at}: {label}: a list', { at, label: f.label }) };
 		if ((Array.isArray(value) ? value : [value]).some(y => !(f.type === 'textarea' ? shownChars(y) : shownLine(y)))) return { error: t('sewr.core.reply.not_plain_text', '{at}: {label}: not plain text', { at, label: f.label }) };
 		const bad = validateField({ ...f, choices: Array.isArray(f.choices) ? f.choices : undefined, suggestions: undefined }, value);
 		if (bad) return { error: `${at}: ${f.label}: ${bad}` };
@@ -265,13 +266,15 @@ export const filledText = (f: Pick<Field, 'label' | 'secret' | 'type'>, v: UciVa
 
 // --- a button
 
-export const ACTION_BUSY = () => t('sewr.core.reply.action_busy', 'Busy: try again when it has finished.');
-export const NOT_NOW = () => t('sewr.core.reply.not_now', 'Not available now');
+export const ACTION_BUSY = () => protect('state', t('sewr.core.reply.action_busy', 'Busy: try again when it has finished.'));
+// the same, as an app plugin's refusal
+export const ACTION_BUSY_REFUSED = () => protect('error', t('sewr.core.reply.action_busy_refused', 'Busy: try again when it has finished.'));
+export const NOT_NOW = () => protect('state', t('sewr.core.reply.not_now', 'Not available now'));
 
 // why a button can't be pressed now, as actionState says
 // (upload: it takes the upload's id, and there's none checked; unmet:
 // what it needs besides isn't there either)
-export const UPLOAD_FIRST = () => t('sewr.core.reply.upload_first', 'Upload a file and let the router check it first.');
+export const UPLOAD_FIRST = () => protect('state', t('sewr.core.reply.upload_first', 'Upload a file and let the router check it first.'));
 export const buttonOff = (a: Pick<Action, 'unavailable'>, st: { missing: boolean; busy: boolean; upload?: boolean; unmet?: boolean }) =>
 	(st.upload && !st.unmet ? UPLOAD_FIRST() : st.missing ? a.unavailable ?? NOT_NOW() : st.busy ? ACTION_BUSY() : undefined);
 
@@ -302,7 +305,7 @@ export function actionState(a: Pick<Action, 'needs' | 'busyWhile'>, rows: (sourc
 // and a file's save read them.
 export function execOutcome(a: Pick<Action, 'done' | 'exit'>, reply: Json): { ok: boolean; message?: string } {
 	if (isObj(reply) && own(reply, 'error')) {
-		const said = messages(reply.error).join('\n') || t('sewr.core.common.failed', 'Failed');
+		const said = messages(reply.error).join('\n') || protect('error', t('sewr.core.common.failed', 'Failed'));
 		// (a plugin's detail, when it is one plain line: "failed: kill: (1503) - No such process")
 		const detail = typeof reply.detail === 'string' && reply.detail.trim() && shownLine(reply.detail) ? reply.detail.slice(0, 200) : undefined;
 		return { ok: false, message: detail ? `${said}: ${detail}` : said };
@@ -314,4 +317,17 @@ export function execOutcome(a: Pick<Action, 'done' | 'exit'>, reply: Json): { ok
 	const line = typeof reply.stderr === 'string' ? reply.stderr.trim().split('\n')[0].slice(0, 200) : '';
 	const err = shownLine(line) ? line : NOT_PLAIN();
 	return { ok: false, message: known ?? (err ? t('sewr.core.reply.failed_exit_status_error', 'Failed (exit status {code}): {error}', { code: reply.code, error: err }) : t('sewr.core.reply.failed_exit_status', 'Failed (exit status {code})', { code: reply.code })) };
+}
+
+// A text that may be a fragment ("Optional", a package definition's help
+// written without a full stop), closed as a sentence so sentences() can
+// put another after it: a text that already ends a sentence (. ! ?, an
+// ellipsis or CJK full stop, perhaps before a closing quote or bracket)
+// is as it was. Escaped, as the terminal has a stand-in for each
+// character core's source says (tui/test/glyphs.test.tsx).
+// Here, beside the panels' texts, as reply.ts is outside the web's first
+// load and both its users import it already.
+export function closed(text: string): string {
+	if (!text || /[.!?\u2026\u3002\uff01\uff1f]["'\u201d\u2019)\]]*$/u.test(text.trim())) return text;
+	return t('sewr.core.common.closed_sentence', '{text}.', { text: text.trim() });
 }

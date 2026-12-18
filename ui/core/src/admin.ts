@@ -14,9 +14,10 @@ import { demoText, errorText } from './errors.ts';
 import { isIPv4, isIPv6 } from './ip.ts';
 import { fromBase64, sshFingerprint } from './sha256.ts';
 import { type AuthorizedKey, keyBlob, keyLines, type PublicKey, sshString } from './ssh-keys.ts';
-import { perLocale, t } from './i18n.ts';
-import { aside } from './locale.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
+import { aside, protect } from './locale.ts';
 import { sentences } from './sentences.ts';
+import { shared } from './shared-load.ts';
 
 // the calls each part of the page makes (the sewr-admin ACL group;
 // listing keys is a read, the rest writes)
@@ -116,8 +117,10 @@ export const userChangeable = (u: SystemUser) => u.kind === 'user' && !u.twice;
 const USER_STATES = new Set(['set', 'locked', 'none', 'empty']);
 const USER_KINDS = new Set(['user', 'root', 'system']);
 
+// (the users list and the web server's sign-in ask at once as the page
+// opens: one call for both)
 export async function loadUsers(ubus: Ubus): Promise<SystemUser[]> {
-	const r = await ubus.call<{ users?: any[] }>('sewr-system', 'users');
+	const r = await shared(ubus, 'sewr-system users', () => ubus.call<{ users?: any[] }>('sewr-system', 'users'));
 	return (Array.isArray(r?.users) ? r.users : []).filter(u => typeof u?.name === 'string' && typeof u.uid === 'number' && USER_STATES.has(u.password) && USER_KINDS.has(u.kind))
 		.map(u => ({
 			name: u.name, uid: u.uid, gid: typeof u.gid === 'number' ? u.gid : 0, home: typeof u.home === 'string' ? u.home : '', shell: typeof u.shell === 'string' ? u.shell : '',
@@ -259,8 +262,13 @@ function serverRefusal(no: string | undefined): AdminError | undefined {
 	return undefined;
 }
 
+// the plugin's reply for the server's file (the key list and the SSH
+// form's context ask at once as the page opens: one call for both)
+const keysReply = (ubus: Ubus, server: SshServer) =>
+	shared(ubus, `sewr-system keys ${server}`, () => ubus.call<{ keys?: any[]; other?: number; refused?: string }>('sewr-system', 'keys', serverArg(server)));
+
 export async function loadKeys(ubus: Ubus, server: SshServer = 'dropbear'): Promise<AuthorizedKeys> {
-	const r = await ubus.call<{ keys?: any[]; other?: number; refused?: string }>('sewr-system', 'keys', serverArg(server));
+	const r = await keysReply(ubus, server);
 	const no = serverRefusal(refusal(r));
 	if (no) throw no;
 	return parseKeys(r, server);
@@ -313,7 +321,7 @@ export async function removeKey(ubus: Ubus, key: string, server: SshServer = 'dr
 // --- a key's options (authorized_keys: command=, permitopen=, no-pty …)
 
 // the options dropbear takes without a value, with what each does
-export const KEY_FLAGS: [option: string, label: string][] = perLocale((): [option: string, label: string][] => ([
+export const KEY_FLAGS: [option: string, label: string][] = perLocaleList((): [option: string, label: string][] => ([
 	['restrict', t('sewr.core.admin.restrict_no_forwarding_of_any', 'Restrict: no forwarding of any kind, no terminal')],
 	['no-pty', t('sewr.core.admin.no_terminal_commands_only', 'No terminal (commands only)')],
 	['no-port-forwarding', t('sewr.core.admin.no_port_forwarding', 'No port forwarding')],
@@ -325,7 +333,7 @@ export const KEY_FLAGS: [option: string, label: string][] = perLocale((): [optio
 
 // OpenSSH's (sshd 10.2): dropbear's, its own, and what Restrict turns off
 // allowed again (each after restrict, as the page writes them)
-export const OPENSSH_FLAGS: [option: string, label: string][] = perLocale((): [option: string, label: string][] => ([
+export const OPENSSH_FLAGS: [option: string, label: string][] = perLocaleList((): [option: string, label: string][] => ([
 	...KEY_FLAGS.slice(0, 5),
 	['no-user-rc', t('sewr.core.admin.no_user_rc', 'Don\'t run ~/.ssh/rc at sign-in')],
 	['pty', t('sewr.core.admin.after_restrict_a_terminal', 'After Restrict: a terminal allowed')],
@@ -477,8 +485,8 @@ export function keyOptionsSummary(o: KeyOptions, server: SshServer = 'dropbear')
 		...(o.permitlisten?.length ? [t('sewr.core.admin.may_listen_only_on', 'may listen only on {ports}', { ports: o.permitlisten.join(', ') })] : []),
 		...(o.kept ?? []),
 		...o.unknown.map(u => (server === 'openssh'
-			? t('sewr.core.admin.sshd_doesn_t_take_it', '{option} (sshd doesn\'t take it: it refuses this key)', { option: u })
-			: t('sewr.core.admin.dropbear_doesn_t_take_it', '{option} (dropbear doesn\'t take it: it may refuse this key)', { option: u }))),
+			? protect('warning', t('sewr.core.admin.sshd_doesn_t_take_it', '{option} (sshd doesn\'t take it: it refuses this key)', { option: u }))
+			: protect('warning', t('sewr.core.admin.dropbear_doesn_t_take_it', '{option} (dropbear doesn\'t take it: it may refuse this key)', { option: u })))),
 	].join(' · ');
 }
 
@@ -530,7 +538,7 @@ export const sshSettings: FormDef<SshContext> = perLocale((): FormDef<SshContext
 	sections: [{
 		title: t('sewr.core.admin.ssh_servers', 'SSH servers'),
 		type: 'dropbear',
-		help: sentences(aside('explain', t('sewr.core.admin.explain.dropbear_the_ssh_server_each', 'Dropbear, the SSH server; each instance listens on a port of its own.')), t('sewr.core.admin.ssh_not_checked_by_rollback', 'sewr doesn\'t reach the router over SSH, so the rollback after applying only checks that sewr still works: try SSH yourself before it\'s too late to undo.')),
+		help: sentences(aside('explain', t('sewr.core.admin.explain.dropbear_the_ssh_server_each', 'Dropbear, the SSH server; each instance listens on a port of its own.')), protect('warning', t('sewr.core.admin.ssh_not_checked_by_rollback', 'sewr doesn\'t reach the router over SSH, so the rollback after applying only checks that sewr still works: try SSH yourself before it\'s too late to undo.'))),
 		empty: t('sewr.core.admin.no_ssh_server_is_set', 'No SSH server is set up (no dropbear section): nobody can sign in over SSH.'),
 		add: { label: t('sewr.core.admin.add_an_ssh_server', 'Add an SSH server'), values: { enable: '1' } },
 		remove: true,
@@ -546,7 +554,7 @@ export const sshSettings: FormDef<SshContext> = perLocale((): FormDef<SshContext
 			{ option: 'Port', label: t('sewr.core.common.port', 'Port'), type: 'text', validate: 'port', default: '22', placeholder: '22' },
 			{
 				option: 'Interface', label: t('sewr.core.common.interface', 'Interface'), type: 'select', default: '',
-				help: sentences(aside('explain', t('sewr.core.admin.explain.listens_on_interface', 'Listens on this interface\'s addresses (up to 10), found when the server starts.')), t('sewr.core.admin.interface_none_unreachable', 'If it has none then, SSH isn\'t reachable there.')),
+				help: sentences(aside('explain', t('sewr.core.admin.explain.listens_on_interface', 'Listens on this interface\'s addresses (up to 10), found when the server starts.')), protect('warning', t('sewr.core.admin.interface_none_unreachable', 'If it has none then, SSH isn\'t reachable there.'))),
 				choices: interfaceChoices(t('sewr.core.admin.every_interface', 'Every interface')),
 			},
 			{
@@ -556,7 +564,7 @@ export const sshSettings: FormDef<SshContext> = perLocale((): FormDef<SshContext
 			},
 			{ option: 'PasswordAuth', label: t('sewr.core.admin.allow_signing_in_with_a', 'Allow signing in with a password'), type: 'flag', default: '1' },
 			{ option: 'RootPasswordAuth', label: t('sewr.core.admin.allow_root_to_sign_in', 'Allow root to sign in with a password'), type: 'flag', default: '1', depends: { PasswordAuth: '1' } },
-			{ option: 'RootLogin', label: t('sewr.core.admin.allow_root_to_sign', 'Allow root to sign in at all'), type: 'flag', default: '1', help: aside('explain', t('sewr.core.admin.explain.off_root_can_t_sign', 'Off: root can\'t sign in over SSH, with a key or a password')) },
+			{ option: 'RootLogin', label: t('sewr.core.admin.allow_root_to_sign', 'Allow root to sign in at all'), type: 'flag', default: '1', help: protect('warning', t('sewr.core.admin.root_login_off', 'Off: root can\'t sign in over SSH, with a key or a password')) },
 			{ option: 'GatewayPorts', label: t('sewr.core.admin.gateway_ports', 'Gateway ports'), type: 'flag', default: '0', help: aside('explain', t('sewr.core.admin.explain.other_hosts_may_connect', 'Other hosts may connect to ports forwarded from a client (ssh -R)')) },
 			{ option: 'LocalPortForward', label: t('sewr.core.admin.allow_local_port_forwarding_ssh', 'Allow local port forwarding (ssh -L)'), type: 'flag', default: '1' },
 			{ option: 'RemotePortForward', label: t('sewr.core.admin.allow_remote_port_forwarding_ssh', 'Allow remote port forwarding (ssh -R)'), type: 'flag', default: '1' },
@@ -593,10 +601,13 @@ export const sshSettings: FormDef<SshContext> = perLocale((): FormDef<SshContext
 		},
 	}],
 	context: async uci => {
-		const [net, keys] = await uci.ubus.batch<any>([call('uci', 'get', { config: 'network', type: 'interface' }), call('sewr-system', 'keys')]);
+		const [[net], keys] = await Promise.all([
+			uci.ubus.batch<any>([call('uci', 'get', { config: 'network', type: 'interface' })]),
+			keysReply(uci.ubus, 'dropbear').catch(() => undefined),
+		]);
 		return {
 			interfaces: net.ok && net.data?.values ? Object.keys(net.data.values).filter(n => n !== 'loopback').sort() : undefined,
-			keys: keys.ok && Array.isArray(keys.data?.keys) ? keys.data.keys.length : undefined,
+			keys: Array.isArray(keys?.keys) ? keys.keys.length : undefined,
 		};
 	},
 }));
@@ -659,18 +670,18 @@ export function parseListen(s: string): { addr?: string; port: number } | undefi
 	return { ...(addr ? { addr } : {}), port: Number(m[3]) };
 }
 
-const listenRule = rule(s => !!parseListen(s), t('sewr.core.admin.a_port_or_an_address', 'A port, or an address and port: 0.0.0.0:80, [::]:443, 192.168.1.1:8080'));
+const listenRule = rule(s => !!parseListen(s), () => t('sewr.core.admin.a_port_or_an_address', 'A port, or an address and port: 0.0.0.0:80, [::]:443, 192.168.1.1:8080'));
 // uhttpd's other values as its init script passes them (lists split at
 // spaces, so none in a value; and the unquoted words are globbed, so no
 // * ? [ in the lists it expands that way: alias, interpreter and index_page
 // are `for x in $list` in /etc/init.d/uhttpd (lines 174-192); the lua_prefix
 // and ucode_prefix handlers go through quoted "$handler" (lines 82-103), so
 // handlerRule has no such exclusion) and uhttpd takes them
-const urlPathRule = rule(s => /^\/\S*$/.test(s), t('sewr.core.admin.an_address_from', 'An address from /, no spaces (e.g. /cgi-bin)'));
-const indexRule = rule(s => /^[^/\s*?[][^\s*?[]*$/.test(s), t('sewr.core.admin.a_file_name', 'A file name, not from / (e.g. index.html), no spaces, no * ? ['));
-const handlerRule = rule(s => { const m = s.match(/^(\/[^=\s]*)=(\/\S+)$/); return !!m && m[1] !== m[2]; }, t('sewr.core.admin.prefix_eq_script', 'prefix=script, both from /, no spaces (e.g. /app=/usr/share/app/handler.uc)'));
-const interpreterRule = rule(s => /^\.[^=/\s*?[]+=\/[^\s*?[]+$/.test(s), t('sewr.core.admin.ext_eq_program', '.extension=program, e.g. .php=/usr/bin/php-cgi (no spaces, no * ? [)'));
-const aliasRule = rule(s => /^\/[^=\s*?[]*(=\/[^\s*?[]*)?$/.test(s), t('sewr.core.admin.alias_rule', 'An address, or address=address, each from / (e.g. /app=/cgi-bin/app), no * ? ['));
+const urlPathRule = rule(s => /^\/\S*$/.test(s), () => t('sewr.core.admin.an_address_from', 'An address from /, no spaces (e.g. /cgi-bin)'));
+const indexRule = rule(s => /^[^/\s*?[][^\s*?[]*$/.test(s), () => t('sewr.core.admin.a_file_name', 'A file name, not from / (e.g. index.html), no spaces, no * ? ['));
+const handlerRule = rule(s => { const m = s.match(/^(\/[^=\s]*)=(\/\S+)$/); return !!m && m[1] !== m[2]; }, () => t('sewr.core.admin.prefix_eq_script', 'prefix=script, both from /, no spaces (e.g. /app=/usr/share/app/handler.uc)'));
+const interpreterRule = rule(s => /^\.[^=/\s*?[]+=\/[^\s*?[]+$/.test(s), () => t('sewr.core.admin.ext_eq_program', '.extension=program, e.g. .php=/usr/bin/php-cgi (no spaces, no * ? [)'));
+const aliasRule = rule(s => /^\/[^=\s*?[]*(=\/[^\s*?[]*)?$/.test(s), () => t('sewr.core.admin.alias_rule', 'An address, or address=address, each from / (e.g. /app=/cgi-bin/app), no * ? ['));
 // what the browser shows in its prompt, passed to uhttpd as one argument
 // whether a document root is the root directory or a place the system keeps
 // its own or volatile files (/etc, /proc, /root, /sys, /overlay, /tmp, /var,
@@ -684,7 +695,7 @@ export function exposedRoot(p: string): boolean {
 	}
 	return !parts.length || ['etc', 'proc', 'root', 'sys', 'overlay', 'tmp', 'var'].includes(parts[0]);
 }
-const realmRule = rule(s => s.length <= 128 && !/[\x00-\x1f\x7f"\\]/.test(s), t('sewr.core.admin.realm_rule', 'At most 128 characters, no quotes, backslashes or control characters'));
+const realmRule = rule(s => s.length <= 128 && !/[\x00-\x1f\x7f"\\]/.test(s), () => t('sewr.core.admin.realm_rule', 'At most 128 characters, no quotes, backslashes or control characters'));
 
 // whether uhttpd listening at entry is reached at served (as far as can
 // be told: a host name is taken as any address)
@@ -699,16 +710,16 @@ export function listenCovers(entry: string, served: Pick<Served, 'host' | 'port'
 }
 
 // a value the init script puts in px5g's -subj as it is: no / " $ ` \
-const subjectRule = rule(s => /^[A-Za-z0-9 ._@&()+:;-]{1,64}$/.test(s), t('sewr.core.admin.letters_digits_spaces_and_no', 'Letters, digits, spaces and . _ @ & ( ) + : ; - (no / , or quotes), at most 64'));
+const subjectRule = rule(s => /^[A-Za-z0-9 ._@&()+:;-]{1,64}$/.test(s), () => t('sewr.core.admin.letters_digits_spaces_and_no', 'Letters, digits, spaces and . _ @ & ( ) + : ; - (no / , or quotes), at most 64'));
 // the common name is also the certificate's DNS name (subjectAltName)
-const commonNameRule = rule(s => /^[A-Za-z0-9.-]{1,64}$/.test(s), t('sewr.core.admin.a_host_name_letters_digits', 'A host name: letters, digits, . and -, at most 64'));
+const commonNameRule = rule(s => /^[A-Za-z0-9.-]{1,64}$/.test(s), () => t('sewr.core.admin.a_host_name_letters_digits', 'A host name: letters, digits, . and -, at most 64'));
 
 const webDef = (client: Client['kind']): FormDef<WebContext> => ({
 	config: 'uhttpd',
 	sections: [{
 		title: t('sewr.core.admin.web_server', 'Web server'),
 		section: 'main',
-		help: sentences(aside('explain', t('sewr.core.admin.explain.uhttpd_which_sewr_and_luci', 'uhttpd, which sewr and LuCI reach the router through.')), t('sewr.core.admin.uhttpd_cut_off_rolled_back', 'A wrong address or certificate cuts them off: applying is rolled back unless sewr can still confirm it.')),
+		help: sentences(aside('explain', t('sewr.core.admin.explain.uhttpd_which_sewr_and_luci', 'uhttpd, which sewr and LuCI reach the router through.')), protect('warning', t('sewr.core.admin.uhttpd_cut_off_rolled_back', 'A wrong address or certificate cuts them off: applying is rolled back unless sewr can still confirm it.'))),
 		fields: [
 			{ option: 'redirect_https', label: t('sewr.core.admin.send_http_visitors_to_https', 'Send http visitors to https'), type: 'flag', default: '0' },
 			{ option: 'listen_http', label: t('sewr.core.admin.http_addresses', 'HTTP addresses'), type: 'list', validate: listenRule, help: aside('explain', t('sewr.core.admin.explain.a_port_every_address_or', 'A port (every address), or 0.0.0.0:80 (every IPv4 address), [::]:80 (every IPv6 one), 192.168.1.1:80')) },
@@ -741,8 +752,8 @@ const webDef = (client: Client['kind']): FormDef<WebContext> => ({
 			{ option: 'commonname', label: t('sewr.core.admin.common_name', 'Common name'), type: 'text', validate: commonNameRule, placeholder: 'OpenWrt', help: aside('explain', t('sewr.core.admin.explain.also_the_certificate_s_dns', 'Also the certificate\'s DNS name: the name you reach the router by, for the browser to match')) },
 			{ option: 'organization', label: t('sewr.core.admin.organization', 'Organization'), type: 'text', validate: subjectRule, placeholder: t('sewr.core.admin.openwrt_and_a_random_number', 'OpenWrt and a random number') },
 			{ option: 'country', label: t('sewr.core.common.country', 'Country'), type: 'text', validate: rule(s => /^[A-Z]{2}$/.test(s), t('sewr.core.admin.two_capital_letters_e_g', 'Two capital letters, e.g. DE (ZZ: none)')), placeholder: 'ZZ' },
-			{ option: 'state', label: t('sewr.core.admin.subject_state', 'State'), type: 'text', validate: subjectRule, placeholder: t('sewr.core.admin.somewhere', 'Somewhere') },
-			{ option: 'location', label: t('sewr.core.admin.location', 'Location'), type: 'text', validate: subjectRule, placeholder: t('sewr.core.admin.unknown', 'Unknown') },
+			{ option: 'state', label: t('sewr.core.admin.subject_state', 'State'), type: 'text', validate: subjectRule, placeholder: 'Somewhere' },
+			{ option: 'location', label: t('sewr.core.admin.location', 'Location'), type: 'text', validate: subjectRule, placeholder: 'Unknown' },
 		],
 	
 	}, {
@@ -750,7 +761,7 @@ const webDef = (client: Client['kind']): FormDef<WebContext> => ({
 		section: 'main',
 		help: aside('explain', t('sewr.core.admin.explain.what_it_serves_help', 'Its files, scripts and handlers. sewr\'s pages and LuCI\'s are files in the document root (ui/, luci-static/); LuCI itself is a Lua or ucode handler.')),
 		fields: [
-			{ option: 'home', label: t('sewr.core.admin.document_root', 'Document root'), type: 'text', validate: 'abspath', placeholder: '/www', help: sentences(aside('explain', t('sewr.core.admin.explain.document_root_help', 'The directory its files are served from.')), t('sewr.core.admin.document_root_missing', 'uhttpd doesn\'t start if it isn\'t there.')) },
+			{ option: 'home', label: t('sewr.core.admin.document_root', 'Document root'), type: 'text', validate: 'abspath', placeholder: '/www', help: sentences(aside('explain', t('sewr.core.admin.explain.document_root_help', 'The directory its files are served from.')), protect('warning', t('sewr.core.admin.document_root_missing', 'uhttpd doesn\'t start if it isn\'t there.'))) },
 			{ option: 'index_page', label: t('sewr.core.admin.index_pages', 'Index pages'), type: 'list', validate: indexRule, placeholder: 'index.html', help: aside('explain', t('sewr.core.admin.explain.index_pages_help', 'The file a directory\'s address shows, the first found; none: index.html, index.htm, default.html, default.htm')) },
 			{ option: 'error_page', label: t('sewr.core.admin.error_page', 'Error page'), type: 'text', validate: urlPathRule, placeholder: '/cgi-bin/luci', help: aside('explain', t('sewr.core.admin.explain.error_page_help', 'An address shown for what isn\'t found (404), e.g. a handler\'s')) },
 			{ option: 'no_dirlists', label: t('sewr.core.admin.no_directory_listings', 'No directory listings'), type: 'flag', default: '0', help: aside('explain', t('sewr.core.admin.explain.no_directory_listings_help', 'A directory without an index page answers 403 instead of listing its files')) },
@@ -788,7 +799,7 @@ const webDef = (client: Client['kind']): FormDef<WebContext> => ({
 	}, {
 		title: t('sewr.core.admin.limits_and_api', 'Limits and the router\'s API'),
 		section: 'main',
-		help: sentences(aside('explain', t('sewr.core.admin.explain.limits_and_api_help', 'How long and how many, and /ubus, which sewr and LuCI talk to the router through.')), t('sewr.core.admin.ubus_cut_off_rolled_back', 'A change that cuts sewr off /ubus is rolled back after applying.')),
+		help: sentences(aside('explain', t('sewr.core.admin.explain.limits_and_api_help', 'How long and how many, and /ubus, which sewr and LuCI talk to the router through.')), protect('warning', t('sewr.core.admin.ubus_cut_off_rolled_back', 'A change that cuts sewr off /ubus is rolled back after applying.'))),
 		fields: [
 			{ ...seconds('script_timeout', t('sewr.core.admin.script_timeout', 'Script timeout (s)'), '60', aside('explain', t('sewr.core.admin.explain.script_timeout_help', 'How long a CGI script, a handler or a call to /ubus may take'))), min: 1, max: 86400 },
 			{ ...seconds('network_timeout', t('sewr.core.admin.network_timeout', 'Network timeout (s)'), '30', aside('explain', t('sewr.core.admin.explain.network_timeout_help', 'How long a connection may stall before it\'s closed'))), min: 1, max: 86400 },
@@ -796,10 +807,10 @@ const webDef = (client: Client['kind']): FormDef<WebContext> => ({
 			{ ...seconds('tcp_keepalive', t('sewr.core.admin.tcp_keepalive', 'TCP keep-alive (s)'), '0', aside('explain', t('sewr.core.admin.explain.tcp_keepalive_help', 'How often an idle connection\'s other end is checked; 0: never'))), max: 86400 },
 			{ option: 'max_requests', label: t('sewr.core.admin.max_requests', 'Scripts at once'), type: 'number', min: 1, max: 65535, default: '3', placeholder: '3', help: aside('explain', t('sewr.core.admin.explain.max_requests_help', 'Scripts, handlers and /ubus calls running at once; more wait their turn')) },
 			{ option: 'max_connections', label: t('sewr.core.admin.max_connections', 'Connections at once'), type: 'number', min: 1, max: 65535, default: '100', placeholder: '100', help: aside('explain', t('sewr.core.admin.explain.max_connections_help', 'More wait until one closes')) },
-			{ option: 'ubus_prefix', label: t('sewr.core.admin.ubus_prefix', 'API address'), type: 'text', validate: urlPathRule, placeholder: '/ubus', help: sentences(aside('explain', t('sewr.core.admin.explain.ubus_prefix_help', 'Where the router\'s API (ubus over JSON-RPC) answers.')), t('sewr.core.admin.ubus_prefix_none', 'None: nowhere, and sewr and LuCI can\'t work.')) },
+			{ option: 'ubus_prefix', label: t('sewr.core.admin.ubus_prefix', 'API address'), type: 'text', validate: urlPathRule, placeholder: '/ubus', help: sentences(aside('explain', t('sewr.core.admin.explain.ubus_prefix_help', 'Where the router\'s API (ubus over JSON-RPC) answers.')), protect('warning', t('sewr.core.admin.ubus_prefix_none', 'None: nowhere, and sewr and LuCI can\'t work.'))) },
 			{ option: 'ubus_socket', label: t('sewr.core.admin.ubus_socket', 'ubus socket'), type: 'text', validate: 'abspath', placeholder: '/var/run/ubus/ubus.sock', help: aside('explain', t('sewr.core.admin.explain.ubus_socket_help', 'ubusd\'s; none: the usual one')) },
 			{ option: 'ubus_cors', label: t('sewr.core.admin.ubus_cors', 'Let other sites call the API (CORS)'), type: 'flag', default: '0', help: aside('explain', t('sewr.core.admin.explain.ubus_cors_help', 'Answers /ubus with CORS headers, for a page served from elsewhere')) },
-			{ option: 'no_ubusauth', label: t('sewr.core.admin.no_ubusauth', 'API without signing in'), type: 'flag', default: '0', help: sentences(aside('explain', t('sewr.core.admin.explain.no_ubusauth_help', 'uhttpd\'s debugging switch.')), t('sewr.core.admin.no_ubusauth_anyone', 'With it on, every /ubus call is allowed to anyone.')) },
+			{ option: 'no_ubusauth', label: t('sewr.core.admin.no_ubusauth', 'API without signing in'), type: 'flag', default: '0', help: sentences(aside('explain', t('sewr.core.admin.explain.no_ubusauth_help', 'uhttpd\'s debugging switch.')), protect('warning', t('sewr.core.admin.no_ubusauth_anyone', 'With it on, every /ubus call is allowed to anyone.'))) },
 		],
 		check: (v): FormErrors => (v.no_ubusauth === '1'
 			? { no_ubusauth: t('sewr.core.admin.no_ubusauth_on', 'With this on, anyone who reaches the web server may change anything on the router without signing in. Turn it off.') } : {}),

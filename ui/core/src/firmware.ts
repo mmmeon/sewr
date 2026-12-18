@@ -18,6 +18,8 @@ import { firmwareError } from './firmware-common.ts';
 import { sha256, toHex } from './sha256.ts';
 import { atMost, uploadFailed } from './upload.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
+import { sentences } from './sentences.ts';
 import { fixed } from './intl.ts';
 
 export class FirmwareError extends PageError {}
@@ -40,10 +42,10 @@ export class ConfigRecheckError extends FirmwareError {}
 export class ConfigOutsideError extends ConfigRecheckError {}
 
 export const mib = (n: number) => `${fixed((n / 1048576), 1)} MiB`;
-export const BUSY = () => t('sewr.core.firmware.busy', 'The router is busy checking the image: try again in a moment');
-export const UPGRADING = () => t('sewr.core.firmware.upgrading', 'An upgrade is under way: the router is about to restart');
-export const CONFIG_GONE = () => t('sewr.core.firmware.config_gone', 'The settings backup isn\'t on the router any more (another upload replaced it, or it was unused for 10 minutes): upload it again');
-const GONE = () => t('sewr.core.firmware.gone', 'The image isn\'t on the router any more (another upload replaced it, or it was unused for 10 minutes): upload the image again');
+export const BUSY = () => protect('error', t('sewr.core.firmware.busy', 'The router is busy checking the image: try again in a moment'));
+export const UPGRADING = () => protect('error', t('sewr.core.firmware.upgrading', 'An upgrade is under way: the router is about to restart'));
+export const CONFIG_GONE = () => protect('error', t('sewr.core.firmware.config_gone', 'The settings backup isn\'t on the router any more (another upload replaced it, or it was unused for 10 minutes): upload it again'));
+const GONE = () => protect('error', t('sewr.core.firmware.gone', 'The image isn\'t on the router any more (another upload replaced it, or it was unused for 10 minutes): upload the image again'));
 
 // the refusals every method that acts can answer instead of doing what it
 // does: upgrading (checked first), busy
@@ -115,7 +117,7 @@ export function imageNameHint(name: string): string | undefined {
 	const n = name.toLowerCase();
 	if (/(^|[-_.])factory([-_.]|$)/.test(n)) return t('sewr.core.firmware.this_looks_like_a_factory', 'This looks like a factory image, made for installing OpenWrt over the vendor\'s firmware. An upgrade takes the "sysupgrade" image.');
 	if (n.includes('initramfs')) return t('sewr.core.firmware.this_looks_like_an_initramfs', 'This looks like an initramfs image, which runs from RAM and isn\'t installed. An upgrade takes the "sysupgrade" image.');
-	if (/^backup-.*\.tar\.gz$/.test(n) || /\.tar\.gz$/.test(n) && !n.includes('sysupgrade')) return t('sewr.core.firmware.this_looks_like_a_configuration', 'This looks like a configuration backup, not a firmware image: restore backups on the Backup page.');
+	if (/^backup-.*\.tar\.gz$/.test(n) || /\.tar\.gz$/.test(n) && !n.includes('sysupgrade')) return t('sewr.core.firmware.this_looks_like_a_configuration', 'This looks like a settings backup, not a firmware image: restore backups on the Backup page.');
 	return undefined;
 }
 
@@ -227,11 +229,11 @@ export function upgradeOptions(c: FirmwareCheck, info?: Pick<FirmwareInfo, 'pack
 	};
 }
 
-const NO_KEEP = () => t('sewr.core.firmware.no_keep', 'This image says the settings can\'t be kept across the upgrade (they don\'t fit its new configuration format): upgrade without keeping them');
-const NO_CONFIG = () => t('sewr.core.firmware.no_config', 'This image takes no settings across the upgrade (their format changed), so not a settings backup either: upgrade without one');
-const NO_PACKAGES = () => t('sewr.core.firmware.no_packages', 'This router has no package database (apk\'s or opkg\'s), so the list of installed packages can\'t be kept: sysupgrade -k would fail');
-const NO_ROM = () => t('sewr.core.firmware.no_rom', 'This router has no /rom to compare files with, so unchanged files can\'t be left out: sysupgrade -u would stop at once');
-const FAILED = () => t('sewr.core.firmware.failed', 'The image failed the checks: it may not be for this router, or it may be damaged');
+const NO_KEEP = () => protect('error', t('sewr.core.firmware.no_keep', 'This image says the settings can\'t be kept across the upgrade (they don\'t fit its new configuration format): upgrade without keeping them'));
+const NO_CONFIG = () => protect('error', t('sewr.core.firmware.no_config', 'This image takes no settings across the upgrade (their format changed), so not a settings backup either: upgrade without one'));
+const NO_PACKAGES = () => protect('error', t('sewr.core.firmware.no_packages', 'This router has no package database (apk\'s or opkg\'s), so the list of installed packages can\'t be kept: sysupgrade -k would fail'));
+const NO_ROM = () => protect('error', t('sewr.core.firmware.no_rom', 'This router has no /rom to compare files with, so unchanged files can\'t be left out: sysupgrade -u would stop at once'));
+const FAILED = () => protect('error', t('sewr.core.firmware.failed', 'The image failed the checks: it may not be for this router, or it may be damaged.'));
 
 // What's wrong with a choice for the check; undefined if the router
 // would go ahead (the plugin's rules). info: the router's (what -k and -u
@@ -282,7 +284,7 @@ export async function startUpgrade(ubus: Ubus, id: string, hostname: string, c: 
 	if (no === 'no_backup') throw new FirmwareError(NO_KEEP());
 	if (no === 'force_refused') throw new FirmwareError(t('sewr.core.firmware.the_router_refused_to_force', 'The router refused to force this image (it passed the checks, or it can\'t be forced)'));
 	// the router's own word on force, which the page's check may not have had
-	if (no === 'invalid') throw new FirmwareError(`${FAILED()}. ${r.forceable === true ? t('sewr.core.firmware.it_can_be_flashed_only', 'It can be flashed only with force.') : t('sewr.core.firmware.it_can_t_be_flashed', 'It can\'t be flashed, not even with force.')}`);
+	if (no === 'invalid') throw new FirmwareError(sentences(FAILED(), r.forceable === true ? t('sewr.core.firmware.it_can_be_flashed_only', 'It can be flashed only with force.') : t('sewr.core.firmware.it_can_t_be_flashed', 'It can\'t be flashed, not even with force.')));
 	if (no === 'timeout') throw new FirmwareError(t('sewr.core.firmware.the_router_couldn_t_check', 'The router couldn\'t check the image again in time, so nothing was flashed: try again'));
 	if (no === 'no_packages') throw new FirmwareError(NO_PACKAGES());
 	if (no === 'no_rom') throw new FirmwareError(NO_ROM());

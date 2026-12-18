@@ -7,13 +7,13 @@
 
 import { refusal, Ubus, UbusError, UbusStatus } from './client.ts';
 import { isIPv4, isIPv6 } from './ip.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocaleList, t } from './i18n.ts';
 
 export type DiagTool = 'ping' | 'ping6' | 'traceroute' | 'traceroute6' | 'nslookup';
 
 // what each tool does, and which targets it takes (4: IPv4 addresses and
 // names, 6: IPv6 ones, 0: any)
-export const DIAG_TOOLS: { id: DiagTool; label: string; family: 0 | 4 | 6 }[] = perLocale((): { id: DiagTool; label: string; family: 0 | 4 | 6 }[] => ([
+export const DIAG_TOOLS: { id: DiagTool; label: string; family: 0 | 4 | 6 }[] = perLocaleList((): { id: DiagTool; label: string; family: 0 | 4 | 6 }[] => ([
 	{ id: 'ping', label: t('sewr.core.diagnostics.ping_ipv4', 'Ping (IPv4)'), family: 4 },
 	{ id: 'ping6', label: t('sewr.core.diagnostics.ping_ipv6', 'Ping (IPv6)'), family: 6 },
 	{ id: 'traceroute', label: t('sewr.core.diagnostics.traceroute_ipv4', 'Traceroute (IPv4)'), family: 4 },

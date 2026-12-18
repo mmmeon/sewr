@@ -3,7 +3,7 @@
 // in its tone's colour, cut to the row, how many more at its end; and !'s
 // list in the page's rows, each with its detail and actions.
 
-import { type Notice, type NoticeAction, noticeLine, noticeText, type NoticeTone, t } from '@sewr/core';
+import { type Notice, type NoticeAction, noticeLine, noticeText, type NoticeTone, protect, t } from '@sewr/core';
 import { Box, useInput } from 'ink';
 import { Text } from './ink-text.tsx';
 import { useState } from 'react';
@@ -82,7 +82,7 @@ export function NoticeList({ notices, width, height, paused, onAction, onDismiss
 		<CursorList lines={lines} cursor={id} last={at === items.length - 1} width={width} height={height}
 			before={blocks([<Text> </Text>], width, 'b')}
 			after={blocks([
-				!notices.length && { text: t('sewr.tui.notices.nothing_needs_your_attention', 'Nothing needs your attention.'), dim: true },
+				!notices.length && { text: protect('state', t('sewr.tui.notices.nothing_needs_your_attention', 'Nothing needs your attention.')), dim: true },
 				<Text> </Text>,
 				<Text dimColor wrap="truncate">{tidyKeys(`${keyHint(`${G.up}/${G.down}`, t('sewr.tui.keys.hint.choose', 'choose'))}${SEP}${keyHint('enter', t('sewr.tui.keys.hint.do_it', 'do it'))}${SEP}${keyHint('d', t('sewr.tui.keys.hint.dismiss', 'dismiss'))}${SEP}${keyHint('esc', t('sewr.tui.keys.hint.back', 'back'))}`)}</Text>,
 			], width, 'a')} />

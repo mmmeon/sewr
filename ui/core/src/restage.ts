@@ -19,6 +19,7 @@ import { rawOf, replay } from './form.ts';
 import type { StagedSnapshots } from './snapshot.ts';
 import { UbusError, UbusStatus, type Uci, type UciChange, type UciChanges, type UciValue } from './client.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 export interface Restaged {
 	restored: string[]; // configs staged again as they were
@@ -70,13 +71,13 @@ async function stageAgain(uci: Uci, config: string, list: UciChange[]): Promise<
 
 // what's said when staging the changes again failed as a whole (what's
 // said when the session ended is sessionEndedText, in views/changes.ts)
-export const RESTAGE_FAILED = () => t('sewr.core.restage.restage_failed', 'Your unapplied changes couldn\'t be staged again: they were lost with the session.');
+export const RESTAGE_FAILED = () => protect('error', t('sewr.core.restage.restage_failed', 'Your unapplied changes couldn\'t be staged again: they were lost with the session.'));
 
 // what's said after staging again
 export function restagedText(r: Restaged): string | undefined {
 	const parts: string[] = [];
-	if (r.restored.length) parts.push(t('sewr.core.restage.your_unapplied_changes_to_were', 'Your unapplied changes to {configs} were staged again.', { configs: r.restored.join(', ') }));
-	if (r.lost.length) parts.push(t('sewr.core.restage.to_couldn_t_be_the', '{restored, select, yes {Those to {configs} couldn\'t be: the router\'s settings changed meanwhile (or they moved entries), so they\'re gone.} other {Your unapplied changes to {configs} couldn\'t be: the router\'s settings changed meanwhile (or they moved entries), so they\'re gone.}}', { restored: r.restored.length ? 'yes' : 'no', configs: r.lost.join(', ') }));
+	if (r.restored.length) parts.push(protect('state', t('sewr.core.restage.your_unapplied_changes_to_were', 'Your unapplied changes to {configs} were staged again.', { configs: r.restored.join(', ') })));
+	if (r.lost.length) parts.push(protect('error', t('sewr.core.restage.to_couldn_t_be_the', '{restored, select, yes {Those to {configs} couldn\'t be: the router\'s settings changed meanwhile (or they moved entries), so they\'re gone.} other {Your unapplied changes to {configs} couldn\'t be: the router\'s settings changed meanwhile (or they moved entries), so they\'re gone.}}', { restored: r.restored.length ? 'yes' : 'no', configs: r.lost.join(', ') })));
 	return parts.join(' ') || undefined;
 }
 

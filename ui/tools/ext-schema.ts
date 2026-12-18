@@ -29,7 +29,7 @@ import { FLOW_TOP_MAX } from '../core/src/flow.ts';
 import { BAR_FORMATS, BAR_ORDERS, BAR_SHAPES, BARS_TOP_MAX } from '../core/src/bars.ts';
 import { DEF_MAX as DEF, GUARD_FILE } from '../core/src/ext.ts';
 import {
-	BAD_TEXT, CONFIG, FIELD, FILE_NAME, ID, LABEL_KEY, METHOD, MODULE, OBJECT, OPTION, PATH, PROTO, RESERVED, SECTION, SLOT, TYPE,
+	BAD_TEXT, CONFIG, FIELD, FILE_NAME, ID, LABEL_KEY, METHOD, MODULE, OBJECT, OPTION, PARTS_MAX, PATH, PROTO, RESERVED, SECTION, SLOT, TEXT_KINDS, TYPE,
 } from '../core/src/ext-check.ts';
 import { validators } from '../core/src/form.ts';
 import { apiJson } from './api-json.ts';
@@ -119,19 +119,39 @@ export function extSchema(): S {
 	];
 	for (const [name, r, description] of NAMES) def(name, { description, type: 'string', pattern: re(r), ...reserved });
 
-	// --- text: a label, help or message, a string or { text, key }; one
+	// --- text: a label, help or message, a string or { text, key, kind }; one
 	// line unless lines; not empty or only spaces; no control characters,
 	// bidirectional marks or characters that don't show
 	// (its string, as a { text, field } confirm's text is: no { text, key } within)
 	const textString = (max: number, lines = false): S => ({ type: 'string', maxLength: max, pattern: pattern(`^(?=[\\s\\S]*\\S)[^${BAD}${lines ? '' : '\\n'}]*$`) });
+	def('textKind', {
+		description: 'What a text is (docs/extensions.md, Kinds of text): explain, hint, example and advice a user may hide, each behind its own switch; warning, error, state and confirm never hidden; text anything else. Without one, its place\'s: help, intro and a block\'s note explain; a block\'s or a list\'s empty and readOnlyNote state; a text block\'s text, a label, a title, a choice, a map\'s value text; confirm confirm; done and unavailable state; exit error; a check\'s message error, or (level hint, said where a warning is) warning; a placeholder example. A label, a title, a choice, a value and a check\'s message are shown whatever their kind. Needs the sewr-web that knows kinds (docs/versioning.md)',
+		enum: [...TEXT_KINDS],
+	});
 	const textDef = (max: number, lines = false): S => {
 		const name = `${lines ? 'lines' : 'text'}${max}`;
 		if (!defs[name]) {
 			def(name, {
-				description: `${lines ? 'Text of any number of lines' : 'One line of text'}, at most ${max} characters (UTF-16 code units), or { text, key } with key its translation key`,
+				description: `${lines ? 'Text of any number of lines' : 'One line of text'}, at most ${max} characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)`,
 				anyOf: [
 					textString(max, lines),
-					obj({ text: ref(name), key: ref('labelKey') }, ['text', 'key']),
+					obj({ text: ref(name), key: ref('labelKey'), kind: ref('textKind') }, ['text', 'key']),
+				],
+			});
+		}
+		return ref(name);
+	};
+	// a text that may be parts of different kinds: a text, or 1 to 4 (a
+	// warning for 1) { text, key, kind } said one after another, those
+	// hidden left out; at most max characters in all
+	const partsDef = (max: number, lines = false): S => {
+		const name = `${lines ? 'linesParts' : 'textParts'}${max}`;
+		if (!defs[name]) {
+			def(name, {
+				description: `A text (${lines ? 'lines' : 'one line'}, at most ${max} characters), or its parts of different kinds, said one after another (the hidden ones left out): 1 to ${PARTS_MAX} { text, key, kind }, at most ${max} characters in all with a space between (checker)`,
+				anyOf: [
+					textDef(max, lines),
+					arr(obj({ text: textString(max, lines), key: ref('labelKey'), kind: ref('textKind') }, ['text', 'key']), PARTS_MAX, 1),
 				],
 			});
 		}
@@ -314,7 +334,7 @@ export function extSchema(): S {
 	});
 	const panelField = def('panelField', {
 		...obj({
-			name: ref('field'), label: textDef(PAGE.label), type: { enum: ['text', 'list', 'textarea'] }, help: textDef(INLINE.help), placeholder: textDef(PAGE.label),
+			name: ref('field'), label: textDef(PAGE.label), type: { enum: ['text', 'list', 'textarea'] }, help: partsDef(INLINE.help), placeholder: textDef(PAGE.label),
 			required: bool, validate: { enum: Object.keys(validators) }, file: bool, binary: bool,
 			default: { anyOf: [value, arr(value, PAGE.listValues), ref('rowRef'), ref('hostRef')] },
 		}, ['name', 'label', 'type']),
@@ -335,8 +355,8 @@ export function extSchema(): S {
 			},
 			open: { anyOf: [{ const: '' }, ref('fileName')], description: 'A page of the definition: its sub, or "" for the one without' },
 			confirm: {
-				description: 'Asked first: a text, or { text, key, field } on a table row\'s button, its confirming button saying the row\'s field after its label',
-				anyOf: [textDef(INLINE.help), obj({ text: textString(INLINE.help), key: ref('labelKey'), field: ref('field') }, ['text', 'key', 'field'])],
+				description: 'Asked first: a text (or its parts), or { text, key, kind, field } on a table row\'s button, its confirming button saying the row\'s field after its label',
+				anyOf: [partsDef(INLINE.help), obj({ text: textString(INLINE.help), key: ref('labelKey'), kind: ref('textKind'), field: ref('field') }, ['text', 'key', 'field'])],
 			},
 			unavailable: textDef(INLINE.help), done: textDef(INLINE.help),
 			needs: arr(ref('id'), PAGE.refresh), refresh: arr(ref('id'), PAGE.refresh),
@@ -361,21 +381,21 @@ export function extSchema(): S {
 	// --- form fields, by where they are: what they may have differs
 	type Place = 'page' | 'list' | 'proto' | 'child' | 'section' | 'device';
 	const computed = def('computedField', obj({
-		type: { const: 'computed' }, name: ref('option'), label: textDef(PAGE.label), help: textDef(INLINE.help), source: ref('id'), value: ref('field'), depends,
+		type: { const: 'computed' }, name: ref('option'), label: textDef(PAGE.label), help: partsDef(INLINE.help), source: ref('id'), value: ref('field'), depends,
 	}, ['type', 'name', 'label', 'source', 'value'], { description: 'Read-only, worked out by a source that takes one field of the row ({ "row": OPTION })' }));
 	const field = (place: Place): S => {
 		const slot = place !== 'page' && place !== 'list';
 		const types = slot ? FIELD_TYPES.filter(t => t !== 'textarea') : FIELD_TYPES;
 		const differs = place === 'child' ? 'parent' : slot ? 'field' : undefined;
 		const props: S = {
-			option: ref('option'), label: textDef(PAGE.label), type: { enum: types }, help: textDef(INLINE.help), required: bool,
+			option: ref('option'), label: textDef(PAGE.label), type: { enum: types }, help: partsDef(INLINE.help), required: bool,
 			validate: { enum: Object.keys(validators) }, min: int(-INLINE.number, INLINE.number), max: int(-INLINE.number, INLINE.number),
 			choices: arr(choice, slot ? PROTO_MAX.choices : PAGE.fieldChoices),
 			...(place !== 'device' ? {
 				choicesFrom: obj({ source: ref('id'), value: ref('field'), label: ref('field'), suffix: { type: 'string', pattern: '^[A-Za-z0-9_.+-]{1,16}$' }, typed: bool }, ['source', 'value']),
 				generate: ref('id'),
 			} : {}),
-			default: value, placeholder: value, depends, clearWhenHidden: bool, secret: bool, file: bool, binary: bool,
+			default: value, placeholder: { anyOf: [value, obj({ text: textString(PAGE.label), key: ref('labelKey'), kind: ref('textKind') }, ['text', 'key'])], description: 'A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)' }, depends, clearWhenHidden: bool, secret: bool, file: bool, binary: bool,
 			...(place !== 'page' ? { unique: bool } : {}),
 			...(differs ? { differsFrom: obj({ [differs]: ref('option') }, [differs]) } : {}),
 			...(place === 'device' ? { within: { const: 'ports' } } : {}),
@@ -404,8 +424,8 @@ export function extSchema(): S {
 	// --- lists of rows (a form's type section, a protocol's child list)
 	const summary = def('summary', arr({ anyOf: [ref('option'), obj({ option: ref('option'), label: textDef(PAGE.summaryLabel) }, ['option'])] }, PAGE.summary, 1));
 	const add = def('add', obj({ label: textDef(PAGE.label), values: { type: 'object', propertyNames: ref('option'), additionalProperties: { anyOf: [value, arr(value, PAGE.listValues)] } } }, ['label']));
-	const named = def('named', obj({ label: textDef(PAGE.label), help: textDef(INLINE.help), placeholder: textDef(PAGE.label) }, ['label']));
-	const listProps = (rowTitle: S): S => ({ rowTitle, summary, add, named, remove: bool, sortable: bool, empty: textDef(INLINE.empty) });
+	const named = def('named', obj({ label: textDef(PAGE.label), help: partsDef(INLINE.help), placeholder: textDef(PAGE.label) }, ['label']));
+	const listProps = (rowTitle: S): S => ({ rowTitle, summary, add, named, remove: bool, sortable: bool, empty: partsDef(INLINE.empty) });
 	const rowValues = def('rowValues', arr(obj({ source: ref('id'), ...itemProps }, ['source', 'label', 'field']), PAGE.rowValues, 1));
 	const rowActions = def('rowActions', arr(ref('id'), PAGE.rowActions, 1));
 	const operandNumber = { type: 'number', minimum: -INLINE.number, maximum: INLINE.number };
@@ -422,7 +442,7 @@ export function extSchema(): S {
 		units: { type: 'object', minProperties: 1, maxProperties: PAGE.units, propertyNames: { pattern: '^[A-Za-z0-9_]{1,32}$', ...reserved }, additionalProperties: { type: 'number', exclusiveMinimum: 0, maximum: INLINE.number } },
 		when: depends, level: { enum: ['error', 'hint'] }, message: textDef(INLINE.message),
 	}, ['at', 'left', 'op', 'right', 'message'], { not: { properties: { left: { required: ['value'] }, right: { required: ['value'] } } }, description: 'A check across a section\'s fields (it compares at least one option)' }));
-	const sectionBase = { title: textDef(PAGE.title), help: textDef(INLINE.help), readOnlyUnless: ref('id'), readOnlyNote: textDef(INLINE.help), checks: arr(check, PAGE.checks) };
+	const sectionBase = { title: textDef(PAGE.title), help: partsDef(INLINE.help), readOnlyUnless: ref('id'), readOnlyNote: partsDef(INLINE.help), checks: arr(check, PAGE.checks) };
 	const formSection = def('formSection', {
 		if: { required: ['section'] },
 		then: obj({ ...sectionBase, section: ref('section'), fields: arr(fields.page, PAGE.fields, 1) }, ['title', 'section', 'fields']),
@@ -435,8 +455,8 @@ export function extSchema(): S {
 
 	// --- blocks
 	const title = textDef(PAGE.title);
-	const note = textDef(INLINE.note, true);
-	const empty = textDef(INLINE.empty);
+	const note = partsDef(INLINE.note, true);
+	const empty = partsDef(INLINE.empty);
 	const row = { enum: ['first', 'last'] };
 	const measure = { description: 'What the values are: level, a value sampled (the default); total, an amount per bucket; event, separate runs', enum: [...MEASURES] };
 	const shape = { description: 'How the lines relate: separate (the default), parts of one whole, a pair (in and out)', enum: [...SHAPES] };
@@ -462,7 +482,7 @@ export function extSchema(): S {
 	// some column of the table is a rate
 	const someRate: S = { required: ['columns'], not: { properties: { columns: { items: { not: { required: ['rate'] } } } } } };
 	const blockDefs: Record<string, S> = {
-		text: obj({ type: {}, title, text: textDef(PAGE.text, true) }, ['text']),
+		text: obj({ type: {}, title, text: partsDef(PAGE.text, true) }, ['text']),
 		input: obj({ type: {}, input: ref('id') }, ['input']),
 		values: obj({ type: {}, title, source: ref('id'), row, where, items: arr(pageItem, PAGE.items, 1), empty }, ['source', 'items']),
 		table: obj({
@@ -562,11 +582,11 @@ export function extSchema(): S {
 	const slotDefs: Record<string, S> = {};
 	const slotKeys = (slot: string) => ({ slot: { const: slot } });
 	slotDefs.menu = obj({
-		...slotKeys('menu'), when: whenList, sub: ref('fileName'), title: textDef(PAGE.title), intro: textDef(PAGE.text, true), group: { enum: [...PAGE_GROUPS] }, order: int(0, INLINE.order),
+		...slotKeys('menu'), when: whenList, sub: ref('fileName'), title: textDef(PAGE.title), intro: partsDef(PAGE.text, true), group: { enum: [...PAGE_GROUPS] }, order: int(0, INLINE.order),
 		blocks: arr(pageBlock, PAGE.blocks, 1), form,
 	}, ['slot', 'title', 'blocks'], { description: 'A page, at #/p/ID or #/p/ID/SUB' });
 	const child = def('childList', obj({
-		title: textDef(PROTO_MAX.title), help: textDef(INLINE.help), fields: arr(fields.child, PROTO_MAX.fields, 1),
+		title: textDef(PROTO_MAX.title), help: partsDef(INLINE.help), fields: arr(fields.child, PROTO_MAX.fields, 1),
 		...listProps({
 			...obj({
 				option: ref('option'), fallback: textDef(PAGE.label),

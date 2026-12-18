@@ -9,15 +9,15 @@ import {
 } from '../services.ts';
 import { type ApplyState, type Ubus } from '../client.ts';
 import type { Client, Tone } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { around } from './common.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 // what packages add to the list (views/list-extras.ts)
 export const SERVICES_LIST = { column: 'services.column', action: 'services.action' };
 
-export const STARTUP_NOTE = () => sentences(aside('explain', t('sewr.core.views.services.explain.startup_note', 'The init scripts in /etc/init.d: enabled ones start when the router starts, by their start order (lowest first), and stop by their stop order.')), t('sewr.core.views.services.actions_at_once', 'Actions take effect at once; nothing is staged or undone.'));
+export const STARTUP_NOTE = () => sentences(aside('explain', t('sewr.core.views.services.explain.startup_note', 'The init scripts in /etc/init.d: enabled ones start when the router starts, by their start order (lowest first), and stop by their stop order.')), protect('warning', t('sewr.core.views.services.actions_at_once', 'Actions take effect at once; nothing is staged or undone.')));
 export const STARTUP_ORDER_NOTE = () => aside('explain', t('sewr.core.views.services.explain.script_order_editable_note', 'The order is the script\'s own: its START= and STOP= lines, and its S## and K## links in /etc/rc.d. It can be changed here where the script has a plain START= or STOP= line at its top; other scripts keep theirs.'));
 export const SORT_LABEL = () => t('sewr.core.views.services.sort_label', 'Order');
 export const servicesLoadErrorText = (error: string) => t('sewr.core.views.services.can_t_list_the_services', 'Can\'t list the services: {error}', { error });
@@ -41,11 +41,11 @@ const question = (label: string, risk: ActionRisk): Question | undefined => (ris
 // what's asked before an action (undefined: it's done at once)
 // (apply: the session's view of the apply on the router)
 export function serviceActionQuestion(name: string, action: ServiceAction, client: Client, apply?: ApplyState): Question | undefined {
-	return question(t('sewr.core.views.services.action_label', '{action, select, start {Start {name}} stop {Stop {name}} restart {Restart {name}} reload {Reload {name}} enable {Enable {name}} other {Disable {name}}}', { action, name }), actionRisk(name, action, client, apply));
+	return question(protect('confirm', t('sewr.core.views.services.action_label', '{action, select, start {Start {name}} stop {Stop {name}} restart {Restart {name}} reload {Reload {name}} enable {Enable {name}} other {Disable {name}}}', { action, name })), actionRisk(name, action, client, apply));
 }
 
 // what an action did, said of a service
-const done = (name: string, action: ServiceAction) => t('sewr.core.views.services.action_done', '{name} {action, select, start {started} stop {stopped} restart {restarted} reload {reloaded} enable {enabled} other {disabled}}.', { name, action });
+const done = (name: string, action: ServiceAction) => protect('state', t('sewr.core.views.services.action_done', '{name} {action, select, start {started} stop {stopped} restart {restarted} reload {reloaded} enable {enabled} other {disabled}}.', { name, action }));
 
 interface State {
 	busy?: { name: string; action: ServiceAction }; // the action under way
@@ -90,7 +90,7 @@ export const ORDER_WORDS = {
 	get setBack() { return t('sewr.core.views.services.order_words.set_back', 'Set back to the package\'s order'); },
 	get useKeeping() { return t('sewr.core.views.services.order_words.use_keeping', 'Use the new script, keeping the order'); },
 	get usePackage() { return t('sewr.core.views.services.order_words.use_package', 'Use the new script with the package\'s order'); },
-	get unchanged() { return t('sewr.core.common.no_change', 'No change.'); },
+	get unchanged() { return protect('state', t('sewr.core.common.no_change', 'No change.')); },
 };
 export const orderTitleText = (name: string) => t('sewr.core.views.services.order_title', 'Order of {name}', { name });
 export const changeOrderLabel = (name: string) => t('sewr.core.views.services.change_order_label', 'Change the order of {name}', { name });
@@ -100,9 +100,9 @@ export const orderLoadErrorText = (error: string) => t('sewr.core.views.services
 const two = (n: number | undefined) => (n === undefined ? '' : String(n).padStart(2, '0'));
 
 // the package's numbers, where they differ from the script's now
-const packageText = (p: { start?: number; stop?: number }) => t('sewr.core.views.services.order_changed_here_package', '{which, select, both {Its order was changed here: the package\'s is start {start} and stop {stop}.} start {Its order was changed here: the package\'s is start {start}.} other {Its order was changed here: the package\'s is stop {stop}.}}', {
+const packageText = (p: { start?: number; stop?: number }) => protect('state', t('sewr.core.views.services.order_changed_here_package', '{which, select, both {Its order was changed here: the package\'s is start {start} and stop {stop}.} start {Its order was changed here: the package\'s is start {start}.} other {Its order was changed here: the package\'s is stop {stop}.}}', {
 	which: p.start !== undefined && p.stop !== undefined ? 'both' : p.start !== undefined ? 'start' : 'stop', start: two(p.start), stop: two(p.stop),
-});
+}));
 
 // What the page offers for a script's order, from rc list's row and
 // startup's: whether it can change (either line), the package's numbers
@@ -137,14 +137,16 @@ export function orderDraftView(s: Service, o: ScriptOrder, d: OrderDraft): { sta
 	const fixed = !o.stopLine && s.stop !== undefined ? 'STOP' : !o.startLine && s.start !== undefined ? 'START' : undefined;
 	return {
 		...(start ? { start } : {}), ...(stop ? { stop } : {}), change, ok: !start && !stop,
-		...(fixed ? { fixed: t('sewr.core.views.services.order_line_fixed', '{option, select, STOP {Its stop order ({order}) can\'t be changed here: the script has no plain STOP= line at its top, or sets it elsewhere too.} other {Its start order ({order}) can\'t be changed here: the script has no plain START= line at its top, or sets it elsewhere too.}}', { option: fixed, order: two(fixed === 'STOP' ? s.stop : s.start) }) } : {}),
+		...(fixed ? { fixed: protect('state', t('sewr.core.views.services.order_line_fixed', '{option, select, STOP {Its stop order ({order}) can\'t be changed here: the script has no plain STOP= line at its top, or sets it elsewhere too.} other {Its start order ({order}) can\'t be changed here: the script has no plain START= line at its top, or sets it elsewhere too.}}', { option: fixed, order: two(fixed === 'STOP' ? s.stop : s.start) })) } : {}),
 	};
 }
 
-const orderSet = (name: string, enabled: boolean) => t('sewr.core.views.services.order_set', '{enabled, select, yes {Order set: {name} takes its new place at the next boot.} other {Order set: {name} is disabled, and takes its new place once it\'s enabled.}}', { name, enabled: enabled ? 'yes' : 'no' });
-const newScriptIn = (name: string, kept: boolean) => t('sewr.core.views.services.new_script_in_place_old_runs', '{kept, select, yes {The new {name} script is in place, with your order.} other {The new {name} script is in place, with the package\'s order.}} If it\'s running, it runs the old script until it or the router restarts.', { name, kept: kept ? 'yes' : 'no' });
-const replacedAt = (path: string) => t('sewr.core.views.services.replaced_kept_at', 'The script it replaced is kept at {path}, readable by root only.', { path });
-const useNewLabel = (name: string) => t('sewr.core.views.services.use_new_label', 'Use the new {name} script', { name });
+const orderSet = (name: string, enabled: boolean) => protect('state', t('sewr.core.views.services.order_set', '{enabled, select, yes {Order set: {name} takes its new place at the next boot.} other {Order set: {name} is disabled, and takes its new place once it\'s enabled.}}', { name, enabled: enabled ? 'yes' : 'no' }));
+const newScriptIn = (name: string, kept: boolean) => sentences(
+	protect('state', t('sewr.core.views.services.new_script_in_place', '{kept, select, yes {The new {name} script is in place, with your order.} other {The new {name} script is in place, with the package\'s order.}}', { name, kept: kept ? 'yes' : 'no' })),
+	protect('warning', t('sewr.core.views.services.old_script_runs_until_restart', 'If it\'s running, it runs the old script until it or the router restarts.')));
+const replacedAt = (path: string) => protect('state', t('sewr.core.views.services.replaced_kept_at', 'The script it replaced is kept at {path}, readable by root only.', { path }));
+const useNewLabel = (name: string) => protect('confirm', t('sewr.core.views.services.use_new_label', 'Use the new {name} script', { name }));
 
 type OrderWork = 'order' | 'back' | 'keep' | 'package';
 
@@ -280,11 +282,11 @@ export class StartupOrder extends PageActions<OrderState, PageOn & { done: () =>
 // --- /etc/rc.local
 
 export const RC_LOCAL_TITLE = () => t('sewr.core.views.services.rc_local_title', 'Local startup (/etc/rc.local)');
-export const RC_LOCAL_INTRO = perLocale(() => around(user => sentences(aside('explain', t('sewr.core.views.services.explain.rc_local_intro', 'Shell commands run {user} at the end of every boot (by /etc/init.d/done).', { user })), t('sewr.core.views.services.rc_local_exit', 'Put them before \'exit 0\'. Saved at once; they run at the next boot.')), t('sewr.core.common.as_root', 'as root')));
-export const RC_LOCAL_WORDS = { get save() { return t('sewr.core.common.save', 'Save'); }, get saving() { return t('sewr.core.common.saving', 'Saving…'); }, get undo() { return t('sewr.core.common.undo_changes', 'Undo changes'); }, get saved() { return t('sewr.core.views.services.rc_local_words.saved', 'Saved. It runs at the next boot.'); }, get unchanged() { return t('sewr.core.common.no_change', 'No change.'); }, get label() { return '/etc/rc.local'; } };
+export const RC_LOCAL_INTRO = perLocaleList(() => around(user => sentences(aside('explain', t('sewr.core.views.services.explain.rc_local_intro', 'Shell commands run {user} at the end of every boot (by /etc/init.d/done).', { user })), aside('hint', t('sewr.core.views.services.hint.rc_local_exit', 'Put them before \'exit 0\'.')), protect('warning', t('sewr.core.views.services.rc_local_saved_at_once', 'Saved at once; they run at the next boot.'))), t('sewr.core.common.as_root', 'as root')));
+export const RC_LOCAL_WORDS = { get save() { return t('sewr.core.common.save', 'Save'); }, get saving() { return t('sewr.core.common.saving', 'Saving…'); }, get undo() { return t('sewr.core.common.undo_changes', 'Undo changes'); }, get saved() { return protect('state', t('sewr.core.views.services.rc_local_words.saved', 'Saved. It runs at the next boot.')); }, get unchanged() { return protect('state', t('sewr.core.common.no_change', 'No change.')); }, get label() { return '/etc/rc.local'; } };
 export const rcLocalLoadErrorText = (error: string) => t('sewr.core.views.services.can_t_read_etc_rc', 'Can\'t read /etc/rc.local: {error}', { error });
-export const RC_LOCAL_UNREADABLE = () => t('sewr.core.views.services.rc_local_unreadable', 'Can\'t read /etc/rc.local (not a file, or too long for this page).');
-export const rcLocalTooLongText = (max: number) => t('sewr.core.common.file_too_long_kib', 'Too long: at most {kib} KiB', { kib: max / 1024 });
+export const RC_LOCAL_UNREADABLE = () => protect('error', t('sewr.core.views.services.rc_local_unreadable', 'Can\'t read /etc/rc.local (not a file, or too long for this page).'));
+export const rcLocalTooLongText = (max: number) => protect('error', t('sewr.core.common.file_too_long_kib', 'Too long: at most {kib} KiB', { kib: max / 1024 }));
 
 // what's wrong with the text as edited, a note on it, and whether it's
 // changed from what the router has (as it would be written)

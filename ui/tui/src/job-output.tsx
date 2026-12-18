@@ -4,7 +4,7 @@
 // ↑/↓, page up/down, home/end scroll; Escape closes it (paused: a
 // question has the keys).
 
-import { jobMeta, jobOutcome, jobTitle, jobTone, jobWaiting, logText, NO_OUTPUT, PACKAGE_WORDS, type PackageJob, t } from '@sewr/core';
+import { jobMeta, jobOutcome, jobTitle, jobTone, jobWaiting, logText, NO_OUTPUT, NO_PACKAGE_ACTION, PACKAGE_WORDS, type PackageJob, t } from '@sewr/core';
 import { Box, useInput } from 'ink';
 import { useState } from 'react';
 import { Text } from './ink-text.tsx';
@@ -21,7 +21,7 @@ export function JobOutputLines({ job, text, width, height, paused = false, onClo
 	const head = job ? [
 		<Text key="t" wrap="truncate"><Text bold color={job.running ? 'cyan' : TONE_COLOR[jobTone(job)]}>{job.running ? `${G.ellipsis} ` : ''}{jobTitle(job)}</Text><Text dimColor>{jobMeta(job)}</Text></Text>,
 		...(job.running ? [] : wrapText(jobOutcome(job), width).map((l, k) => <Text key={`o${k}`} color={job.code === 0 ? undefined : TONE_COLOR[jobTone(job)]} dimColor={job.code === 0}>{l || ' '}</Text>)),
-	] : [<Text key="n" dimColor>{t('sewr.tui.job-output.no_package_action_yet', 'No package action yet.')}</Text>];
+	] : [<Text key="n" dimColor>{NO_PACKAGE_ACTION()}</Text>];
 	const out = text ? logText(text).replace(/\n$/, '').split('\n').flatMap(l => wrapText(l, Math.max(1, width - 2))) : [job?.running ? jobWaiting(job) : NO_OUTPUT()];
 	// (a row for how many lines are above, when some are)
 	const room = Math.max(1, height - head.length - 3 - (out.length > height - head.length - 3 ? 1 : 0));

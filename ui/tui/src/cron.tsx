@@ -99,7 +99,7 @@ export function CronView({ ubus, onExpired, width, height }: ViewProps) {
 					line: on => (
 						<Text>
 							<Text inverse={on} bold dimColor={!e.enabled}>{describeSchedule(e.fields)}</Text>
-							{!e.enabled && <Text color="yellow">{SEP}off</Text>}
+							{!e.enabled && <Text color="yellow">{SEP}{t('sewr.tui.cron.task_off', 'off')}</Text>}
 							<Text dimColor>{SEP}{e.command}</Text>
 						</Text>
 					),

@@ -218,6 +218,22 @@ main:focus { outline: none; }
    at the page's edges and the gap alone between cards (a theme that gives
    cards a background pads them) */
 .page { max-inline-size: var(--page-max); padding: var(--pad); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pad); }
+/* a page's or a form's data from an earlier visit (core's page-cache.ts), until its own load answers */
+:where(.page, .settings)[aria-busy="true"] { opacity: 0.7; }
+/* "Loading…" only once it's taken a moment: one that would show for a
+   tenth of a second only flickers (fills: the space it takes is there) */
+[data-loading], .card[aria-busy="true"] > p.muted:last-child { animation: loading-shows 0s 0.3s both; }
+@keyframes loading-shows { from { visibility: hidden; } }
+/* (a page shown only after the last one was kept up for it: at once) */
+[data-late] :is([data-loading], .card[aria-busy="true"] > p.muted:last-child) { animation: none; }
+/* the next page on its way, the last one shown meanwhile (held-page.tsx):
+   a line at the window's top, once it's taken a moment */
+.pages:has(> [hidden])::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 10; block-size: 2px; background: var(--accent); pointer-events: none; animation: page-wait-shows 0s 0.12s both; }
+@keyframes page-wait-shows { from { visibility: hidden; } }
+@media (prefers-reduced-motion: no-preference) {
+	.pages:has(> [hidden])::before { transform-origin: left; animation: page-wait 1s 0.12s ease-out both; }
+	@keyframes page-wait { from { transform: scaleX(0); } to { transform: scaleX(0.9); } }
+}
 .card { min-inline-size: 0; }
 /* a part of a card under a line (a backup's check, the cron form) */
 .card-part { padding-top: var(--space); border-top: var(--rule); }
@@ -354,6 +370,8 @@ html { scroll-padding-bottom: var(--bar-height, 0px); }
 .changes[data-phase="confirming"], .changes[data-phase="waiting"] { border-top-color: var(--warning-mark); }
 .changes[data-phase="rolled-back"], .changes[data-phase="failed"] { border-top-color: var(--danger-mark); }
 .changes[data-phase="applied"] { border-top-color: var(--success-mark); }
+/* a countdown ("87 s"), number and unit on one line */
+.countdown { white-space: nowrap; }
 /* the bar's row: what it says, its notes under that (a line each), the
    buttons at the end beside both */
 .changes-row { max-inline-size: var(--page-max); display: grid; grid-template: "says actions" auto "notes actions" auto / minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-4); }

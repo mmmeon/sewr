@@ -214,9 +214,9 @@ export function PackagesView(props: ViewProps) {
 			const had = data?.packages.find(x => x.name === p.name);
 			return had ? [{ key: 'n-installed', note: { text: installedAlreadyText(had.name, had.version), dim: true } }] : packageRow('n', p, ['install'], r);
 		},
-		enabled: !!data && canAct && access.may(packagesAccess.upload),
+		enabled: canAct && access.may(packagesAccess.upload),
 	});
-	const feeds = useFeedEntries({ ubus, onExpired, enabled: !!data && access.may(packagesAccess.feeds), canWrite: access.may(packagesAccess.setFeed) });
+	const feeds = useFeedEntries({ ubus, onExpired, enabled: access.may(packagesAccess.feeds), canWrite: access.may(packagesAccess.setFeed) });
 	const entries: Entry[] = [];
 	// the tabs, as on the web: the lines above them (the lists, the options, the job) on each
 	const { tab, line, keys: tabKeys } = usePageTabs(props, PACKAGES_TABS

@@ -6,20 +6,21 @@ import type { Lease } from '../leases.ts';
 import { type Lease6, lease6Key } from '../leases6.ts';
 import { expiresText } from './leases.ts';
 import { type Column, NONE, type ViewRow } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
+import { aside } from '../locale.ts';
 
 // the DHCP page's active leases, polled this often
 export const LEASES_POLL_MS = 10_000;
 
 // the client's DUID and IAID, where any lease has them
-export const leaseIdColumns: Column<'duid' | 'iaid'>[] = perLocale(() => ([{ key: 'duid', header: 'DUID' }, { key: 'iaid', header: 'IAID' }]));
+export const leaseIdColumns: Column<'duid' | 'iaid'>[] = perLocaleList(() => ([{ key: 'duid', header: 'DUID' }, { key: 'iaid', header: 'IAID' }]));
 export const hasLeaseIds = (items: Lease[]) => items.some(l => l.duid);
 
 // --- DHCPv6 leases (the page's second list)
 
 export type Lease6Column = 'host' | 'addresses' | 'duid' | 'iaid' | 'expires';
 
-export const lease6Columns: Column<Lease6Column>[] = perLocale(() => ([
+export const lease6Columns: Column<Lease6Column>[] = perLocaleList(() => ([
 	{ key: 'host', header: t('sewr.core.common.host', 'Host') },
 	{ key: 'addresses', header: t('sewr.core.common.addresses', 'Addresses') },
 	{ key: 'duid', header: 'DUID' },
@@ -62,7 +63,7 @@ export const MAKE_STATIC = () => t('sewr.core.views.leases.make_static', 'Make s
 
 export function staticLeaseAction(fixed: boolean, editable: boolean): { button?: string; text?: string } {
 	if (editable) return { button: fixed ? t('sewr.core.views.leases.edit_static_lease', 'Edit static lease') : MAKE_STATIC() };
-	return fixed ? { text: 'static' } : {};
+	return fixed ? { text: t('sewr.core.views.leases.static', 'static') } : {};
 }
 
 // a DHCPv6 lease's: row, its static lease's (dhcp.ts' hostRowForLease6);
@@ -70,9 +71,9 @@ export function staticLeaseAction(fixed: boolean, editable: boolean): { button?:
 // static all the same; temporary addresses can't be kept
 export function staticLease6Action(l: Pick<Lease6, 'temporary' | 'static'>, row: number, editable: boolean): { button?: string; text?: string } {
 	if (l.temporary) return {};
-	if (row < 0 && l.static) return { text: 'static' };
+	if (row < 0 && l.static) return { text: t('sewr.core.views.leases.static', 'static') };
 	return staticLeaseAction(row >= 0, editable);
 }
 
 // what the DHCP page leaves to LuCI
-export const DHCP_LEFT_TO_LUCI = () => t('sewr.core.views.leases.dhcp_left_to_luci_dns', 'Left to LuCI: the DNS settings of dnsmasq instances after the first (the DNS page sets the first one\'s).');
+export const DHCP_LEFT_TO_LUCI = () => aside('explain', t('sewr.core.views.leases.explain.dhcp_left_to_luci_dns', 'Left to LuCI: the DNS settings of dnsmasq instances after the first (the DNS page sets the first one\'s).'));

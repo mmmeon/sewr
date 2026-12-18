@@ -23,7 +23,7 @@ import { noteLines } from './cursor.tsx';
 import { askAbout, keyHint, useKeys, usePageInput } from './keys.ts';
 import { LoadFailed, Status, toneColor, type ViewProps } from './parts.tsx';
 import { G, SEP } from './glyphs.ts';
-import { t } from '@sewr/core';
+import { LOADING, t } from '@sewr/core';
 
 const CHECKS = Object.values(servicesAccess);
 
@@ -31,7 +31,7 @@ export function StartupView(props: ViewProps) {
 	const { ubus, onExpired, client, changes, width, height } = props;
 	const { apply } = useStore(changes);
 	const access = useAccess(ubus, CHECKS, onExpired);
-	const { data: list, error, reload } = usePageLoad(() => loadServices(ubus), serviceError, onExpired, [ubus]);
+	const { data: list, error, reload, stale } = usePageLoad(() => loadServices(ubus), serviceError, onExpired, [ubus], true, { session: ubus, key: 'services' });
 	const actions = useController(() => new ServiceActions(ubus), [ubus], { expired: onExpired, done: reload });
 	const { busy, result } = useStore(actions);
 	const { ask } = useKeys();
@@ -162,7 +162,7 @@ export function StartupView(props: ViewProps) {
 	return (
 		<ItemsView entries={entries} width={width} height={height} keys={os.draft ? '' : [keyHint('r', t('sewr.tui.keys.hint.refresh', 'refresh')), keyHint('t', t('sewr.tui.keys.hint.order', 'order'))].join(SEP)}
 			status={!list && (error ? <LoadFailed text={servicesLoadErrorText(error)} /> : <Status data={undefined} />)}
-			focus={focus} before={[{ text: STARTUP_NOTE(), dim: true }, error && { text: refreshErrorText(error), color: 'red' }, os.loadError && { text: orderLoadErrorText(os.loadError), color: 'red' }, ...extras.said()]} />
+			focus={focus} before={[{ text: STARTUP_NOTE(), dim: true }, stale && !error && { text: LOADING(), dim: true, stale: true }, error && { text: refreshErrorText(error), color: 'red' }, os.loadError && { text: orderLoadErrorText(os.loadError), color: 'red' }, ...extras.said()]} />
 	);
 }
 

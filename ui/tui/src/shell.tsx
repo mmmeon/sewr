@@ -24,11 +24,11 @@
 import {
 	accountDismissals, AccountPrefsStore, memoryDismissals, allowed, AccessController, type ApplyState, Changes, type ChangesOptions, countChanges, EditLock, type FollowUp, hiddenPagesText, isSessionGone, loadBoard, loadNetworkSite,
 	builtInAnswers, builtInPolled, loadExtListOnly, mayRead, mayWrite, memoryStore, type NavGroup, navigation, leaveWarning, type NetworkSite, ownApply, pageChecks, type PageInfo, PAGES, preflightKey,
-	EXT_DENIED, EXT_MISSING, extLoadNotice, NOTICE_IDS, reachNotices, EXT_RETRY_MS, HeldList, isExtLoadFailure, moreText, type ExtFiles, type ExtShared, driftNeeds, extGuardsNeeds, healthMore, type ExtList, extListNeeds, extListStep, nextExtList, partsText, pluginPageNeeds, Reachability,
+	EXT_DENIED, EXT_MISSING, extLoadNotice, NOTICE_IDS, protect, reachNotices, EXT_RETRY_MS, HeldList, isExtLoadFailure, moreText, type ExtFiles, type ExtShared, driftNeeds, extGuardsNeeds, healthMore, type ExtList, extListNeeds, extListStep, nextExtList, partsText, pluginPageNeeds, Reachability,
 	type NoticeAction, type NoticeDismissals, Notices, type Notice, RESTAGE_FAILED, restage, restagedText, sampleHealth, type SearchAccess, searchFormChecks, seedAccountPrefs, sewrVersionNote, withPackagePages,
 	ExternalRollbacks, jobGrant, jobPage, SessionJob, sessionIdleMs, UserActivity, inFlight, noticesNeeds, RouterNotices, routerNoticesGrants, ROUTER_BACKOFF, secondsLeft, type Session, sessionEnd, sessionEndedText, SignIn, StagedRisk,
 	StagedSnapshots, Store, syncNeeds, TERMINAL_CLIENT, Ubus, Uci, type UciChanges, UNCONFIRMED_ROLLS_BACK,
-	groupTitle, onLocale, wording,
+	groupTitle, onLocale, wording, clearCache,
 } from '@sewr/core';
 import { Box, useInput, useWindowSize } from 'ink';
 import { frame } from './frame.ts';
@@ -51,7 +51,8 @@ import { JobOutputLines } from './job-output.tsx';
 import { PluginPageView } from './plugin-page.tsx';
 import { SearchMenu } from './search.tsx';
 import { borderOf, G, SEP } from './glyphs.ts';
-import { accountAsides, type AsideKind, asideShown, t } from '@sewr/core';
+import { accountAsides, aside, type AsideKind, asideShown, sentences, t } from '@sewr/core';
+import { HeldView } from './held.tsx';
 
 interface Props {
 	ubus: Ubus;
@@ -82,7 +83,7 @@ const PAGE_ROWS = 8;
 const noJob = new Store<{ job?: undefined; text: string }>({ text: '' });
 // the notices' ids (core's Notices): the sources the shell has
 const N = NOTICE_IDS;
-const RESTAGING = () => t('sewr.tui.shell.restaging', 'Signed in. Staging your unapplied changes again{ellipsis}', { ellipsis: G.ellipsis });
+const RESTAGING = () => protect('state', t('sewr.tui.shell.restaging', 'Signed in. Staging your unapplied changes again{ellipsis}', { ellipsis: G.ellipsis }));
 const probeCall = { scope: 'ubus', object: 'session', function: 'access' };
 // how long quitting waits for what's under way on the page to stop (an upload's part removed)
 const STOP_MS = 3000;
@@ -182,6 +183,8 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 	// (applying: an apply was under way; ended: one had just ended so)
 	const [expire] = useState(() => (message?: string, applying = false, ended?: ApplyState) => {
 		if (endedRef.current || leavingRef.current) return;
+		// the pages' data kept for revisits goes with the session (core's page-cache.ts)
+		clearCache();
 		// what's staged again once signed in (core's sessionEnd)
 		const { waiting, lost } = sessionEnd(changes.state, applying, ended);
 		setQuestion(undefined);
@@ -206,6 +209,7 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 	const rollsBack = useRef(false);
 	const signedIn = async (s: Session) => {
 		const was = ended;
+		clearCache();
 		// the old session's loops (an apply it followed) stop: they'd go on with the new one
 		changes.reset();
 		// (the last sign-in's notice isn't raised again as the count drops)
@@ -561,9 +565,9 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 		// the apply or the changes, and what's under way, both said
 		const going = [...underWay.values()][0];
 		const why = [
-			applying ? partsText(leaveWarning(a, left, 'quit')) : count ? t('sewr.tui.shell.signing_out_drops_unapplied', '{count, plural, one {Signing out drops # unapplied change.} other {Signing out drops # unapplied changes.}}', { count: count }) : '',
-			going ? t('sewr.tui.shell.quitting_stops_it', '{what}: quitting stops it.', { what: going.what }) : '',
-		].filter(Boolean).join(' ') || (editing ? t('sewr.tui.shell.has_unsaved_edits', '{title} has unsaved edits.', { title: page.title }) : undefined);
+			applying ? partsText(leaveWarning(a, left, 'quit')) : count ? protect('warning', t('sewr.tui.shell.signing_out_drops_unapplied', '{count, plural, one {Signing out drops # unapplied change.} other {Signing out drops # unapplied changes.}}', { count: count })) : '',
+			going ? protect('warning', t('sewr.tui.shell.quitting_stops_it', '{what}: quitting stops it.', { what: going.what })) : '',
+		].filter(Boolean).join(' ') || (editing ? protect('warning', t('sewr.tui.shell.has_unsaved_edits', '{title} has unsaved edits.', { title: page.title })) : undefined);
 		if (!why) return leave();
 		setMenu(false);
 		setSearching(false);
@@ -598,7 +602,8 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 			setNoticesOpen(false);
 			return go(p, query);
 		}
-		notices.raise({ id: N.goto, tone: 'warn', title: t('sewr.tui.shell.no_page_here_g_lists', 'No page {path} here: g lists them.', { path }), lasts: { ms: 3000 } });
+		const lists = aside('hint', t('sewr.tui.shell.hint.g_lists_pages', 'g lists them.'));
+		notices.raise({ id: N.goto, tone: 'warn', title: sentences(t('sewr.tui.shell.no_page_here', 'No page {path} here.', { path }), lists), lasts: { ms: 3000 } });
 	};
 	setGotoHandler(path => {
 		if (gate.captured || question || ended || searching || buttons || leaving) return;
@@ -721,9 +726,12 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 							    the bottom) */}
 							<Box flexDirection="column" flexShrink={0}>
 								<Keys.Provider value={{ ...keys, gate: pageGate }}>
-									{plugin ? <PluginPageView key={page.path} {...viewProps} page={plugin} answers={plugins?.access} />
-										: builtIn ? <PluginPageView key={page.path} {...viewProps} page={builtIn} answers={builtInAnswered} />
-										: <View key={page.path} {...viewProps} />}
+									{/* the last page kept up until this one is ready (held.tsx) */}
+									<HeldView at={page.path} hold={!query}>
+										{plugin ? <PluginPageView key={page.path} {...viewProps} page={plugin} answers={plugins?.access} />
+											: builtIn ? <PluginPageView key={page.path} {...viewProps} page={builtIn} answers={builtInAnswered} />
+											: <View key={page.path} {...viewProps} />}
+									</HeldView>
 								</Keys.Provider>
 							</Box>
 						</Box>
@@ -731,7 +739,7 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 						<Box flexGrow={1} flexShrink={1} />
 						{question && <Ask question={question} width={width} maxRows={askRoom} onDone={() => setQuestion(undefined)} />}
 						{bar.node}
-						{leaving && <Text>{t('sewr.tui.shell.signing_out', 'Signing out{ellipsis}', { ellipsis: G.ellipsis })}</Text>}
+						{leaving && <Text>{protect('state', t('sewr.tui.shell.signing_out', 'Signing out{ellipsis}', { ellipsis: G.ellipsis }))}</Text>}
 						{rowShown && <NoticeRow notices={shownNotices} />}
 						{/* (the notices' count kept at the end: the other keys cut before it) */}
 						{!modal && !captured && <Box>
@@ -752,10 +760,10 @@ function HeaderLine({ width, groups, group, hidden, host, model, user, demo }: {
 	width: number; groups: NavGroup[]; group?: NavGroup; hidden: number; host: string; model?: string; user: string; demo?: boolean;
 }) {
 	// one text for the line as measured and as drawn
-	const notAllowed = hidden > 0 ? t('sewr.tui.shell.not_allowed', '{dot} {count} not allowed ({key})', { dot: G.dot, count: hidden, key: 'g' }) : '';
+	const notAllowed = hidden > 0 ? protect('state', t('sewr.tui.shell.not_allowed', '{dot} {count} not allowed ({key})', { dot: G.dot, count: hidden, key: 'g' })) : '';
 	const left = [...groups.map(x => groupTitle(x.group)), ...notAllowed ? [notAllowed] : []].join('  ');
 	const room = width - columnsOf(left) - 2;
-	const lead = demo ? `DEMO${SEP}` : '';
+	const lead = demo ? `${t('sewr.tui.shell.demo', 'DEMO')}${SEP}` : '';
 	const full = `${lead}${host}${model ? `${SEP}${model}` : ''}${SEP}${user}`;
 	const right = model && columnsOf(full) <= room ? full : columnsOf(`${lead}${host}${SEP}${user}`) <= room ? `${lead}${host}${SEP}${user}` : '';
 	return (
@@ -806,7 +814,7 @@ function PageLine({ pages, current, width }: { pages: PageInfo[]; current: PageI
 // a question's keys, for the line as measured and as drawn
 const askKeys = (q: Question) => ({
 	yes: hintParts('y', q.yes), no: hintParts('n', t('sewr.tui.keys.cancel', 'cancel')),
-	again: t('sewr.tui.shell.press_again', 'press {key} again', { key: 'y' }),
+	again: protect('confirm', t('sewr.tui.shell.press_again', 'press {key} again', { key: 'y' })),
 });
 const askRows = (q: Question, width: number) => {
 	const k = askKeys(q);

@@ -13,6 +13,7 @@ import { isSessionGone, type Ubus } from '../client.ts';
 import type { Client } from './common.ts';
 import { AFTER_WORDS, packageActionKey, packageActionQuestion, type PackageActions, translationsErrorText } from './packages.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 export interface InstallAsk {
 	name: string;
@@ -27,7 +28,7 @@ export const TRANSLATIONS_WORDS = {
 	get loading() { return AFTER_WORDS.loading; },
 	// the box's flag; the names go below it (a terminal cuts a long label short)
 	flag: (n: number) => t('sewr.core.views.package-install.flag', '{count, plural, one {With its translation} other {With its translations}}', { count: n }),
-	get none() { return t('sewr.core.views.package-install.none', 'No translation of it for the languages here.'); },
+	get none() { return protect('state', t('sewr.core.views.package-install.none', 'No translation of it for the languages here.')); },
 };
 
 // What's asked before installing ask.name: its translations (the box's
@@ -39,7 +40,7 @@ export function installQuestion(a: InstallAsk, client: Client, about: RiskAbout 
 	const names = [a.name, ...(a.translations ? a.offer?.install ?? [] : [])];
 	const risk = packageActionQuestion('install', a.name, client, about);
 	const simulate = actionOptions('install', about.opts).simulate ? 'yes' : 'no';
-	const label = t('sewr.core.views.package-install.install_label', '{simulate, select, yes {{count, plural, =0 {Simulate installing {name}} one {Simulate installing {name} and its translation} other {Simulate installing {name} and its translations}}} other {{count, plural, =0 {Install {name}} one {Install {name} and its translation} other {Install {name} and its translations}}}}', { simulate, count: names.length - 1, name: a.name });
+	const label = protect('confirm', t('sewr.core.views.package-install.install_label', '{simulate, select, yes {{count, plural, =0 {Simulate installing {name}} one {Simulate installing {name} and its translation} other {Simulate installing {name} and its translations}}} other {{count, plural, =0 {Install {name}} one {Install {name} and its translation} other {Install {name} and its translations}}}}', { simulate, count: names.length - 1, name: a.name }));
 	return {
 		label, names, ask: t('sewr.core.common.action_now', '{label} now?', { label }), detail: risk?.detail ?? '', strong: !!risk?.strong, refused: !!risk?.refused,
 	};

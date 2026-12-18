@@ -10,6 +10,7 @@
 import { Store } from './client.ts';
 import { EXT_LOAD_FAILED } from './startup.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // in this order of urgency
 export type NoticeTone = 'bad' | 'warn' | 'running' | 'ok' | 'info';
@@ -233,7 +234,7 @@ export function reachNotices(notices: Notices, probeNow: () => void, ellipsis = 
 			notices.raise({
 				id, tone: 'warn', title: offline ? t('sewr.core.notices.offline_trying_again', 'This device is offline, so the router can\'t be reached. Trying again every few seconds.')
 					: t('sewr.core.notices.unreachable_trying_again', 'Can\'t reach the router. Trying again every few seconds.'),
-				...(probing ? { progress: `trying${ellipsis}` } : {}), actions: [{ label: t('sewr.core.notices.try_now', 'Try now'), run: 'probe', disabled: probing }],
+				...(probing ? { progress: protect('state', t('sewr.core.notices.trying', 'trying{ellipsis}', { ellipsis })) } : {}), actions: [{ label: t('sewr.core.notices.try_now', 'Try now'), run: 'probe', disabled: probing }],
 			}, probeNow);
 		} else if (down) {
 			down = false;

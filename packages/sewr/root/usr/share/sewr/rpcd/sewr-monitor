@@ -392,11 +392,14 @@ function processes(asked, main) {
 
 const killing = common.busy_flag(30);
 
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const START_TIME = /^[0-9]{1,20}$/;
 function kill(req) {
 	const a = req.args;
 	const pid = a.pid, sig = a.signal, start = a.start;
 	if (type(pid) != 'int' || pid < 1 || pid > PID_MAX || type(sig) != 'string' || !SIGNALS[sig]
-	    || type(start) != 'string' || !match(start, /^[0-9]{1,20}$/) || (a.force != null && type(a.force) != 'bool'))
+	    || type(start) != 'string' || !match(start, START_TIME) || (a.force != null && type(a.force) != 'bool'))
 		return fail(req, STATUS_INVALID_ARGUMENT);
 	if (pid == 1)
 		return { refused: 'init' };

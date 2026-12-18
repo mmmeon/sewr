@@ -509,9 +509,12 @@ function info(req) {
 
 // LuCI's configured language (luci.main.lang: auto, or a code such as de
 // or zh_cn), or null without one
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const LANG_CODE = /^[A-Za-z0-9_-]{1,32}$/;
 function luci_lang() {
 	const v = cursor()?.get('luci', 'main', 'lang');
-	return type(v) == 'string' && match(v, /^[A-Za-z0-9_-]{1,32}$/) ? v : null;
+	return type(v) == 'string' && match(v, LANG_CODE) ? v : null;
 }
 
 function translations(req) {

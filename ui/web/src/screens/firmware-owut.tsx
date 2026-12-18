@@ -8,8 +8,8 @@
 // page follows the job with a watch of its own.
 
 import {
-	firmwareError, isOwutJob, JOB_WORDS, jobMeta, jobOutcome, jobOutputLabel, jobTitle, jobTone, jobWaiting, type JobWatch, loadOwutStatus, logText, NO_OUTPUT, OWUT_INTRO,
-	OWUT_WORDS, jobStoppable, owutNotesUrl, owutOffer, owutOfferText, owutQuestion, owutUpgradeWanted, type OwutUpgrade, PACKAGE_WORDS, pageJobWatch, stopJob, stopJobQuestion, type Ubus,
+	firmwareError, isOwutJob, JOB_WORDS, jobMeta, jobOutcome, jobOutputLabel, jobTitle, jobTone, jobWaiting, type JobWatch, loadOwutStatus, logText, NO_OUTPUT, OWUT_INTRO, owutLoadErrorText,
+	OWUT_WORDS, jobStoppable, owutNotesUrl, owutOffer, owutOfferText, owutQuestion, owutUpgradeWanted, type OwutUpgrade, PACKAGE_WORDS, pageJobWatch, protect, stopJob, stopJobQuestion, type Ubus,
 	OWUT_OPTION_WORDS, owutRemoveHint, OWUT_ROOTFS_NOTE, owutConfiguredText, owutDraftOptions, owutRootfsHelp, owutRootfsSizeOffered, type OwutStatus, type OwutAsked,
 } from '@sewr/core';
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
@@ -80,7 +80,7 @@ export function OwutCard({ ubus, onExpired, changes, watch, o, mayUpgrade, maySt
 		if (owut && !owut.running) void status.reload();
 	}, [owut?.id, owut?.running]);
 
-	if (status.error && !status.data) return <section class="card"><h2>{OWUT_WORDS.heading}</h2><p class="error" data-state="bad" role="alert">{`${t('sewr.web.screens.firmware-owut.can_t_load_the_firmware', 'Can\'t load the firmware check:')} `}{status.error}{' '}
+	if (status.error && !status.data) return <section class="card"><h2>{OWUT_WORDS.heading}</h2><p class="error" data-state="bad" role="alert">{owutLoadErrorText(status.error)}{' '}
 		<button class="link" onClick={() => void status.reload()}>{t('sewr.core.common.retry', 'Retry')}</button></p></section>;
 	if (!status.data || !offer) return null;
 	const said = owutOfferText(offer, status.data);
@@ -105,7 +105,7 @@ export function OwutCard({ ubus, onExpired, changes, watch, o, mayUpgrade, maySt
 		try {
 			await stopJob(ubus);
 		} catch (err) {
-			setStopError(t('sewr.core.common.couldnt_stop', 'Couldn\'t stop it: {error}', { error: firmwareError(err) }));
+			setStopError(protect('error', t('sewr.core.common.couldnt_stop', 'Couldn\'t stop it: {error}', { error: firmwareError(err) })));
 		} finally {
 			setStopping(false);
 			void watch.poll();
@@ -117,7 +117,7 @@ export function OwutCard({ ubus, onExpired, changes, watch, o, mayUpgrade, maySt
 			<p class={said.tone === 'warn' ? 'notice' : said.tone === 'ok' ? undefined : 'muted'} data-state={said.tone}>{said.text}{' '}
 				{(offer.kind === 'upgrade' || offer.kind === 'blocked') && <a href={owutNotesUrl(offer.version)} target="_blank" rel="noopener noreferrer">{OWUT_WORDS.notes}</a>}</p>
 			{offer.kind === 'upgrade' && OWUT_INTRO() && <p class="muted small">{OWUT_INTRO()}</p>}
-			{offer.kind === 'blocked' && offer.missing.length > 0 && options && <p class="muted small">{owutRemoveHint(offer.missing.length)}</p>}
+			{offer.kind === 'blocked' && offer.missing.length > 0 && options && owutRemoveHint(offer.missing.length) && <p class="muted small">{owutRemoveHint(offer.missing.length)}</p>}
 			{owut && <div class="card-part">
 				<p>
 					{owut.running && <><span class="spinner" aria-hidden="true" />{' '}</>}
@@ -146,7 +146,7 @@ export function OwutCard({ ubus, onExpired, changes, watch, o, mayUpgrade, maySt
 				{/* stays focusable while it starts (aria-disabled): focus comes back here when the question closes */}
 				<button type="button" class="danger" disabled={running || !!asked?.problem} aria-disabled={starting || undefined} aria-expanded={confirm.asking === 'upgrade'}
 					onClick={e => !starting && ask(e)}>{starting ? OWUT_WORDS.starting : OWUT_WORDS.upgrade(offer.version)}</button>
-				{running && <span class="muted small">{t('sewr.core.common.wait_for_job', '{job}: wait for it to end (Packages).', { job: jobTitle(job!) })}</span>}
+				{running && <span class="muted small" role="status">{t('sewr.core.common.wait_for_job', '{job}: wait for it to end (Packages).', { job: jobTitle(job!) })}</span>}
 			</div>}
 			{/* (said where Upgrade was pressed) */}
 			{error && <p class="error" data-state="bad" role="alert">{error}</p>}

@@ -195,8 +195,11 @@ function drop() {
 // file in /etc/config to roll back to, so what it applied onto couldn't
 // be compared with what's read. read: a test's, run once the cursors
 // have read.
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const CONFIG_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 function views(config, text, delta, read) {
-	if (type(config) != 'string' || !match(config, /^[A-Za-z0-9_-]{1,64}$/) || type(text) != 'string' || type(delta) != 'string')
+	if (type(config) != 'string' || !match(config, CONFIG_NAME) || type(text) != 'string' || type(delta) != 'string')
 		return { error: 'not a config and its texts' };
 	// (an empty one, which uci commit leaves, changes nothing)
 	const cli_changes = () => {

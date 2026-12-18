@@ -5,11 +5,11 @@
 // tab it's in.
 
 import { DHCP, dhcpSettings } from '../dhcp.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { focusSection } from '../form.ts';
 import type { FocusSpec } from '../search.ts';
 
-export const DHCP_TABS = perLocale(() => ([
+export const DHCP_TABS = perLocaleList(() => ([
 	{ id: 'servers', label: t('sewr.core.views.dhcp.tab_servers', 'Servers'), sections: [DHCP.servers] },
 	{ id: 'leases', label: t('sewr.core.views.dhcp.tab_leases', 'Leases'), sections: [DHCP.hosts] },
 	{ id: 'dnsmasq', label: 'dnsmasq', sections: [DHCP.instances, DHCP.relays] },

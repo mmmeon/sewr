@@ -5,7 +5,7 @@
 // copied, saved as a file and read as a QR code, and goes with the panel.
 
 import {
-	actionQuestion, ASKING, LIST_HELP, type PanelAction, type Panels, type PanelView, qrMatrix, runLabel, SHOW_SECRET_NOTE, type StatusValue, type StatusView,
+	actionQuestion, ASKING, panelFieldHelp, type PanelAction, type Panels, type PanelView, qrMatrix, runLabel, SHOW_SECRET_NOTE, type StatusValue, type StatusView,
 } from '@sewr/core';
 import { Fragment } from 'preact';
 import { useId, useMemo, useState } from 'preact/hooks';
@@ -13,7 +13,7 @@ import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import { useStore } from '../hooks.ts';
 import { QrCode } from '../qr-code.tsx';
 import { pickedText, saveFile } from '../save-file.ts';
-import { t } from '@sewr/core';
+import { aside, protect, sentences, t } from '@sewr/core';
 
 // A row's or a page's buttons, each its panel once pressed, asked first
 // where the definition says. part: only the buttons, or only what's under
@@ -84,9 +84,11 @@ function Panel({ view: v, onType, onRun, onClose, press }: {
 	const copy = async () => {
 		try {
 			await navigator.clipboard.writeText(v.show!.text);
-			setCopied('Copied.');
+			setCopied(protect('state', t('sewr.web.screens.action-panel.copied', 'Copied.')));
 		} catch {
-			setCopied(t('sewr.web.screens.action-panel.the_browser_didn_t_let', 'The browser didn\'t let the page copy it: select the text and copy it.'));
+			setCopied(sentences(
+				protect('error', t('sewr.web.screens.action-panel.copy_refused', 'The browser didn\'t let the page copy it.')),
+				aside('advice', t('sewr.web.screens.action-panel.advice.select_and_copy', 'Select the text and copy it.'))));
 		}
 	};
 	const fields = v.action.fields.length > 0;
@@ -95,7 +97,7 @@ function Panel({ view: v, onType, onRun, onClose, press }: {
 			{v.action.secret && <p class="notice" data-state="warn">{SHOW_SECRET_NOTE()}</p>}
 			{v.fields.map(({ field: f, value, error }) => {
 				const fid = `${id}-${f.name}`;
-				const help = f.type === 'list' ? [f.help, LIST_HELP()].filter(Boolean).join('. ') : f.help;
+				const help = panelFieldHelp(f);
 				return (
 					<div key={f.name} class="field">
 						<label for={fid}>{f.label}{f.required && <span class="muted" aria-hidden="true"> *</span>}</label>
@@ -148,7 +150,7 @@ export function ProtoStatusView({ view }: { view: StatusView }) {
 			</p>
 			: <Fragment key={k}>
 				{b.title && <p class="small"><strong>{b.title}</strong></p>}
-				{b.rows.length === 0 ? <p class="muted small">{b.empty ?? 'None.'}</p>
+				{b.rows.length === 0 ? <p class="muted small">{b.empty ?? protect('state', t('sewr.core.common.none_listed', 'None.'))}</p>
 					: <div class="table-scroll">
 						<table class="stack small">
 							<thead><tr>{b.columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>

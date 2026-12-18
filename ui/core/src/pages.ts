@@ -9,7 +9,8 @@
 
 import { type AccessCheck, allowed } from './client.ts';
 import { uciNeeds } from './access.ts';
-import { inEnglish, perLocale, t } from './i18n.ts';
+import { inEnglish, perLocaleList, t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { formatList } from './intl.ts';
 import {
 	backupNeeds, connectionsNeeds, cronNeeds, diagNeeds, firmwareNeeds, graphsNeeds, healthNeeds, historyNeeds, kernelLogNeeds, packagesNeeds, processesNeeds,
@@ -76,12 +77,12 @@ const pages = (): PageInfo[] => [
 	{ path: '/firmware', title: t('sewr.core.pages.title.firmware', 'Firmware'), group: 'System', needs: firmwareNeeds, acl: 'sewr-firmware' },
 	{ path: '/packages', title: t('sewr.core.pages.title.packages', 'Packages'), group: 'System', needs: packagesNeeds, acl: 'sewr-packages' },
 	{ path: '/history', title: t('sewr.core.pages.title.history', 'History'), group: 'System', needs: historyNeeds, acl: 'private-sewr-secret-history' },
-	// this client's own choices, kept where it runs (no ACL: nothing of the router's); last of System
-	{ path: '/settings', title: t('sewr.core.pages.title.sewr_settings', 'sewr settings'), group: 'System', order: 99, intro: t('sewr.core.pages.settings_intro', 'theme look colour scheme dark light appearance preferences notices configs watching changes') },
+	// this client's own choices, kept where it runs (no ACL: nothing of the router's); last of Plugins
+	{ path: '/settings', title: t('sewr.core.pages.title.sewr_settings', 'sewr'), group: 'Plugins', order: 99, intro: t('sewr.core.pages.settings_intro', 'theme look colour scheme dark light appearance preferences notices configs watching changes') },
 ];
 
 // the built-in pages in the UI's language, each with its English title where that differs
-export const PAGES: PageInfo[] = perLocale(() => {
+export const PAGES: PageInfo[] = perLocaleList(() => {
 	const english = inEnglish(pages);
 	return pages().map((p, i) => (english[i].title === p.title ? p : { ...p, english: english[i].title }));
 });
@@ -155,7 +156,7 @@ export function navigation(pages: PageInfo[], access: Map<string, boolean> | und
 // what's said for pages the navigation leaves out, with the ACL groups that grant them
 export function hiddenPagesText(hidden: PageInfo[], acls: string[]): string | undefined {
 	if (!hidden.length) return undefined;
-	return t('sewr.core.pages.not_shown_no_access', 'Not shown (no access): {pages}. ACL groups: {groups}.', { pages: formatList(hidden.map(p => p.title), 'unit'), groups: formatList(acls, 'unit') });
+	return protect('state', t('sewr.core.pages.not_shown_no_access', 'Not shown (no access): {pages}. ACL groups: {groups}.', { pages: formatList(hidden.map(p => p.title), 'unit'), groups: formatList(acls, 'unit') }));
 }
 
 // why a page the session can't open isn't shown (the web's page, opened by its address)

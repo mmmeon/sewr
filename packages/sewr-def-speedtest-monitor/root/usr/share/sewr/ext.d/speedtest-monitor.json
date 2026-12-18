@@ -66,7 +66,7 @@
 		"run_librespeed": {
 			"label": { "text": "Run LibreSpeed test", "key": "speedtest-monitor.run_librespeed_test" },
 			"call": { "object": "file", "method": "exec", "params": { "command": "/usr/bin/speedtest-monitor", "params": ["start", "librespeed"] } },
-			"confirm": { "text": "Run a LibreSpeed test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.", "key": "speedtest-monitor.run_a_librespeed_test_now_it" },
+			"confirm": [{ "text": "Run a LibreSpeed test now?", "key": "speedtest-monitor.run_a_librespeed_test_now" }, { "text": "It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.", "key": "speedtest-monitor.librespeed_downloads_at_full_speed", "kind": "warning" }],
 			"needs": ["librespeed"],
 			"unavailable": { "text": "Install the librespeed-curl package to run LibreSpeed tests.", "key": "speedtest-monitor.librespeed_unavailable" },
 			"busyWhile": { "source": "status", "since": "started", "maxSeconds": 1800 },
@@ -77,7 +77,7 @@
 		"run_iperf3": {
 			"label": { "text": "Run iperf3 test", "key": "speedtest-monitor.run_iperf3_test" },
 			"call": { "object": "file", "method": "exec", "params": { "command": "/usr/bin/speedtest-monitor", "params": ["start", "iperf3"] } },
-			"confirm": { "text": "Run an iperf3 test now? It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.", "key": "speedtest-monitor.run_an_iperf3_test_now_it" },
+			"confirm": [{ "text": "Run an iperf3 test now?", "key": "speedtest-monitor.run_an_iperf3_test_now" }, { "text": "It downloads and uploads at full speed for the configured duration in each direction: mind metered connections.", "key": "speedtest-monitor.iperf3_downloads_at_full_speed", "kind": "warning" }],
 			"needs": ["iperf3"],
 			"unavailable": { "text": "Install the iperf3 package to run iperf3 tests.", "key": "speedtest-monitor.install_the_iperf3_package_to_run" },
 			"busyWhile": { "source": "status", "since": "started", "maxSeconds": 1800 },
@@ -215,7 +215,7 @@
 						"section": "main",
 						"fields": [
 							{ "option": "scheduled", "label": { "text": "Scheduled tests", "key": "speedtest-monitor.scheduled_tests" }, "type": "list", "choices": [["librespeed", { "text": "LibreSpeed", "key": "speedtest-monitor.librespeed" }], ["iperf3", { "text": "iperf3", "key": "speedtest-monitor.iperf3" }]],
-								"help": { "text": "Each run downloads and uploads for the configured duration at full speed, roughly line speed × duration of data in each direction. Mind metered connections.", "key": "speedtest-monitor.each_run_downloads_and_uploads_for" } },
+								"help": [{ "text": "Each run downloads and uploads for the configured duration at full speed, roughly line speed × duration of data in each direction.", "key": "speedtest-monitor.each_run_downloads_and_uploads" }, { "text": "Mind metered connections.", "key": "speedtest-monitor.mind_metered_connections", "kind": "warning" }] },
 							{ "option": "interval", "label": { "text": "Interval (hours)", "key": "speedtest-monitor.interval_hours" }, "type": "number", "min": 1, "max": 720, "default": "6" },
 							{ "option": "hour", "label": { "text": "At hours", "key": "speedtest-monitor.at_hours" }, "type": "list",
 								"choices": [["0", "00:00"], ["1", "01:00"], ["2", "02:00"], ["3", "03:00"], ["4", "04:00"], ["5", "05:00"], ["6", "06:00"], ["7", "07:00"], ["8", "08:00"], ["9", "09:00"], ["10", "10:00"], ["11", "11:00"], ["12", "12:00"], ["13", "13:00"], ["14", "14:00"], ["15", "15:00"], ["16", "16:00"], ["17", "17:00"], ["18", "18:00"], ["19", "19:00"], ["20", "20:00"], ["21", "21:00"], ["22", "22:00"], ["23", "23:00"]],
@@ -225,7 +225,7 @@
 							{ "option": "history_days", "label": { "text": "Keep history (days)", "key": "speedtest-monitor.keep_history_days" }, "type": "number", "min": 1, "max": 3650, "default": "30",
 								"help": { "text": "About 200 bytes per run: 30 days of 6-hourly runs take about 25 kB.", "key": "speedtest-monitor.about_200_bytes_per_run_30" } },
 							{ "option": "history_path", "label": { "text": "History file", "key": "speedtest-monitor.history_file" }, "type": "text", "validate": "abspath", "default": "/var/lib/speedtest-monitor/history",
-								"help": { "text": "The default under /var is in RAM: no flash wear, but emptied on reboot. Choose a path on flash or USB storage to keep it across reboots.", "key": "speedtest-monitor.the_default_under_var_is_in" } }
+								"help": [{ "text": "The default under /var is in RAM: no flash wear, but emptied on reboot.", "key": "speedtest-monitor.the_default_under_var_is_ram", "kind": "warning" }, { "text": "Choose a path on flash or USB storage to keep it across reboots.", "key": "speedtest-monitor.choose_a_path_on_flash", "kind": "advice" }] }
 						]
 					},
 					{

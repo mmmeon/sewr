@@ -20,7 +20,8 @@ import { liveRouteRows, routingView } from '../src/views/routing.ts';
 import { pollInterval } from '../src/views/poll.ts';
 import { spokenSeconds } from '../src/announce.ts';
 import { loadBoard } from '../src/overview.ts';
-import { announcement, applyHeld, applyMessage, ownApply, partsText, sessionEnd, sessionEndedText, UNCONFIRMED_ROLLS_BACK } from '../src/views/changes.ts';
+import { announcement, applyMessage } from '../src/views/apply-message.ts';
+import { applyHeld, ownApply, partsText, sessionEnd, sessionEndedText, UNCONFIRMED_ROLLS_BACK } from '../src/views/changes.ts';
 import { stillWorksText, stoppedText } from '../src/health-text.ts';
 import { endpoint } from './router.ts';
 

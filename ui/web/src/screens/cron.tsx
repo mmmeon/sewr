@@ -13,7 +13,7 @@ import {
 import { useEffect, useId, useRef } from 'preact/hooks';
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { useController, useStore } from '../hooks.ts';
 import { useAccess } from '../screen-hooks.ts';
 import { t } from '@sewr/core';
@@ -44,7 +44,7 @@ export default function CronScreen({ ubus, onExpired }: ScreenProps) {
 		</div>
 	);
 	if (loadError && !tab) return <main class="page">{chooser}<p class="error" data-state="bad" role="alert">{cronLoadErrorText(loadError)} <button class="link" onClick={() => void tasks.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
-	if (!tab || !access.known) return <main class="page"><Loading /></main>;
+	if (!tab || !access.known) return <PagePending title={pageTitle('/cron')} />;
 	const entries = tasks.tasks();
 	const kept = keptLinesText(tab);
 	const write = (at: string) => {
@@ -93,7 +93,7 @@ export default function CronScreen({ ubus, onExpired }: ScreenProps) {
 					</div>)}
 				{result && <p class={result.ok ? 'muted' : 'error'} data-state={result.ok ? 'ok' : 'bad'} role={result.ok ? 'status' : 'alert'}>{result.text}</p>}
 			</section>
-			<p class="muted small">{CRON_RULES()}</p>
+			{CRON_RULES() && <p class="muted small">{CRON_RULES()}</p>}
 		</main>
 	);
 }

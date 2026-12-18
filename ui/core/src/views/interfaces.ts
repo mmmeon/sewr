@@ -33,7 +33,7 @@ import type { ShownField } from '../form.ts';
 import { t } from '../i18n.ts';
 import { around } from './common.ts';
 import { pageTitle } from '../pages.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 // the form's section of interfaces (the rows that have a live state), and
@@ -87,10 +87,11 @@ export const refreshKeys = (a: Pick<PanelAction, 'file' | 'refresh'>) => a.refre
 // extensions: the shell's (ext), checked again with each of the form's
 // loads (in its context's request); new protocols are the form's at once,
 // or once its edits are saved or dropped (FormState's redefine).
-// a sentence with a link to a page in it ({page}), as a note's parts, after a space
+// a sentence with a link to a page in it ({page}), as a note's parts, after a
+// space; none while the sentence (an aside) is hidden
 function linked(sentence: (page: string) => string, link: string, text: string) {
-	const [before, after = ''] = around(sentence, text).filter((_, i) => i !== 1);
-	return [` ${before}`, { link, text }, after];
+	const [before, strong, after] = around(sentence, text);
+	return strong ? [` ${before}`, { link, text }, after] : [];
 }
 
 export function interfacesFormHook(base: BaseHooks) {
@@ -108,7 +109,8 @@ export function interfacesFormHook(base: BaseHooks) {
 			slots.start();
 			return () => slots.stop();
 		}, []);
-		const settings = useSettingsForm(def, env);
+		// (its definition is made anew: cached by name)
+		const settings = useSettingsForm(def, { ...env, cacheKey: 'interfaces' });
 		const { form } = settings;
 		useEffect(() => slots.shell(env.ext), [env.ext]);
 		const { list } = useStore(slots);
@@ -178,9 +180,9 @@ export interface InterfaceStatus {
 }
 
 const NO_LIVE_STATE = () => t('sewr.core.views.interfaces.no_live_state', 'Live state unknown.');
-const NOT_RUNNING = () => t('sewr.core.views.interfaces.not_running', 'Not running: settings not applied yet, or switched off.');
+const NOT_RUNNING = () => protect('state', t('sewr.core.views.interfaces.not_running', 'Not running: settings not applied yet, or switched off.'));
 export const DHCP_SETTINGS = () => t('sewr.core.views.interfaces.dhcp_settings', 'DHCP settings');
-export const liveStateUnavailable = (reason: string) => t('sewr.core.views.interfaces.live_state_not_shown', 'Live state not shown: {reason}.', { reason });
+export const liveStateUnavailable = (reason: string) => protect('state', t('sewr.core.views.interfaces.live_state_not_shown', 'Live state not shown: {reason}.', { reason }));
 
 export function interfaceStatus(name: string, state: InterfaceState | undefined, known: boolean, client: Client, ctx?: InterfacesContext, via?: string): InterfaceStatus {
 	const zones = ctx?.zones[name];
@@ -191,10 +193,10 @@ export function interfaceStatus(name: string, state: InterfaceState | undefined,
 	};
 	if (!known) return { ...base, state: NO_LIVE_STATE(), quiet: true };
 	if (!state) return { ...base, dot: { tone: 'off', label: t('sewr.core.common.not_running', 'not running') }, state: NOT_RUNNING(), quiet: true };
-	const dot = state.up ? { tone: 'good' as const, label: 'up' }
-		: state.errors.length ? { tone: 'bad' as const, label: 'error' }
-		: state.pending ? { tone: 'warn' as const, label: 'starting' }
-		: { tone: 'off' as const, label: 'down' };
+	const dot = state.up ? { tone: 'good' as const, label: t('sewr.core.views.interfaces.dot_up', 'up') }
+		: state.errors.length ? { tone: 'bad' as const, label: t('sewr.core.views.interfaces.dot_error', 'error') }
+		: state.pending ? { tone: 'warn' as const, label: t('sewr.core.views.interfaces.dot_starting', 'starting') }
+		: { tone: 'off' as const, label: t('sewr.core.views.interfaces.dot_down', 'down') };
 	return {
 		...base,
 		dot,
@@ -228,15 +230,15 @@ export function interfaceActionQuestion(name: string, action: InterfaceAction, {
 	const unknown = !via;
 	// the internet uplink: its default route, or the WAN zone
 	const uplink = !!state?.defaultRoute || !!ctx?.zones[name]?.includes('wan');
-	const internet = action === 'stop' ? ` ${t('sewr.core.views.interfaces.it_s_the_router_s', 'It\'s the router\'s internet connection: every device loses the internet until it\'s started again.')}`
-		: action === 'restart' ? ` ${t('sewr.core.views.interfaces.its_the_routers_internet', 'It\'s the router\'s internet connection: every device loses the internet while it restarts.')}` : '';
+	const internet = action === 'stop' ? ` ${protect('warning', t('sewr.core.views.interfaces.it_s_the_router_s', 'It\'s the router\'s internet connection: every device loses the internet until it\'s started again.'))}`
+		: action === 'restart' ? ` ${protect('warning', t('sewr.core.views.interfaces.its_the_routers_internet', 'It\'s the router\'s internet connection: every device loses the internet while it restarts.'))}` : '';
 	const warning = action === 'stop'
-		? mine ? t('sewr.core.views.interfaces.reaches_the_router_through_stopping', '{client, select, web {This page} other {sewr}} reaches the router through {name} ({host}): stopping it cuts {client, select, web {this page} other {sewr}} off, and nothing brings it back by itself — there\'s no rollback. You\'d need another way in (another interface, or restarting the router).', { client: kind, name, host })
-			: t('sewr.core.views.interfaces.its_connections_end_and_it', 'Its connections end, and it stays down until started again (or the router restarts).') + (unknown ? ` ${t('sewr.core.views.interfaces.which_interface_reaches_the_router', 'Which interface {client, select, web {this page} other {sewr}} reaches the router through ({host}) can\'t be told: if it\'s {name}, stopping it cuts {client, select, web {this page} other {sewr}} off, with no rollback.', { client: kind, host, name })}` : '')
+		? mine ? protect('warning', t('sewr.core.views.interfaces.reaches_the_router_through_stopping', '{client, select, web {This page} other {sewr}} reaches the router through {name} ({host}): stopping it cuts {client, select, web {this page} other {sewr}} off, and nothing brings it back by itself — there\'s no rollback. You\'d need another way in (another interface, or restarting the router).', { client: kind, name, host }))
+			: protect('warning', t('sewr.core.views.interfaces.its_connections_end_and_it', 'Its connections end, and it stays down until started again (or the router restarts).')) + (unknown ? ` ${protect('warning', t('sewr.core.views.interfaces.which_interface_reaches_the_router', 'Which interface {client, select, web {this page} other {sewr}} reaches the router through ({host}) can\'t be told: if it\'s {name}, stopping it cuts {client, select, web {this page} other {sewr}} off, with no rollback.', { client: kind, host, name }))}` : '')
 		: action === 'restart'
-		? mine ? t('sewr.core.views.interfaces.reaches_the_router_through_the', '{client, select, web {This page} other {sewr}} reaches the router through {name} ({host}): the connection drops while it restarts, and if it doesn\'t come back up, {client, select, web {this page} other {sewr}} can\'t reach the router any more — there\'s no rollback.', { client: kind, name, host })
-			: t('sewr.core.views.interfaces.its_connections_drop_for_a', 'Its connections drop for a moment.') + (unknown ? ` ${t('sewr.core.views.interfaces.which_interface_reaches_the', 'Which interface {client, select, web {this page} other {sewr}} reaches the router through ({host}) can\'t be told: if it\'s {name}, {client, select, web {this page} other {sewr}} loses the connection too, and if it doesn\'t come back up, there\'s no rollback.', { client: kind, host, name })}` : '')
-		: t('sewr.core.views.interfaces.it_comes_up_with_the', 'It comes up with the settings as applied.');
+		? mine ? protect('warning', t('sewr.core.views.interfaces.reaches_the_router_through_the', '{client, select, web {This page} other {sewr}} reaches the router through {name} ({host}): the connection drops while it restarts, and if it doesn\'t come back up, {client, select, web {this page} other {sewr}} can\'t reach the router any more — there\'s no rollback.', { client: kind, name, host }))
+			: protect('warning', t('sewr.core.views.interfaces.its_connections_drop_for_a', 'Its connections drop for a moment.')) + (unknown ? ` ${protect('warning', t('sewr.core.views.interfaces.which_interface_reaches_the', 'Which interface {client, select, web {this page} other {sewr}} reaches the router through ({host}) can\'t be told: if it\'s {name}, {client, select, web {this page} other {sewr}} loses the connection too, and if it doesn\'t come back up, there\'s no rollback.', { client: kind, host, name }))}` : '')
+		: protect('warning', t('sewr.core.views.interfaces.it_comes_up_with_the', 'It comes up with the settings as applied.'));
 	return {
 		label: t('sewr.core.views.interfaces.action_label', '{action, select, start {Start {name}} stop {Stop {name}} other {Restart {name}}}', { action, name }),
 		ask: t('sewr.core.views.interfaces.now', '{action, select, start {Start {name} now?} stop {Stop {name} now?} other {Restart {name} now?}}', { action, name }),
@@ -281,7 +283,7 @@ export class InterfaceActions extends PageActions<InterfaceActionsState> {
 		let result: { text: string; error?: true };
 		try {
 			await interfaceAction(this.ubus, name, action);
-			result = { text: action === 'stop' ? t('sewr.core.views.interfaces.stopped', 'Stopped.') : action === 'start' ? t('sewr.core.common.starting', 'Starting…') : t('sewr.core.views.interfaces.restarted', 'Restarted.') };
+			result = { text: action === 'stop' ? protect('state', t('sewr.core.views.interfaces.stopped', 'Stopped.')) : action === 'start' ? protect('state', t('sewr.core.views.interfaces.starting_now', 'Starting…')) : protect('state', t('sewr.core.views.interfaces.restarted', 'Restarted.')) };
 		} catch (e) {
 			result = { text: t('sewr.core.views.interfaces.couldn_t', '{action, select, start {Couldn\'t start {name}: {error}} stop {Couldn\'t stop {name}: {error}} other {Couldn\'t restart {name}: {error}}}', { action, name, error: actionError(e) }), error: true };
 		}
@@ -335,7 +337,7 @@ export class ZoneAssign extends PageActions<ZoneAssignState> {
 			await (this.#changes ? this.#changes.staging(run) : run());
 		}, e => ({ busy: undefined, results: { ...this.state.results, [iface]: { text: t('sewr.core.views.interfaces.couldn_t_set_the_zone', 'Couldn\'t set the zone: {error}', { error: actionError(e) }), error: true } } }), { busy: undefined });
 		if (!ok) return false;
-		const result = refused ? { text: refused, error: true as const } : { text: zone === NO_ZONE ? t('sewr.core.views.interfaces.in_no_zone_once_applied', 'In no zone once applied.') : t('sewr.core.views.interfaces.in_zone_once_applied', 'In zone {zone} once applied.', { zone }) };
+		const result = refused ? { text: refused, error: true as const } : { text: zone === NO_ZONE ? protect('state', t('sewr.core.views.interfaces.in_no_zone_once_applied', 'In no zone once applied.')) : protect('state', t('sewr.core.views.interfaces.in_zone_once_applied', 'In zone {zone} once applied.', { zone })) };
 		this.set({ busy: undefined, results: { ...this.state.results, [iface]: result } });
 		return !refused;
 	}
@@ -354,7 +356,7 @@ export function zoneField(ctx: InterfacesContext | undefined, iface: string): Sh
 	const several = (ctx?.zones[iface]?.length ?? 0) > 1;
 	return {
 		option: '.zone', label: ZONE_LABEL(), type: 'select', choices: zoneChoices(ctx),
-		help: sentences(aside('explain', t('sewr.core.views.interfaces.explain.what_the_firewall_lets_in', 'What the firewall lets in and out of it. Set zone stages it at once, apart from Save; it takes it out of any other zone.')), several ? t('sewr.core.views.interfaces.in_zones_now', 'It\'s in {zones} now.', { zones: ctx?.zones[iface]?.join(', ') ?? '' }) : ''),
+		help: sentences(aside('explain', t('sewr.core.views.interfaces.explain.what_the_firewall_lets_in', 'What the firewall lets in and out of it. Set zone stages it at once, apart from Save; it takes it out of any other zone.')), several ? protect('state', t('sewr.core.views.interfaces.in_zones_now', 'It\'s in {zones} now.', { zones: ctx?.zones[iface]?.join(', ') ?? '' })) : ''),
 	};
 }
 
@@ -362,9 +364,9 @@ export function zoneField(ctx: InterfacesContext | undefined, iface: string): Sh
 // session may open that page)
 export function interfacesNote(may: (path: string) => boolean): NotePart[] {
 	return [
-		t('sewr.core.views.interfaces.left_to_luci_protocols_vrf', 'Left to LuCI: other protocols (VPNs, mobile) unless a package adds them here, and VRF devices.'),
-		...(may('/dhcp') ? linked(page => t('sewr.core.views.interfaces.ra_on_dhcp_page', 'Router advertisements and DHCPv6 for an interface are set on the {page} page.', { page }), '/dhcp', pageTitle('/dhcp')) : []),
-		...(may('/firewall') ? linked(page => t('sewr.core.views.interfaces.zone_on_firewall_page', 'A zone\'s own settings are on the {page} page.', { page }), '/firewall', pageTitle('/firewall')) : []),
+		aside('explain', t('sewr.core.views.interfaces.explain.left_to_luci_protocols_vrf', 'Left to LuCI: other protocols (VPNs, mobile) unless a package adds them here, and VRF devices.')),
+		...(may('/dhcp') ? linked(page => aside('explain', t('sewr.core.views.interfaces.explain.ra_on_dhcp_page', 'Router advertisements and DHCPv6 for an interface are set on the {page} page.', { page })), '/dhcp', pageTitle('/dhcp')) : []),
+		...(may('/firewall') ? linked(page => aside('explain', t('sewr.core.views.interfaces.explain.zone_on_firewall_page', 'A zone\'s own settings are on the {page} page.', { page })), '/firewall', pageTitle('/firewall')) : []),
 	];
 }
 
@@ -466,9 +468,9 @@ function blockView(b: StatusBlock, el: Record<string, unknown>): StatusBlockView
 
 export function protoStatusView(p: Protocol | undefined, name: string, live?: Section<Json>): StatusView | undefined {
 	if (!p?.status || !live) return undefined;
-	if (live.status !== 'ok') return { blocks: [], note: t('sewr.core.views.interfaces.state_not_shown', '{status, select, loading {{label}: state not shown: loading.} other {{label}: state not shown: {reason}.}}', { label: p.label, status: live.status === 'unavailable' ? 'unavailable' : 'loading', reason: live.status === 'unavailable' ? live.reason : '' }) };
+	if (live.status !== 'ok') return { blocks: [], note: protect('state', t('sewr.core.views.interfaces.state_not_shown', '{status, select, loading {{label}: state not shown: loading.} other {{label}: state not shown: {reason}.}}', { label: p.label, status: live.status === 'unavailable' ? 'unavailable' : 'loading', reason: live.status === 'unavailable' ? live.reason : '' })) };
 	const list = isObj(live.data) ? live.data[p.status.rows] : undefined;
 	const el = Array.isArray(list) ? list.find(e => isObj(e) && scalar(e[p.status!.match]) === name) : undefined;
-	if (!isObj(el)) return { blocks: [], note: t('sewr.core.views.interfaces.no_state_for_it_now', 'No {label} state for it now: not running, or settings not applied yet.', { label: p.label }) };
+	if (!isObj(el)) return { blocks: [], note: protect('state', t('sewr.core.views.interfaces.no_state_for_it_now', 'No {label} state for it now: not running, or settings not applied yet.', { label: p.label })) };
 	return { blocks: p.status.blocks.map(b => blockView(b, el)) };
 }

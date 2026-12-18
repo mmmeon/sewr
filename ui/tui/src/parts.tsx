@@ -1,11 +1,12 @@
 // Building blocks the views share: the layout of what core's view models
 // say (views/ there).
 
-import { type AccountPrefsStore, type Changes, type Client, type JobWatch, type ExtShared, LOADING, loadErrorText, moreText, type Notices, type Risk, type Section, sectionNote, type StagedSnapshots, type Tone, type Ubus } from '@sewr/core';
+import { type AccountPrefsStore, type Changes, type Client, type JobWatch, type ExtShared, loadErrorText, moreText, type Notices, PENDING, type Risk, type Section, sectionNote, type StagedSnapshots, t, type Tone, type Ubus, aside, sentences } from '@sewr/core';
 import { Box } from 'ink';
 import { Text } from './ink-text.tsx';
 import type { ReactNode } from 'react';
 import { G } from './glyphs.ts';
+import { Loading } from './held.tsx';
 
 // a tone as the terminal's colours
 const toneColors: Record<Tone, string> = { good: 'green', warn: 'yellow', bad: 'red', off: 'gray' };
@@ -75,7 +76,17 @@ export function Heading<T>({ title, section, children, gap = 1 }: { title: strin
 	return (
 		<Box flexDirection="column" marginTop={gap}>
 			<Text bold color="blue">{title}</Text>
-			{section.status === 'ok' ? children(section.data) : <Text dimColor>{sectionNote(section)}</Text>}
+			{section.status === 'ok' ? children(section.data) : section.status === 'loading' ? <Loading /> : <Text dimColor>{sectionNote(section)}</Text>}
+		</Box>
+	);
+}
+
+// A page laid out before its first data: its sections' headings, each
+// "Loading…" until the page draws them filled
+export function Pending({ titles }: { titles: string[] }) {
+	return (
+		<Box flexDirection="column">
+			{titles.map((title, i) => <Heading key={title} title={title} section={PENDING} gap={i ? 1 : 0}>{() => null}</Heading>)}
 		</Box>
 	);
 }
@@ -85,14 +96,19 @@ export function Footer({ text }: { text: string }) {
 	return <Box marginTop={1}><Text dimColor>{text}</Text></Box>;
 }
 
-// before the first data, or a load error over the last data
-export function Status({ data, error }: { data: unknown; error?: string }) {
+// before the first data, or a load error over the last data; stale: the
+// data is from an earlier visit (core's page-cache.ts) until this one's
+// load answers, said as loading
+export function Status({ data, error, stale }: { data: unknown; error?: string; stale?: boolean }) {
 	if (error) return <Text color="red">{loadErrorText(error)}</Text>;
-	return data ? null : <Text dimColor>{LOADING()}</Text>;
+	return data && !stale ? null : <Loading counts={!data} />;
 }
 
+// an error, and r to try again
+export const retryText = (error: string) => sentences(error, aside('hint', t('sewr.tui.backup.hint.r_to_retry', '(r to retry)')));
+
 // a page's first load failed: why, and r to try again
-export const LoadFailed = ({ text }: { text: string }) => <Text color="red">{text} <Text dimColor>(r to retry)</Text></Text>;
+export const LoadFailed = ({ text }: { text: string }) => <Text color="red">{retryText(text)}</Text>;
 
 // the rows past what fits
 export const More = ({ n }: { n: number }) => (n > 0 ? <Text dimColor>{moreText(n)}</Text> : null);

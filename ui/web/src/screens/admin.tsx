@@ -11,14 +11,15 @@
 import {
 	ADMIN_TABS, adminAccess, adminTabSections, adminError, type AdminTab, type AuthorizedKey, type AuthorizedKeys, AuthorizedKeysList, authConfigOf, CERT_TITLE, certErrorText, certificateView,
 	isSessionGone, KEY_HELP, KEY_LABEL, KEY_PLACEHOLDER, KEY_WORDS, keyOptionsText, keysLoadErrorText, keysNote, keysTitle, keyTypeLabel, loadCertificate,
-	NO_COMMENT, noKeysText, OPTIONS_WORDS, opensshKeysOffered, otherKeyLinesText, PASSWORD_LABELS, PASSWORD_NOTE, PASSWORD_TITLE, PasswordChange, reloadSshOnKeys, removeKeyQuestion,
+	NO_COMMENT, noKeysText, OPTIONS_WORDS, optionsOfKeyText, opensshKeysOffered, otherKeyLinesText, PASSWORD_LABELS, PASSWORD_NOTE, PASSWORD_TITLE, PasswordChange, reloadSshOnKeys, removeKeyQuestion,
 	SAVING, type SettingsForm, sshSettings, type SshServer, type WebCertificate, type WebContext, webSettingsFor, WebAuthEditor,
+	pageTitle,
 } from '@sewr/core';
 import { Fragment } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { Loading, PagePending } from '../parts.tsx';
 import { useController, useStore } from '../hooks.ts';
 import { useAccess, useFormReports } from '../screen-hooks.ts';
 import { SettingsFormView, useSettingsForm } from '../settings.tsx';
@@ -48,7 +49,7 @@ export default function AdminScreen(props: ScreenProps) {
 	const tabs = ADMIN_TABS.filter(tv => on[tv.id]);
 	const { panel, bar } = useTabs('/admin', known ? tabs : [], t('sewr.core.pages.title.administration', 'Administration'));
 
-	if (!known) return <main class="page"><Loading /></main>;
+	if (!known) return <PagePending title={pageTitle('/admin')} />;
 	// the tabs not shown stay mounted (hidden): a form's edits last across them
 	return (
 		<main class="page">
@@ -169,9 +170,9 @@ function KeysCard({ list: c, canAdd, canRemove, canOptions }: { list: Authorized
 									<span class="muted">{keyTypeLabel(k)}</span>
 									{(canRemove || canOptions) && <div class="item-actions">
 										{canOptions && <button type="button" class="link" data-key={k.key} disabled={busy} aria-expanded={options?.key === k.key}
-											aria-label={t('sewr.web.screens.admin.options_of_key', 'Options of key {key}', { key: name })} onClick={() => (options?.key === k.key ? c.closeOptions() : c.editOptions(k))}>{OPTIONS_WORDS.edit}</button>}
+											aria-label={optionsOfKeyText(name)} onClick={() => (options?.key === k.key ? c.closeOptions() : c.editOptions(k))}>{OPTIONS_WORDS.edit}</button>}
 										{canRemove && <button type="button" class="link" disabled={busy} aria-expanded={asking === k.key}
-											aria-label={t('sewr.web.screens.admin.remove_key', 'Remove key {key}', { key: name })} onClick={ask(k.key)}>{KEY_WORDS.remove}</button>}
+											aria-label={t('sewr.web.screens.admin.remove_key_button', 'Remove key {key}', { key: name })} onClick={ask(k.key)}>{KEY_WORDS.remove}</button>}
 									</div>}
 								</div>
 								<span class="mono small">{k.fingerprint}</span>
@@ -250,7 +251,9 @@ function WebAuth({ ubus, onExpired, settings, canWrite, users, onEditing, client
 }) {
 	const c = useController(() => new WebAuthEditor(ubus), [ubus], { expired: onExpired });
 	const s = useStore(c);
-	const path = settings.view.loaded ? authConfigOf(settings.form) : undefined;
+	// (not from a cached copy of the form: its own read first)
+	const ready = settings.view.loaded && !settings.view.stale;
+	const path = ready ? authConfigOf(settings.form) : undefined;
 	const read = useRef(false);
 	useEffect(() => {
 		if (path === undefined) return;
@@ -264,7 +267,7 @@ function WebAuth({ ubus, onExpired, settings, canWrite, users, onEditing, client
 	const editing = c.editing();
 	useEffect(() => onEditing(editing), [editing]);
 	useEffect(() => () => onEditing(false), []);
-	if (!settings.view.loaded) return null;
+	if (!ready) return null;
 	return <AuthCard c={c} s={s} form={settings.form} canWrite={canWrite} client={client} />;
 }
 
@@ -282,10 +285,10 @@ function Certificate({ ubus, onExpired }: ScreenProps) {
 			<h2>{CERT_TITLE()}</h2>
 			{'text' in v ? <p class="muted">{v.text}</p>
 				: <dl class="facts">
-					{v.facts.map(([label, value]) => <Fragment key={label}>
+					{v.facts.map(([label, value, fact]) => <Fragment key={fact}>
 						<dt>{label}</dt>
-						<dd class={label === 'File' ? 'mono' : undefined}>{value}
-							{label === 'Valid' && v.left && <span class={v.left.bad ? 'error' : 'notice'} data-state={v.left.bad ? 'bad' : 'warn'}> · {v.left.text}</span>}</dd>
+						<dd class={fact === 'file' ? 'mono' : undefined}>{value}
+							{fact === 'valid' && v.left && <span class={v.left.bad ? 'error' : 'notice'} data-state={v.left.bad ? 'bad' : 'warn'}> · {v.left.text}</span>}</dd>
 					</Fragment>)}
 				</dl>}
 		</section>

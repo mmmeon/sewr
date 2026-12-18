@@ -39,28 +39,28 @@ function checkCard(raw: Record<string, unknown>, at: string, d: SlotContext): St
 	const o = keys(raw, at, CARD_KEYS, ['slot', 'id', 'title', 'blocks']);
 	const blocks = list(o.blocks, `${at}.blocks`, MAX.blocks, (b, a) => {
 		if (isObj(b) && NOT_ON_A_CARD.includes(b.type as string)) {
-			unknown(a, `a card has no ${String(b.type)} block`);
+			unknown(a, t('sewr.core.status-slot.card_no_block', 'a card has no {type} block', { type: String(b.type) }));
 			return undefined;
 		}
 		// (no first user: a card's polls would make a call a row each time)
 		if (isObj(b) && b.type === 'table' && (own(b, 'rowValues') || own(b, 'rowActions'))) {
-			unknown(a, 'a card\'s table has no values or buttons per row');
+			unknown(a, t('sewr.core.status-slot.card_table_no_row_parts', 'a card\'s table has no values or buttons per row'));
 			return undefined;
 		}
 		// (a card has nothing to choose)
 		// (false is as left out)
 		if (isObj(b) && b.type === 'table' && (['filter', 'sort'].some(k => own(b, k) && b[k] !== false) || own(b, 'least'))) {
-			unknown(a, 'a card\'s table has no filter or sort');
+			unknown(a, t('sewr.core.status-slot.card_table_no_filter', 'a card\'s table has no filter or sort'));
 			return undefined;
 		}
 		// (totals per group are a choice too)
 		if (isObj(b) && b.type === 'table' && own(b, 'groupBy')) {
-			unknown(a, 'a card\'s table has no totals per group');
+			unknown(a, t('sewr.core.status-slot.card_table_no_group_totals', 'a card\'s table has no totals per group'));
 			return undefined;
 		}
 		// (no first user: a rate needs the poll before kept, per card)
 		if (isObj(b) && b.type === 'table' && (own(b, 'rateBy') || (Array.isArray(b.columns) && b.columns.some(c => isObj(c) && own(c, 'rate'))))) {
-			unknown(a, 'a card\'s table has no rates');
+			unknown(a, t('sewr.core.status-slot.card_table_no_rates', 'a card\'s table has no rates'));
 			return undefined;
 		}
 		const x = block(b, a, d.shared, false) as CardBlock | undefined;
@@ -69,7 +69,7 @@ function checkCard(raw: Record<string, unknown>, at: string, d: SlotContext): St
 	const used = pageUses({ blocks }, d.shared);
 	for (const id of used.sources) if (takesFormValues(d.shared.sources.get(id))) throw new DefError(t('sewr.core.check.source_takes_form_value', '{at}: source {id} takes a form\'s value: only a computed field uses it', { at, id }));
 	// (a card has nothing to type in)
-	for (const id of used.inputs) if (d.shared.inputs.get(id)?.text) unknown(at, `a card's source with a typed input (${id})`);
+	for (const id of used.inputs) if (d.shared.inputs.get(id)?.text) unknown(at, t('sewr.core.status-slot.card_source_typed_input', 'a card\'s source with a typed input ({input})', { input: id }));
 	return {
 		id: name(o.id, `${at}.id`, FILE_NAME),
 		title: text(o.title, `${at}.title`, MAX.title),

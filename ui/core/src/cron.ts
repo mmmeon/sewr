@@ -14,7 +14,8 @@
 
 import { refusal, Ubus, UbusError, UbusStatus } from './client.ts';
 import { callError, PageError } from './errors.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocaleList, t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { dayName, formatList, monthName } from './intl.ts';
 
 export class CronError extends PageError {}
@@ -23,7 +24,7 @@ export const cronError = (e: unknown) => callError(e);
 
 // --- fields
 
-export const CRON_FIELDS = perLocale(() => ([
+export const CRON_FIELDS = perLocaleList(() => ([
 	{ label: t('sewr.core.cron.minute', 'Minute'), min: 0, max: 59, placeholder: '0–59' },
 	{ label: t('sewr.core.cron.hour', 'Hour'), min: 0, max: 23, placeholder: '0–23' },
 	{ label: t('sewr.core.cron.day', 'Day'), min: 1, max: 31, placeholder: '1–31' },
@@ -81,7 +82,7 @@ export function cronCommandError(cmd: string): string | undefined {
 
 // a note on a valid command: % isn't special to busybox crond
 export const cronCommandNote = (cmd: string) => (cmd.includes('%')
-	? t('sewr.core.cron.a_is_passed_to_the', 'A % is passed to the shell as it is (busybox crond doesn\'t make it a line break, as other crons do).') : undefined);
+	? protect('warning', t('sewr.core.cron.a_is_passed_to_the', 'A % is passed to the shell as it is (busybox crond doesn\'t make it a line break, as other crons do).')) : undefined);
 
 // --- lines
 

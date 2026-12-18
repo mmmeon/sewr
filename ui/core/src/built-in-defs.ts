@@ -39,7 +39,7 @@ import { LEASE_FILE, parseLeaseFile, parseOdhcpdLeases } from './leases.ts';
 import { LISTS } from './list-slot.ts';
 import { parseUptime } from './monitor.ts';
 import { PAGES, type PageInfo } from './pages.ts';
-import { wording } from './locale.ts';
+import { protect, wording } from './locale.ts';
 import { busyText, partError } from './part-error.ts';
 import { allBlocks, NO_CALL, type OutcomeAdapter, Unavailable, pluginPageChecks, type PluginPage, type Row, type RowsAdapter } from './plugin-page.ts';
 import { CRITICAL_PROCESSES, parseProcesses } from './processes.ts';
@@ -295,13 +295,13 @@ export const uplinkRows = (reply: unknown): Row[] =>
 // row ("End dnsmasq (1503): Already ended", tableSaid)
 export const killOutcome: OutcomeAdapter = got => {
 	const no = (message: string) => ({ ok: false, message });
-	if ('error' in got) return got.error instanceof UbusError && got.error.hasStatus(UbusStatus.NOT_FOUND) ? no(t('sewr.core.built-in-defs.kill.gone', 'Already ended')) : undefined;
-	if (isBusy(got.reply)) return no(t('sewr.core.built-in-defs.kill.busy', 'Another kill is still running: try again'));
+	if ('error' in got) return got.error instanceof UbusError && got.error.hasStatus(UbusStatus.NOT_FOUND) ? no(protect('error', t('sewr.core.built-in-defs.kill.gone', 'Already ended'))) : undefined;
+	if (isBusy(got.reply)) return no(protect('error', t('sewr.core.built-in-defs.kill.busy', 'Another kill is still running: try again')));
 	switch (refusal(got.reply)) {
-		case 'changed': return no(t('sewr.core.built-in-defs.kill.changed', 'Already ended, and its pid is another process\'s now'));
-		case 'kernel': return no(t('sewr.core.built-in-defs.kill.kernel', 'Its pid is a kernel thread\'s now: the router doesn\'t kill those'));
-		case 'thread': return no(t('sewr.core.built-in-defs.kill.thread', 'Its pid is a thread\'s now: the router doesn\'t kill threads one by one'));
-		case 'critical': return no(t('sewr.core.built-in-defs.kill.critical', 'Its pid is now a process the router depends on: it needs Force end or Force kill'));
+		case 'changed': return no(protect('error', t('sewr.core.built-in-defs.kill.changed', 'Already ended, and its pid is another process\'s now')));
+		case 'kernel': return no(protect('error', t('sewr.core.built-in-defs.kill.kernel', 'Its pid is a kernel thread\'s now: the router doesn\'t kill those')));
+		case 'thread': return no(protect('error', t('sewr.core.built-in-defs.kill.thread', 'Its pid is a thread\'s now: the router doesn\'t kill threads one by one')));
+		case 'critical': return no(protect('error', t('sewr.core.built-in-defs.kill.critical', 'Its pid is now a process the router depends on: it needs Force end or Force kill')));
 		default: return undefined;
 	}
 };

@@ -1,6 +1,6 @@
 {
-	"name": "sewr",
-	"version": "0.1.1",
+	"name": "@sewr/tui",
+	"version": "0.1.2",
 	"description": "Terminal client for OpenWrt routers running sewr: every page of its web UI, over ubus",
 	"license": "MIT",
 	"type": "module",
@@ -30,6 +30,9 @@
 		"README.md",
 		"LICENSE"
 	],
+	"publishConfig": {
+		"access": "public"
+	},
 	"engines": {
 		"node": ">=22.18"
 	},

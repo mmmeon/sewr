@@ -10,12 +10,14 @@ import { PageActions, type PageOn } from '../page-actions.ts';
 import { type ChannelUse, channelUse, loadScanDevices, runScan, type ScanResult } from '../scan.ts';
 import { band, type WifiInfo } from '../wifi.ts';
 import { type Client, type Column, NONE, type SignalReading, signalView, type ViewRow } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { formatTime } from '../intl.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
-export const scanNote = (client: Client) => t('sewr.core.views.scan.scan_note', 'A scan takes a few seconds on 2.4 GHz and can take 20 s or more on 5 GHz (many channels, some only listened on), and the router answers nothing else until it\'s done: {client, select, web {this page} other {sewr}}, LuCI and other tools wait. Where the driver can\'t scan beside a running access point, the router takes that radio\'s networks down for the scan and brings them back: every client on that radio disconnects and has to reconnect. At most one scan every 30 s.', { client: client.kind });
+export const scanNote = (client: Client) => sentences(
+	aside('explain', t('sewr.core.views.scan.explain.scan_note', 'A scan takes a few seconds on 2.4 GHz and can take 20 s or more on 5 GHz (many channels, some only listened on). At most one scan every 30 s.')),
+	protect('warning', t('sewr.core.views.scan.scan_blocks_router', 'Until it\'s done the router answers nothing else: {client, select, web {this page} other {sewr}}, LuCI and other tools wait. Where the driver can\'t scan beside a running access point, the router takes that radio\'s networks down for the scan and brings them back: every client on that radio disconnects and has to reconnect.', { client: client.kind })));
 export const NO_SCAN_DEVICES = () => t('sewr.core.views.scan.no_scan_devices', 'No wireless interface is up: a radio scans through one of its interfaces.');
 export const NO_NETWORKS = () => t('sewr.core.common.none_listed', 'None.');
 export const HIDDEN_SSID = () => t('sewr.core.views.scan.hidden_ssid', '(hidden)');
@@ -107,7 +109,7 @@ export function bandUses(r: ScanOutcome): BandUse[] {
 		const use = channelUse(r.list, b, own ? [own] : []);
 		return {
 			band: b, title: t('sewr.core.views.scan.channels', '{band}: channels', { band: formatBand(b) }), own, use, most: Math.max(1, ...use.map(c => c.networks)),
-			note: sentences(aside('explain', t('sewr.core.views.scan.explain.networks_on_each_20_mhz', 'Networks on each 20 MHz channel, wider ones counted on every channel they cover.')), own ? t('sewr.core.views.scan.this_radio_is_on', 'This radio is on {own}.', { own }) : ''),
+			note: sentences(aside('explain', t('sewr.core.views.scan.explain.networks_on_each_20_mhz', 'Networks on each 20 MHz channel, wider ones counted on every channel they cover.')), own ? protect('state', t('sewr.core.views.scan.this_radio_is_on', 'This radio is on {own}.', { own })) : ''),
 		};
 	});
 }
@@ -117,11 +119,13 @@ export const channelText = (c: ChannelUse) => (c.networks ? `${c.networks}${c.st
 export const channelLabel = (c: ChannelUse) => t('sewr.core.views.scan.channel_networks', '{strongest, select, none {Channel {channel}: {networks} networks} other {Channel {channel}: {networks} networks, strongest {strongest} dBm}}', { channel: c.channel, networks: c.networks, strongest: c.strongest ?? 'none' });
 
 export const networksTitle = (r: ScanOutcome) => t('sewr.core.views.scan.networks_seen_by', '{count} networks seen by {device}', { count: r.list.length, device: r.device });
-export const scannedText = (r: ScanOutcome) => t('sewr.core.views.scan.scanned_at_the_router_s', 'Scanned at {time}. The router\'s own networks may be among them (through its other radio).', { time: formatTime(r.at) });
+export const scannedText = (r: ScanOutcome) => sentences(
+	protect('state', t('sewr.core.views.scan.scanned_at', 'Scanned at {time}.', { time: formatTime(r.at) })),
+	aside('explain', t('sewr.core.views.scan.explain.own_networks_among_them', 'The router\'s own networks may be among them (through its other radio).')));
 
 export type ScanColumn = 'network' | 'channel' | 'signal' | 'security' | 'bssid';
 
-export const scanColumns: Column<ScanColumn>[] = perLocale((): Column<ScanColumn>[] => ([
+export const scanColumns: Column<ScanColumn>[] = perLocaleList((): Column<ScanColumn>[] => ([
 	{ key: 'network', header: t('sewr.core.common.wifi_network', 'Network') },
 	{ key: 'channel', header: t('sewr.core.common.channel', 'Channel') },
 	{ key: 'signal', header: t('sewr.core.common.signal', 'Signal') },

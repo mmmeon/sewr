@@ -24,10 +24,10 @@ import { cidr, isDefaultRoute, isIPv4, isIPv6, parsePrefix6, prefix6Text, routeT
 import { call, type Json, uciText as text, uciList, Ubus, type Uci, type UciSection, type UciValue } from './client.ts';
 import { type Section, unavailable } from './load.ts';
 import { gatewayOutside, type Links } from './static-subnets.ts';
-import { perLocale, t } from './i18n.ts';
+import { perLocale, perLocaleList, t } from './i18n.ts';
 import { formatList } from './intl.ts';
 import { RESERVED_TABLES, type RouteTable, tableId, U32 } from './route-table.ts';
-import { aside } from './locale.ts';
+import { aside, protect } from './locale.ts';
 
 // --- what the page loads besides the form
 
@@ -190,10 +190,10 @@ function sameRoute(v: FormValues, ctx: CheckContext<RoutesContext>, v6: boolean)
 	if (!on(v) || !key) return undefined;
 	const other = ctx.rows.findIndex((r, i) => i !== ctx.index && on(r) && routeKey(r, v6) === key);
 	if (other < 0) return undefined;
-	const o = ctx.rows[other], what = `${targetText(v, v6)}${text(v.metric) ? `, metric ${text(v.metric)}` : ''}`;
+	const o = ctx.rows[other], what = text(v.metric) ? t('sewr.core.routes.target_and_metric', '{target}, metric {metric}', { target: targetText(v, v6), metric: text(v.metric) }) : targetText(v, v6);
 	return text(o.interface) === text(v.interface)
-		? t('sewr.core.routes.another_route_on_has_this', 'Another route on {interface} has this target and metric ({what}): netifd uses only the later one in the list (the earlier one while the later is off)', { interface: text(v.interface), what })
-		: t('sewr.core.routes.the_route_on_has_this', 'The route on {interface} has this target and metric ({what}): only one is used, that of the interface that came up last', { interface: text(o.interface), what });
+		? protect('warning', t('sewr.core.routes.another_route_on_has_this', 'Another route on {interface} has this target and metric ({what}): netifd uses only the later one in the list (the earlier one while the later is off)', { interface: text(v.interface), what }))
+		: protect('warning', t('sewr.core.routes.the_route_on_has_this', 'The route on {interface} has this target and metric ({what}): only one is used, that of the interface that came up last', { interface: text(o.interface), what }));
 }
 
 // Said, not blocking: the same target and metric as another route, an IPv4 target with host bits (netifd drops them), a
@@ -230,7 +230,7 @@ const REJECTS = ['unreachable', 'prohibit', 'blackhole', 'throw'];
 // which it has): netifd can't resolve it and skips the route or rule
 export function unknownTable(tv: string, ctx?: { tables?: RouteTable[] }): string | undefined {
 	if (!tv || tableId(tv) !== undefined || !ctx?.tables || RESERVED_TABLES.some(r => r.name === tv) || ctx.tables.some(r => r.name === tv)) return undefined;
-	return t('sewr.core.routes.there_s_no_table_in', 'There\'s no table {table} in /etc/iproute2/rt_tables: netifd skips this', { table: tv });
+	return protect('warning', t('sewr.core.routes.there_s_no_table_in', 'There\'s no table {table} in /etc/iproute2/rt_tables: netifd skips this', { table: tv }));
 }
 
 // --- summaries
@@ -243,9 +243,9 @@ function routeSummary(v6: boolean) {
 			: ctx && !ctx.interfaces.includes(text(v.interface)) ? t('sewr.core.routes.summary_on_missing', 'on {interface}, which isn\'t there (netifd skips it)', { interface: text(v.interface) })
 			: t('sewr.core.routes.summary_on', 'on {interface}', { interface: text(v.interface) }),
 		text(v.metric) ? t('sewr.core.routes.summary_metric', 'metric {metric}', { metric: text(v.metric) }) : '',
-		!MAIN.includes(text(v.table)) ? `table ${text(v.table)}` : '',
+		!MAIN.includes(text(v.table)) ? t('sewr.core.routes.action_table', 'table {table}', { table: text(v.table) }) : '',
 		!UNICAST.includes(text(v.type)) && !REJECTS.includes(text(v.type)) ? text(v.type) : '',
-		text(v.source) ? `${v6 ? 'from' : 'source'} ${text(v.source)}` : '',
+		!text(v.source) ? '' : v6 ? t('sewr.core.routes.summary_from', 'from {source}', { source: text(v.source) }) : t('sewr.core.routes.summary_source', 'source {source}', { source: text(v.source) }),
 		v.disabled === '1' ? t('sewr.core.routes.route_off', 'off') : '',
 	].filter(Boolean).join(' · ');
 }
@@ -290,7 +290,7 @@ const fields = (v6: boolean): FormDef<RoutesContext>['sections'][number]['fields
 		depends: { target: (tv: UciValue) => !text(tv).includes('/') }, help: aside('explain', t('sewr.core.routes.explain.for_a_target_without_prefix', 'For a target without /prefix; none: a single address')),
 	} as const]),
 	{
-		option: 'gateway', label: t('sewr.core.common.gateway', 'Gateway'), type: 'text', validate: v6 ? 'ipv6' : 'ipv4', placeholder: v6 ? 'e.g. fe80::1' : 'e.g. 192.168.1.2',
+		option: 'gateway', label: t('sewr.core.common.gateway', 'Gateway'), type: 'text', validate: v6 ? 'ipv6' : 'ipv4', placeholder: aside('example', t('sewr.core.common.example.placeholder_eg_address', 'e.g. {address}', { address: v6 ? 'fe80::1' : '192.168.1.2' })),
 		help: aside('explain', t('sewr.core.routes.explain.the_router_that_leads_there', '{family, select, ipv6 {The router that leads there; empty: the interface\'s own gateway if it has one, else the target is on the link} other {The router that leads there; empty: the interface\'s own gateway if it has one, else the target is on the link (0.0.0.0: on the link)}}', { family: v6 ? 'ipv6' : 'ipv4' })),
 	},
 	{ option: 'metric', label: t('sewr.core.routes.metric', 'Metric'), type: 'number', min: 0, placeholder: '0', help: aside('explain', t('sewr.core.routes.explain.of_routes_to_the_same', 'Of routes to the same target, the lowest is used')) },
@@ -315,10 +315,10 @@ const fields = (v6: boolean): FormDef<RoutesContext>['sections'][number]['fields
 // --- IP rules (policy routing)
 
 // LuCI's rule types ('action'); '' is unicast: look up the table
-const RULE_ACTIONS: Choice[] = [['', 'unicast (look up a table)'], ['unreachable', 'unreachable'], ['prohibit', 'prohibit'], ['blackhole', 'blackhole'], ['throw', 'throw']];
+const RULE_ACTIONS: Choice[] = perLocaleList((): Choice[] => [['', t('sewr.core.routes.rule_unicast', 'unicast (look up a table)')], ['unreachable', 'unreachable'], ['prohibit', 'prohibit'], ['blackhole', 'blackhole'], ['throw', 'throw']]);
 const actionChoices = (ctx: { values: FormValues }): Choice[] =>
-	text(ctx.values.action) === 'unicast' ? [['unicast', 'unicast (look up a table)'], ...RULE_ACTIONS.slice(1)] : RULE_ACTIONS;
-const anyInterface = (ctx: { context?: RoutesContext }): Choice[] => [['', 'any'], ...interfaceChoices(ctx)];
+	text(ctx.values.action) === 'unicast' ? [['unicast', t('sewr.core.routes.rule_unicast', 'unicast (look up a table)')], ...RULE_ACTIONS.slice(1)] : RULE_ACTIONS;
+const anyInterface = (ctx: { context?: RoutesContext }): Choice[] => [['', t('sewr.core.routes.any_interface', 'any')], ...interfaceChoices(ctx)];
 
 // a rule's priority, a number if it has one
 const prio = (v: FormValues) => (/^\d+$/.test(text(v.priority)) ? +text(v.priority) : undefined);

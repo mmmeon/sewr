@@ -7,7 +7,7 @@
 // are plain (cellText, sourceErrorText): a source's bytes never reach the
 // terminal as they came.
 
-import { type CardBlockView, type CardView, cellText, type Column, LOADING, moreText, NOTHING_TO_SHOW, pluginBars, pluginChart, pluginTile, type ReachableSource, type Row, rowSeverity, sourceErrorText, type StateSeverity, StatusCards, tableRows, type Ubus, valuesRow, type ViewRow } from '@sewr/core';
+import { type CardBlockView, type CardView, cellText, type Column, moreText, NOTHING_TO_SHOW, pluginBars, pluginChart, pluginTile, type ReachableSource, type Row, rowSeverity, sourceErrorText, type StateSeverity, StatusCards, tableRows, type Ubus, valuesRow, type ViewRow } from '@sewr/core';
 import { Box } from 'ink';
 import { Text } from './ink-text.tsx';
 import type { ReactNode } from 'react';
@@ -17,6 +17,7 @@ import { markedCell, stateColor, tableLines } from './table.tsx';
 import { G, SEP } from './glyphs.ts';
 import { tileLines } from './tiles.tsx';
 import { barsLines } from './bars.tsx';
+import { Loading } from './held.tsx';
 
 const CHART_ROWS = 4;
 // (a method and a whole date and time)
@@ -86,7 +87,7 @@ function blockLines(b: CardBlockView, card: CardView, k: string, width: number):
 	return [
 		...head,
 		...(state?.error ? [line(`${k}-error`, <Text color="red" wrap="truncate">{sourceErrorText(state.error)}</Text>)] : []),
-		...(state?.rows ? rowLines(b, card, k, state.rows, width) : state?.error ? [] : [dim(`${k}-loading`, LOADING())]),
+		...(state?.rows ? rowLines(b, card, k, state.rows, width) : state?.error ? [] : [line(`${k}-loading`, <Loading />)]),
 	];
 }
 

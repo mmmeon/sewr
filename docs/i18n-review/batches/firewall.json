@@ -1,0 +1,1199 @@
+{
+ "batch": "firewall",
+ "changes": [
+  {
+   "id": "sewr.core.firewall.letters_digits_and_at_least",
+   "en": "Letters, digits and _, at least 2, not starting with a digit",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "call site: declare `const zoneName: Validator` (core/src/firewall.ts:157), then rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_an_address_or_subnet",
+   "en": "Not an address or subnet (e.g. 192.168.1.10, 10.0.0.0/8, fd00::/64; ! for all but)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "call site: declare `const addressMatch: Validator` (core/src/firewall.ts:167), then rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_ports_or_port_ranges",
+   "en": "Not ports or port ranges (e.g. 22, 8000-8080 or 80 443; ! for all but)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_port_or_port",
+   "en": "Not a port or port range (e.g. 8080 or 8000-8080; ! for all but)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_an_icmp_type_fw4",
+   "en": "Not an ICMP type fw4 knows (e.g. echo-request, or a number with a code: 3/4)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_mark_with_an_optional",
+   "en": "{invert, select, yes {A mark, with an optional mask (e.g. 0x10 or 0x10/0xff); ! for all but} other {A mark, with an optional mask (e.g. 0x10 or 0x10/0xff)}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_rate_packets_per_second",
+   "en": "A rate: packets per second, minute, hour or day (e.g. 10/second, 60/minute)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_whole_number_1_or",
+   "en": "A whole number, 1 or more",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_time_of_day_hh",
+   "en": "A time of day, hh:mm or hh:mm:ss (00:00 to 23:59:59)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_date_yyyy_mm_dd",
+   "en": "A date, yyyy-mm-dd (1970 to 2038)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.days_of_the_week_e",
+   "en": "Days of the week, e.g. Mon Tue Fri (! for all but)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_month_days",
+   "en": "Days of the month, 1 to 31 (e.g. 1 15)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.letters_digits_and_not_starting",
+   "en": "Letters, digits and _ . / -, not starting with a digit, / or -",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_set_s_name_then",
+   "en": "A set's name, then src or dest for each of its fields if not the set's own (e.g. blocklist, or blocklist dest; ! for not in it)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_field_ip_net_mac",
+   "en": "A field: ip, net, mac or port, src_ or dest_ first for the other direction (e.g. src_ip, dest_port)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_helper_s_name",
+   "en": "Not a helper's name (e.g. ftp)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_mac_to_match",
+   "en": "Not a MAC address (e.g. 00:11:22:33:44:55; ! for all but)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_dscp_class",
+   "en": "{invert, select, yes {A DSCP class (e.g. CS1, AF41, EF) or value 0 to 63; ! for all but} other {A DSCP class (e.g. CS1, AF41, EF) or value 0 to 63}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_device_name",
+   "en": "A device's name, at most 15 characters (e.g. eth1, wg0; tun* for every tun device)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_zone_device",
+   "en": "A device's name, at most 15 characters (e.g. tun0; tun+ for every tun device; ! for all but)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.seconds_0_to",
+   "en": "Seconds, 0 to 2147483 (0: entries stay until removed)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.not_a_chain_name",
+   "en": "A chain's name: letters, digits and _, e.g. input or forward_lan",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "why": "a field validator's message (validate:), shown as the field's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.there_s_no_zone",
+   "en": "There's no zone {zone}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkZoneRefs: a zone reference that names no zone; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.zone_is_only_but_is",
+   "en": "{by, select, own {Zone {zone} is {zone_family} only, but its own family is {family}: fw4 would skip this} other {Zone {zone} is {zone_family} only, but zone {by_zone} is {family}: fw4 would skip this}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkZoneRefs: family conflict that makes fw4 skip the section; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.isn_t_as_the_family",
+   "en": "{wrong} isn't {family}, as the family says",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkFamily: address of the wrong family; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.the_router_has_no_conntrack",
+   "en": "The router has no conntrack helper {unknown}: fw4 would skip this",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkHelpers: unknown helper, fw4 would skip it; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.there_s_no_ip_set",
+   "en": "There's no IP set {name} (switched on): fw4 would skip this",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkSetMatch error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.set_matches_ports_the_protocol",
+   "en": "Set {name} matches ports: the protocol needs TCP or UDP",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkSetMatch error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.set_would_match_a_destination",
+   "en": "Set {name} would match a destination MAC address, which fw4 can't",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkSetMatch error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.name_too_long_to_log",
+   "en": "Too long to log by: fw4 logs with the name as the prefix, which nft takes up to {max} bytes",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkLog: nft would refuse the ruleset; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.give_a_rate_limit_for",
+   "en": "Give a rate limit for the burst",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkLimit: burst without a rate; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.another_zone_is_called",
+   "en": "Another zone is called {name}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkZone: duplicate name; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.zone_family_users",
+   "en": "{what} names this zone and is {family} only: fw4 would skip it",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkZone: family conflict blocks Save; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.another_ip_set_is_called",
+   "en": "Another IP set is called {name}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkIpset error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.give_the_field_s_it",
+   "en": "Give the field(s) it matches (e.g. src_ip)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkIpset error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.addresses_and_networks_need_ipv4",
+   "en": "Addresses and networks need IPv4 or IPv6: a set holds one family",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkIpset error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.give_values_between_spaces",
+   "en": "{count, plural, one {{entry}: give one value ({match})} other {{entry}: give # values, between spaces ({match})}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkIpset: entry with the wrong number of values; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.more_entries_than_size",
+   "en": "It has {count} entries: nft refuses a set with more than its size",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkIpset: nft would refuse the set; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.matches_it_change_or_remove",
+   "en": "{count, plural, one {Can't be removed: {users} matches it. Change or remove it first.} other {Can't be removed: {users} match it. Change or remove them first.}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkRemoveIpset: refuses the removal; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.names_change_or_remove_it",
+   "en": "{count, plural, one {Can't be removed: {users} names {zone}. Change or remove it first.} other {Can't be removed: {users} name {zone}. Change or remove them first.}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkRemoveZone: refuses the removal; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.zone_includes_change_first",
+   "en": "{count, plural, one {Can't be removed: the custom rules in {files} go into one of {zone}'s chains. Change or remove that include first.} other {Can't be removed: the custom rules in {files} go into {zone}'s chains. Change or remove those includes first.}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkRemoveZone: refuses the removal; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_zone_forwards_within_itself",
+   "en": "A zone forwards within itself by its own forward policy",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkForwarding error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_port_forward_comes_in",
+   "en": "A port forward comes in from one zone",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkRedirect error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.a_helper_is_assigned_to",
+   "en": "A helper is assigned to traffic from one zone",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkTarget error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.notrack_from_one_zone",
+   "en": "Untracked traffic is chosen per zone: pick the zone it comes from",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkTarget error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.give_a_mark_to_set",
+   "en": "Give a mark to set, or one to XOR",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkTarget error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.give_one_a_mark_to",
+   "en": "Give one: a mark to set or one to XOR (fw4 takes the set one)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkTarget error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.give_an_address_or_a",
+   "en": "Give an address or a port to rewrite to",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkNat error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.include_twice",
+   "en": "fw4 includes the files in /etc/nftables.d anyway: this would put it in twice. Use another directory (e.g. /etc/sewr/nftables)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkInclude error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.no_such_chain",
+   "en": "fw4's ruleset has no chain {chain} {position, select, start {to put this at the start of} other {to put this in}}: it would leave the include out",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "checkInclude error; FormErrors from a section check block Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.the_forwarding_start",
+   "en": "The forwarding {from} → {to}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "why": "fragment (a forwarding's title) only fed into zone_family_users, a check error; the check* rule would mark it so",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.firewall.isn_t_a_mac_address",
+   "en": "{entry} isn't a MAC address",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "returned by setEntryError, said as an IP set entry error in checkIpset",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.isn_t_a_port_or",
+   "en": "{entry} isn't a port or range",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "returned by setEntryError, said as an IP set entry error in checkIpset",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.isn_t_an_as_the",
+   "en": "{type, select, net {{entry} isn't an {family} address or network, as the set's family} other {{entry} isn't an {family} address, as the set's family}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "returned by setEntryError, said as an IP set entry error in checkIpset",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.helper_s_kernel_module_isn",
+   "en": "Helper {off}'s kernel module isn't loaded (kmod-nf-nathelper(-extra)): fw4 leaves it out until it is",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintHelpers: fw4 leaves the helper out; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.zone_named_elsewhere",
+   "en": "{count, plural, one {{names} names zone {zone} in the network config (option zone): change it there in LuCI, or it won't be in this zone} other {{names} name zone {zone} in the network config (option zone): change it there in LuCI, or they won't be in this zone}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintZone: interfaces won't be in the zone after the rename; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.is_in_zone_too_remove",
+   "en": "{network} is in zone {zone} too: remove it there, or traffic from it may be treated as that zone's",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintZone: traffic may be treated as the other zone; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.own_entries_expire",
+   "en": "Its own entries expire after this too, and come back only when the firewall reloads",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintIpset: the set's own entries disappear; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.empty_connections_go_to_the",
+   "en": "Empty: connections go to the router itself (on the internal port)",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintRedirect: likely not what was meant; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.no_port_or_address_this",
+   "en": "No port or address: this accepts all {protocol} traffic from {from, select, any {every zone} other {zone {from_zone}}} to {to, select, router {the router} any {every zone} other {zone {to_zone}}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintRule: opens all traffic from a zone, a risk; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.nat_chain_while",
+   "en": "{chain, select, dstnat {fw4 has this chain only while zone {zone} has port forwards} other {fw4 has this chain only while zone {zone} masquerades or has NAT rules}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintInclude: the include may be left out; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.firewall_user",
+   "en": "fw3's custom rules: iptables commands, which don't work with fw4. Write them as nftables rules in a file of their own instead",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintInclude: fw3's iptables rules don't work; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.script_runs_as_root",
+   "en": "Runs as root after every firewall start; nothing checks it",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "why": "hintInclude: unchecked script as root, a risk; said as a field warning by the section's hint",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.locked",
+   "en": "{what, select, port_forward {This port forward also has {options}, which sewr doesn't edit: change it in LuCI. Here it can be renamed and switched on or off.} rule {This rule also has {options}, which sewr doesn't edit: change it in LuCI. Here it can be renamed and switched on or off.} other {This NAT rule also has {options}, which sewr doesn't edit: change it in LuCI. Here it can be renamed and switched on or off.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function whose return type is `Lock` / `Lock | undefined` (its `reason`, said as the row's `locked`)",
+   "why": "the row's lock reason: why it is read-only here",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.log_prefix_own",
+   "en": "It logs with a prefix of its own ({prefix}), which the page can't show.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function whose return type is `Lock` / `Lock | undefined` (its `reason`, said as the row's `locked`)",
+   "why": "the row's lock reason: why it is read-only here",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.no_monthdays",
+   "en": "fw4 doesn't support days of the month: it ignores them. Empty this to remove them.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a property `note` (Field.note: form.ts:1013 says it among the field's hints, i.e. as a warning)",
+   "why": "a Field.note, said with the field warnings whenever the field shows (an option fw4 ignores)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.firewall.ignored_by_fw4",
+   "en": "fw4 doesn't use this: it changes nothing. Empty it to remove it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a property `note` (Field.note: form.ts:1013 says it among the field's hints, i.e. as a warning)",
+   "why": "a Field.note, said with the field warnings whenever the field shows (an option fw4 ignores)",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.firewall.flow_offloading_needs",
+   "en": "Needs the kernel's flow offload module (kmod-nft-offload), or the firewall won't load; doesn't work with QoS/SQM.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning) at core/src/firewall.ts:1128 (protected half of sentences(aside(explain), t))",
+   "why": "the firewall won't load without the module: a risk",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.explain.custom_rules_help",
+   "en": "Files of nftables rules fw4 puts into its ruleset where each says, in order. A rule that doesn't load keeps the whole ruleset from loading: the check before applying says so. Files in /etc/nftables.d are included anyway, in fw4's table.",
+   "now": "explain",
+   "to": "explain",
+   "action": "split",
+   "how": "sentences(aside(explain, …), protect(warning, …)) at core/src/firewall.ts:1454; new ids sewr.core.firewall.explain.custom_rules_help (shortened) and sewr.core.firewall.custom_rules_one_bad_rule",
+   "split": [
+    {
+     "en": "Files of nftables rules fw4 puts into its ruleset where each says, in order. Files in /etc/nftables.d are included anyway, in fw4's table.",
+     "kind": "explain"
+    },
+    {
+     "en": "A rule that doesn't load keeps the whole ruleset from loading: the check before applying says so.",
+     "kind": "warning"
+    }
+   ],
+   "why": "the middle sentence is a risk (one bad rule keeps the whole ruleset from loading)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.e_g_game_server",
+   "en": "e.g. Game server",
+   "now": "text",
+   "to": "example",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.firewall.example.e_g_game_server; name(aside('example', t(…))) as the zone's placeholder_eg_guest",
+   "why": "a sample name in the Name placeholder, like the zone's \"e.g. guest\"",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.e_g_allow_wireguard",
+   "en": "e.g. Allow WireGuard",
+   "now": "text",
+   "to": "example",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.firewall.example.e_g_allow_wireguard; name(aside('example', t(…))) as the zone's placeholder_eg_guest",
+   "why": "a sample name in the Name placeholder, like the zone's \"e.g. guest\"",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.e_g_vpn_source_address",
+   "en": "e.g. VPN source address",
+   "now": "text",
+   "to": "example",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.firewall.example.e_g_vpn_source_address; name(aside('example', t(…))) as the zone's placeholder_eg_guest",
+   "why": "a sample name in the Name placeholder, like the zone's \"e.g. guest\"",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.firewall.explain.a_value_per_field_between",
+   "en": "A value per field, between spaces (for src_ip dest_port: 192.0.2.10 443)",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.firewall.hint.a_value_per_field_between; aside('hint', …)",
+   "why": "only the entry's syntax: syntax help, not what the field does",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.firewall.explain.masquerade_from_help",
+   "en": "Source addresses or subnets; ! for all but",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.firewall.hint.masquerade_from_help; aside('hint', …)",
+   "why": "what the list accepts and the ! syntax: syntax help, not what the field does",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.firewall.explain.masquerade_to_help",
+   "en": "Destination addresses or subnets; ! for all but",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.firewall.hint.masquerade_to_help; aside('hint', …)",
+   "why": "what the list accepts and the ! syntax: syntax help, not what the field does",
+   "confidence": "low"
+  },
+  {
+   "id": "ui/core/src/firewall.ts:349",
+   "en": "IPv4 and IPv6 / IPv4 only / IPv6 only",
+   "now": "none",
+   "to": "text",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "English outside the catalogue",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/firewall.ts:1325",
+   "en": "e.g. 51820, or 80 443",
+   "now": "none",
+   "to": "example",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "English outside the catalogue",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/firewall.ts:1261",
+   "en": "e.g. 192.168.1.20",
+   "now": "none",
+   "to": "example",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "English outside the catalogue",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/firewall.ts:1432",
+   "en": "e.g. 192.0.2.10",
+   "now": "none",
+   "to": "example",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "English outside the catalogue",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/firewall.ts:1467",
+   "en": "e.g. /etc/sewr/nftables/rules.nft",
+   "now": "none",
+   "to": "example",
+   "action": "leak",
+   "how": "put through t()",
+   "why": "English outside the catalogue",
+   "confidence": "high"
+  }
+ ],
+ "rules": [
+  {
+   "pattern": "t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (markOf, helperName, dscpOf)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.firewall.letters_digits_and_at_least",
+    "sewr.core.firewall.not_an_address_or_subnet",
+    "sewr.core.firewall.not_ports_or_port_ranges",
+    "sewr.core.firewall.not_a_port_or_port",
+    "sewr.core.firewall.not_an_icmp_type_fw4",
+    "sewr.core.firewall.a_mark_with_an_optional",
+    "sewr.core.firewall.a_rate_packets_per_second",
+    "sewr.core.firewall.a_whole_number_1_or",
+    "sewr.core.firewall.a_time_of_day_hh",
+    "sewr.core.firewall.a_date_yyyy_mm_dd",
+    "sewr.core.firewall.days_of_the_week_e",
+    "sewr.core.firewall.not_month_days",
+    "sewr.core.firewall.letters_digits_and_not_starting",
+    "sewr.core.firewall.a_set_s_name_then",
+    "sewr.core.firewall.a_field_ip_net_mac",
+    "sewr.core.firewall.not_a_helper_s_name",
+    "sewr.core.firewall.not_a_mac_to_match",
+    "sewr.core.firewall.not_a_dscp_class",
+    "sewr.core.firewall.not_a_device_name",
+    "sewr.core.firewall.not_a_zone_device",
+    "sewr.core.firewall.seconds_0_to",
+    "sewr.core.firewall.not_a_chain_name"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (VariableDeclarator typeAnnotation / function returnType `Validator`); core/src/firewall.ts:157-299"
+  },
+  {
+   "pattern": "t(…) inside a function named `check*` (a FormSection's check / checkRemove and the helpers they call: they block Save or the removal)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.firewall.there_s_no_zone",
+    "sewr.core.firewall.zone_is_only_but_is",
+    "sewr.core.firewall.isn_t_as_the_family",
+    "sewr.core.firewall.the_router_has_no_conntrack",
+    "sewr.core.firewall.there_s_no_ip_set",
+    "sewr.core.firewall.set_matches_ports_the_protocol",
+    "sewr.core.firewall.set_would_match_a_destination",
+    "sewr.core.firewall.name_too_long_to_log",
+    "sewr.core.firewall.give_a_rate_limit_for",
+    "sewr.core.firewall.another_zone_is_called",
+    "sewr.core.firewall.zone_family_users",
+    "sewr.core.firewall.another_ip_set_is_called",
+    "sewr.core.firewall.give_the_field_s_it",
+    "sewr.core.firewall.addresses_and_networks_need_ipv4",
+    "sewr.core.firewall.give_values_between_spaces",
+    "sewr.core.firewall.more_entries_than_size",
+    "sewr.core.firewall.matches_it_change_or_remove",
+    "sewr.core.firewall.names_change_or_remove_it",
+    "sewr.core.firewall.zone_includes_change_first",
+    "sewr.core.firewall.a_zone_forwards_within_itself",
+    "sewr.core.firewall.a_port_forward_comes_in",
+    "sewr.core.firewall.a_helper_is_assigned_to",
+    "sewr.core.firewall.notrack_from_one_zone",
+    "sewr.core.firewall.give_a_mark_to_set",
+    "sewr.core.firewall.give_one_a_mark_to",
+    "sewr.core.firewall.give_an_address_or_a",
+    "sewr.core.firewall.include_twice",
+    "sewr.core.firewall.no_such_chain",
+    "sewr.core.firewall.the_forwarding_start"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (FunctionDeclaration name); core/src/firewall.ts:486-826"
+  },
+  {
+   "pattern": "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.firewall.isn_t_a_mac_address",
+    "sewr.core.firewall.isn_t_a_port_or",
+    "sewr.core.firewall.isn_t_an_as_the"
+   ],
+   "where": "existing (admin-system); core/src/firewall.ts:673-678"
+  },
+  {
+   "pattern": "t(…) inside a function named `hint*` (a FormSection's hint and its helpers: the field warnings form.ts says without blocking)",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.firewall.helper_s_kernel_module_isn",
+    "sewr.core.firewall.zone_named_elsewhere",
+    "sewr.core.firewall.is_in_zone_too_remove",
+    "sewr.core.firewall.own_entries_expire",
+    "sewr.core.firewall.empty_connections_go_to_the",
+    "sewr.core.firewall.no_port_or_address_this",
+    "sewr.core.firewall.nat_chain_while",
+    "sewr.core.firewall.firewall_user",
+    "sewr.core.firewall.script_runs_as_root"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (FunctionDeclaration name); core/src/firewall.ts:551,620,683,748,784,831"
+  },
+  {
+   "pattern": "t(…) inside a function whose return type is `Lock` / `Lock | undefined` (its `reason`, said as the row's `locked`)",
+   "kind": "state",
+   "ids": [
+    "sewr.core.firewall.locked",
+    "sewr.core.firewall.log_prefix_own"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (arrow returnType `Lock`); core/src/firewall.ts:447-456"
+  },
+  {
+   "pattern": "a property `note` (Field.note: form.ts:1013 says it among the field's hints, i.e. as a warning)",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.firewall.no_monthdays",
+    "sewr.core.firewall.ignored_by_fw4"
+   ],
+   "where": "ui/web/dev/i18n.ts WARN_PROPS; core/src/firewall.ts:1056,1069"
+  }
+ ],
+ "words": [
+  {
+   "word": "fw4, fw3",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.include_twice",
+    "sewr.core.firewall.firewall_user",
+    "sewr.core.firewall.no_such_chain"
+   ]
+  },
+  {
+   "word": "nft, nftables, iptables, .nft",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.more_entries_than_size",
+    "sewr.core.firewall.include_nftables",
+    "sewr.core.firewall.extra_arguments_field"
+   ]
+  },
+  {
+   "word": "kmod-nf-nathelper(-extra), kmod-nft-offload",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.helper_s_kernel_module_isn",
+    "sewr.core.firewall.flow_offloading_needs"
+   ]
+  },
+  {
+   "word": "paths: /etc/nftables.d, /usr/share/nftables.d, /etc/firewall.user, /etc/sewr/nftables",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.include_twice",
+    "sewr.core.firewall.explain.packages_rules_help",
+    "sewr.core.firewall.firewall_user"
+   ]
+  },
+  {
+   "word": "TCP, UDP, ICMP, NAT, SNAT, NAT66, MSS, MTU, PPPoE, SYN, DSCP, XOR, QoS/SQM, VPN, IPv4/IPv6; helper protocols (FTP, SIP, RAS, Q.931, IRC DCC, NetBIOS, PPTP, SANE, SNMP, TFTP, RTSP, Amanda)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.reject_tcp_reset",
+    "sewr.core.firewall.explain.masquerade_ipv6_help",
+    "sewr.core.firewall.sip_voip_connection_tracking"
+   ]
+  },
+  {
+   "word": "literal values typed: ! (all but), tun+ / tun*, src / dest, src_ / dest_, ip, net, mac, port, src_ip, dest_port, 0x10/0xff, 10/second, 60/minute, hh:mm, yyyy-mm-dd, Mon Tue Fri (fw4 parses English day names), echo-request, CS1 / AF41 / EF",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.days_of_the_week_e",
+    "sewr.core.firewall.a_field_ip_net_mac",
+    "sewr.core.firewall.not_a_zone_device"
+   ]
+  },
+  {
+   "word": "fw4's chain names: input, forward, output, dstnat, srcnat, mangle_…, raw_…, input_lan, forward_wan",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.explain.include_chain_help",
+    "sewr.core.firewall.not_a_chain_name",
+    "sewr.core.firewall.nat_chain_while"
+   ]
+  },
+  {
+   "word": "uci option names in text: option zone, connlimit_ports, reload_set, custom_chains",
+   "class": "keep",
+   "ids": [
+    "sewr.core.firewall.zone_named_elsewhere"
+   ]
+  },
+  {
+   "word": "zone",
+   "class": "term",
+   "meaning": "fw4's group of networks sharing policies; also the network config's interface option zone",
+   "ids": [
+    "sewr.core.firewall.zones",
+    "sewr.core.firewall.there_s_no_zone",
+    "sewr.core.firewall.explain.networks_grouped_by_how_much"
+   ]
+  },
+  {
+   "word": "forwarding",
+   "class": "term",
+   "meaning": "a permission for traffic from one zone to another (config forwarding); not a port forward",
+   "ids": [
+    "sewr.core.firewall.forwardings",
+    "sewr.core.firewall.add_a_forwarding",
+    "sewr.core.firewall.the_forwarding_start"
+   ]
+  },
+  {
+   "word": "port forward",
+   "class": "term",
+   "meaning": "a redirect (DNAT): connections to the router's port passed to an inside device",
+   "ids": [
+    "sewr.core.firewall.port_forwards",
+    "sewr.core.firewall.unnamed_forward",
+    "sewr.core.firewall.a_port_forward_comes_in"
+   ]
+  },
+  {
+   "word": "traffic rule / rule",
+   "class": "term",
+   "meaning": "a config rule: an exception to the zone policies; also an nftables rule in custom rules",
+   "ids": [
+    "sewr.core.firewall.traffic_rules",
+    "sewr.core.firewall.explain.exceptions_to_the_zones_policies"
+   ]
+  },
+  {
+   "word": "NAT rule",
+   "class": "term",
+   "meaning": "a config nat section: source address rewriting",
+   "ids": [
+    "sewr.core.firewall.nat_rules",
+    "sewr.core.firewall.unnamed_nat_rule"
+   ]
+  },
+  {
+   "word": "policy; Accept / Reject / Drop",
+   "class": "term",
+   "meaning": "what a zone does with incoming, outgoing, forwarded traffic; the three targets (also lowercase in summaries)",
+   "ids": [
+    "sewr.core.firewall.accept",
+    "sewr.core.firewall.as_the_defaults",
+    "sewr.core.firewall.zone_policies"
+   ]
+  },
+  {
+   "word": "general settings",
+   "class": "term",
+   "meaning": "the firewall's defaults section (LuCI: General Settings)",
+   "ids": [
+    "sewr.core.firewall.general_settings",
+    "sewr.core.firewall.no_zones_fw4_applies_the"
+   ]
+  },
+  {
+   "word": "masquerade / masquerading",
+   "class": "term",
+   "meaning": "rewrite the source to the outgoing interface's address",
+   "ids": [
+    "sewr.core.firewall.masquerade",
+    "sewr.core.firewall.masquerade_nat_what_leaves_through",
+    "sewr.core.firewall.nat_chain_while"
+   ]
+  },
+  {
+   "word": "IP set; entry; field",
+   "class": "term",
+   "meaning": "a named nft set; one of its values; a field is a set's match type (src_ip …), not a form field",
+   "ids": [
+    "sewr.core.firewall.ip_sets",
+    "sewr.core.firewall.give_the_field_s_it",
+    "sewr.core.firewall.explain.what_each_entry_is_in"
+   ]
+  },
+  {
+   "word": "custom rules / include",
+   "class": "term",
+   "meaning": "a config include: an nftables file or script fw4 adds; the tab is 'Custom rules', a row 'include'",
+   "ids": [
+    "sewr.core.firewall.custom_rules",
+    "sewr.core.firewall.add_an_include",
+    "sewr.core.firewall.zone_includes_change_first"
+   ]
+  },
+  {
+   "word": "chain, table, ruleset",
+   "class": "term",
+   "meaning": "nftables structure (fw4's table inet fw4)",
+   "ids": [
+    "sewr.core.firewall.no_such_chain",
+    "sewr.core.firewall.position_table_prepend"
+   ]
+  },
+  {
+   "word": "conntrack helper / helper",
+   "class": "term",
+   "meaning": "a kernel connection-tracking helper (nf_conntrack_*) for protocols like FTP",
+   "ids": [
+    "sewr.core.firewall.conntrack_helper",
+    "sewr.core.firewall.helper_s_kernel_module_isn",
+    "sewr.core.firewall.helper_choice_not_loaded"
+   ]
+  },
+  {
+   "word": "don't track / untracked",
+   "class": "term",
+   "meaning": "the NOTRACK target: skip connection tracking",
+   "ids": [
+    "sewr.core.firewall.notrack_target",
+    "sewr.core.firewall.notrack_from_one_zone",
+    "sewr.core.firewall.notrack_action"
+   ]
+  },
+  {
+   "word": "mark / firewall mark",
+   "class": "term",
+   "meaning": "a packet mark (fwmark), set or XORed, optionally /mask",
+   "ids": [
+    "sewr.core.firewall.more.mark",
+    "sewr.core.firewall.mark_to_set",
+    "sewr.core.firewall.give_a_mark_to_set"
+   ]
+  },
+  {
+   "word": "NAT loopback / reflection",
+   "class": "term",
+   "meaning": "inside devices reaching a forward by the router's external address (fw4's reflection)",
+   "ids": [
+    "sewr.core.firewall.group_loopback",
+    "sewr.core.firewall.reflection_zones_field",
+    "sewr.core.firewall.more.reflection_src"
+   ]
+  },
+  {
+   "word": "rate limit, burst",
+   "class": "term",
+   "meaning": "packets per time unit; how many match at once before the rate holds",
+   "ids": [
+    "sewr.core.firewall.rate_limit",
+    "sewr.core.firewall.rate_limit_burst",
+    "sewr.core.firewall.give_a_rate_limit_for"
+   ]
+  },
+  {
+   "word": "flow offloading",
+   "class": "term",
+   "meaning": "routing established connections past the firewall (software or hardware)",
+   "ids": [
+    "sewr.core.firewall.software_flow_offloading",
+    "sewr.core.firewall.hardware_flow_offloading"
+   ]
+  },
+  {
+   "word": "address family / family",
+   "class": "term",
+   "meaning": "IPv4, IPv6 or both, as fw4 infers or is told",
+   "ids": [
+    "sewr.core.firewall.address_family",
+    "sewr.core.firewall.zone_is_only_but_is",
+    "sewr.core.firewall.isn_t_as_the_family"
+   ]
+  },
+  {
+   "word": "Networks (of a zone)",
+   "class": "term",
+   "meaning": "adds to interface/device: a zone's 'networks' are network-config interfaces (lan, wan), while 'devices' are kernel devices (eth1, wg0, tun0)",
+   "ids": [
+    "sewr.core.firewall.zone_networks",
+    "sewr.core.firewall.explain.the_interfaces_whose_traffic_is",
+    "sewr.core.firewall.explain.zone_devices_help"
+   ]
+  },
+  {
+   "word": "static lease",
+   "class": "term",
+   "meaning": "a DHCP host entry with a fixed address",
+   "ids": [
+    "sewr.core.firewall.static_lease",
+    "sewr.core.firewall.explain.the_device_to_pass_connections"
+   ]
+  }
+ ],
+ "notes": [
+  "Firewall checks and hints are named functions (check: checkZone, hint: hintZone), so the admin `check` property rule doesn't reach them; proposed name rules check*/hint*. A name rule can over-reach (check* used for non-checks elsewhere); a return-type rule can't tell check from hint (both FormErrors). Alternative: protect() at each return.",
+  "The admin `as Validator` rule doesn't cover `const x: Validator =` or a factory returning Validator; zoneName and addressMatch have no type at all and need one (call-site change).",
+  "Fragments fed into a protected message but not in its params (the_forwarding in zoneUsers, the_address_family_which_fw4 and the_action and MORE.* in lock reasons, the_router) were kept text: they're names/values. the_forwarding_start would turn error only because the check* rule reaches it. The rubric doesn't decide fragments built outside a message's params.",
+  "Field.note is shown among the field's hints (warning slot); its wording is state + advice ('fw4 doesn't use this… Empty it to remove it.'). Rubric doesn't cover note; proposed warning by place, low.",
+  "Several explain asides mix what a field does with its syntax ('…; ! for all but'). Both hideable, so not split; only pure-syntax ones proposed as hint, low.",
+  "Not in t() at all (untranslated English): FAMILIES labels 'IPv4 and IPv6' / 'IPv4 only' / 'IPv6 only' (firewall.ts:349), help 'e.g. 51820, or 80 443' (1325), placeholders 'e.g. 192.168.1.20' (1261), 'e.g. 192.0.2.10' (1432), 'e.g. /etc/sewr/nftables/rules.nft' (1467). The 'e.g.' ones are examples outside aside(); outside this review's scope but worth a task."
+ ]
+}

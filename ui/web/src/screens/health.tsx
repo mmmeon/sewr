@@ -13,13 +13,13 @@ import {
 } from '@sewr/core';
 import { useEffect, useRef } from 'preact/hooks';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { useController, useStore } from '../hooks.ts';
 import { t } from '@sewr/core';
 
 export default function HealthScreen({ ubus, onExpired, changes, snapshots, writable, ext, allowed }: ScreenProps) {
 	const page = useController(() => new HealthPage(ubus, ext.access, changes, snapshots), [ubus, ext.access, changes, snapshots], { expired: onExpired });
-	const { load, loadError, loading, staging, result } = useStore(page);
+	const { load, loadError, loading, staging, result, stale } = useStore(page);
 	// the bar's state: no fix while an apply or a save is under way
 	useStore(changes);
 	useEffect(() => void page.load(), [page]);
@@ -33,13 +33,13 @@ export default function HealthScreen({ ubus, onExpired, changes, snapshots, writ
 	}, [staging]);
 
 	if (loadError && !load) return <main class="page"><p class="error" data-state="bad" role="alert">{healthLoadErrorText(loadError)} <button class="link" onClick={() => void page.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
-	if (!load) return <main class="page"><Loading /></main>;
+	if (!load) return <PagePending title={pageTitle('/health')} />;
 	const rows = page.rows(writable, p => allowed(p, 'read'));
 	const said_ = (text: string, ok: boolean) => (
 		<p ref={said} tabIndex={-1} class={ok ? 'muted' : 'error'} data-state={ok ? 'ok' : 'bad'} role={ok ? 'status' : 'alert'}>{text}</p>
 	);
 	return (
-		<main class="page">
+		<main class="page" aria-busy={stale || undefined}>
 			<section class="card">
 				<h2>{pageTitle('/health')}</h2>
 				{HEALTH_NOTE() && <p class="muted">{HEALTH_NOTE()}</p>}

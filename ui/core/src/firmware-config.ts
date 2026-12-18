@@ -17,12 +17,13 @@ import { archiveInfo, type ArchiveInfo } from './backup.ts';
 import { BUSY, CONFIG_GONE, ConfigRecheckError, FirmwareError, type FirmwareInfo, mib, UPGRADING } from './firmware.ts';
 import { atMost, uploadFailed } from './upload.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { formatList } from './intl.ts';
 
 // what the router takes at most (CONFIG_MAX, as sewr-backup's uploads)
 export const CONFIG_MAX = 2 * 1024 * 1024;
 
-const tooBig = (max: number) => t('sewr.core.firmware.config_too_big', '{max, select, none {Too big for a settings backup} other {Too big for a settings backup (at most {max})}}', { max: atMost(max) });
+const tooBig = (max: number) => protect('error', t('sewr.core.firmware.config_too_big', '{max, select, none {Too big for a settings backup} other {Too big for a settings backup (at most {max})}}', { max: atMost(max) }));
 
 function refused(r: any): void {
 	if (refusal(r) === 'upgrading') throw new FirmwareError(UPGRADING());
@@ -149,22 +150,22 @@ export async function checkConfig(ubus: Ubus, id: string): Promise<ConfigCheck> 
 
 // What goes wrong with a settings backup from other hardware, said where
 // it's offered
-export const OTHER_ROUTER_NOTE = () => t('sewr.core.firmware.other_router_note', 'The new firmware starts with the backup\'s settings as they are, nothing adapted to this router: on other hardware, port and interface names, switch (VLAN) settings, radios and MAC addresses that don\'t fit can leave it unreachable on the LAN until it\'s fixed over SSH, through failsafe mode or by a reset. LuCI doesn\'t offer this, and doesn\'t warn of another router\'s backup on a restore either.');
+export const OTHER_ROUTER_NOTE = () => protect('warning', t('sewr.core.firmware.other_router_note', 'The new firmware starts with the backup\'s settings as they are, nothing adapted to this router: on other hardware, port and interface names, switch (VLAN) settings, radios and MAC addresses that don\'t fit can leave it unreachable on the LAN until it\'s fixed over SSH, through failsafe mode or by a reset. LuCI doesn\'t offer this, and doesn\'t warn of another router\'s backup on a restore either.'));
 
 // What of the backup is another router's, a sentence each (none: nothing
 // says it is); hostname: this router's
 export function settingsNotes(s: SettingsFrom, hostname: string): { text: string; warn?: boolean }[] {
 	const out: { text: string; warn?: boolean }[] = [];
-	if (s.hostname && s.hostname !== hostname) out.push({ text: t('sewr.core.firmware.settings_of_other', 'These are the settings of {name}, not of this router ({here}).', { name: s.hostname, here: hostname }) });
+	if (s.hostname && s.hostname !== hostname) out.push({ text: protect('state', t('sewr.core.firmware.settings_of_other', 'These are the settings of {name}, not of this router ({here}).', { name: s.hostname, here: hostname })) });
 	if (s.board && s.routerBoard && s.board !== s.routerBoard) out.push({ text: t('sewr.core.firmware.other_board', 'It was made on a {board}; this router is a {here}.', { board: s.board, here: s.routerBoard }), warn: true });
-	if (!s.board) out.push({ text: t('sewr.core.firmware.no_board', 'It doesn\'t say which hardware it came from (a backup keeps /etc/board.json only when Files kept lists it).') });
+	if (!s.board) out.push({ text: protect('state', t('sewr.core.firmware.no_board', 'It doesn\'t say which hardware it came from (a backup keeps /etc/board.json only when Files kept lists it).')) });
 	const macs = s.macs.filter(m => !m.here);
 	if (macs.length) out.push({ text: t('sewr.core.firmware.other_macs', '{count, plural, one {It sets a MAC address this router hasn\'t ({macs}): if the router it came from still runs on the same network, the two lose each other\'s traffic.} other {It sets # MAC addresses this router hasn\'t ({macs}): if the router they came from still runs on the same network, the two lose each other\'s traffic.}}', { count: macs.length, macs: formatList(macs.map(m => m.mac)) }), warn: true });
 	if (s.devices.length) out.push({ text: t('sewr.core.firmware.other_devices', '{count, plural, one {Its network settings use {devices}, which this router hasn\'t: what\'s on it stays down, and the LAN may not come up.} other {Its network settings use {devices}, which this router hasn\'t: what\'s on them stays down, and the LAN may not come up.}}', { count: s.devices.length, devices: formatList(s.devices) }), warn: true });
-	if (s.switch && !s.routerSwitch) out.push({ text: t('sewr.core.firmware.switch_extra', 'It has switch (swconfig) settings, which this router doesn\'t use.') });
+	if (s.switch && !s.routerSwitch) out.push({ text: protect('state', t('sewr.core.firmware.switch_extra', 'It has switch (swconfig) settings, which this router doesn\'t use.')) });
 	if (!s.switch && s.routerSwitch) out.push({ text: t('sewr.core.firmware.switch_missing', 'It has no switch (swconfig) settings, which this router has: its ports may not be in the LAN.'), warn: true });
 	const radios = s.radios.filter(r => !r.here);
 	if (radios.length) out.push({ text: t('sewr.core.firmware.other_radios', '{count, plural, one {Its radio isn\'t on this router (another device path): its Wi-Fi stays off until it\'s set up again.} other {# of its radios aren\'t on this router (other device paths): their Wi-Fi stays off until it\'s set up again.}}', { count: radios.length }), warn: true });
-	if (s.lan) out.push({ text: t('sewr.core.firmware.comes_back_at', 'The router comes back at {lan}, the backup\'s LAN address.', { lan: s.lan }) });
+	if (s.lan) out.push({ text: protect('state', t('sewr.core.firmware.comes_back_at', 'The router comes back at {lan}, the backup\'s LAN address.', { lan: s.lan })) });
 	return out;
 }

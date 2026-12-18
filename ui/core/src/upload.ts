@@ -4,6 +4,7 @@
 import { refusal, UbusError, UbusStatus } from './client.ts';
 import { sizeText } from './format.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 import { fixed } from './intl.ts';
 
 // A limit ("at most …"): whole units as such (128 MiB, 1 GiB), others
@@ -33,7 +34,7 @@ export const atMost = (n: number) => {
 // calls it; tmp: it's kept in /tmp (which can be full).
 export const uploadFailed = (make: (why: string) => unknown, what: string, tmp = false) => (e: unknown): unknown => {
 	if (e instanceof UbusError && e.hasStatus(UbusStatus.NOT_FOUND)) return make(t('sewr.core.upload.replaced', 'Another upload replaced this one on the router: try again'));
-	if (e instanceof UbusError && e.hasStatus(UbusStatus.UNKNOWN_ERROR)) return make(t('sewr.core.upload.storing_the_failed_on_the', '{tmp, select, yes {{what, select, image {Storing the image failed on the router (is /tmp full?)} other {Storing the file failed on the router (is /tmp full?)}}} other {{what, select, image {Storing the image failed on the router} other {Storing the file failed on the router}}}}', { what, tmp: tmp ? 'yes' : 'no' }));
+	if (e instanceof UbusError && e.hasStatus(UbusStatus.UNKNOWN_ERROR)) return make(protect('error', t('sewr.core.upload.storing_the_failed_on_the', '{tmp, select, yes {{what, select, image {Storing the image failed on the router (is /tmp full?)} other {Storing the file failed on the router (is /tmp full?)}}} other {{what, select, image {Storing the image failed on the router} other {Storing the file failed on the router}}}}', { what, tmp: tmp ? 'yes' : 'no' })));
 	return e;
 };
 

@@ -4,7 +4,7 @@
 // Escape, Close or a click on the backdrop closes it; focus goes back to
 // what opened it (the dialog's own).
 
-import { jobMeta, jobOutcome, jobOutputLabel, jobTitle, jobTone, jobWaiting, type JobWatch, logText, NO_OUTPUT, t } from '@sewr/core';
+import { jobMeta, jobOutcome, jobOutputLabel, jobTitle, jobTone, jobWaiting, type JobWatch, logText, NO_OUTPUT, NO_PACKAGE_ACTION, t } from '@sewr/core';
 import { useEffect, useId, useRef } from 'preact/hooks';
 import { useStore } from './hooks.ts';
 import { JobOutputView } from './job-output.tsx';
@@ -34,7 +34,7 @@ export default function JobDialog({ watch, onClose }: JobDialogProps) {
 			<div class="dialog-body">
 				<p id={`${id}-t`}>
 					{job?.running && <><span class="spinner" aria-hidden="true" />{' '}</>}
-					<strong>{job ? jobTitle(job) : t('sewr.web.job-dialog.no_package_action_yet', 'No package action yet')}</strong>
+					<strong>{job ? jobTitle(job) : NO_PACKAGE_ACTION()}</strong>
 					{job && <span class="muted">{jobMeta(job)}</span>}
 				</p>
 				{job && tone && <p class={tone === 'ok' ? 'muted' : tone === 'warn' ? 'notice' : 'error'} data-state={tone}>{jobOutcome(job)}</p>}

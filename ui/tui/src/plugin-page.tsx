@@ -33,14 +33,15 @@ import { flowLines } from './flow.tsx';
 import { barsLines } from './bars.tsx';
 import { columnsOf, wrapText } from './cursor.tsx';
 import { markedCell, stateColor } from './table.tsx';
-import { FROM_LOCAL_FILE, fromLocalFileHelp, LOCAL_PATH, LOCAL_PATH_SAVED, localPath, panelFile, saveAsked, uploadFile } from './files.ts';
+import { FROM_LOCAL_FILE, fromLocalFileHelp, LOCAL_PATH_SAVED, LOCAL_PATH_SENTENCES, localPath, panelFile, saveAsked, uploadFile } from './files.ts';
 import { type RowAction, SettingsFormView, useFormReload } from './form.tsx';
 import { Live, useController, useSettingsForm, useStore } from './hooks.ts';
 import { type Cell, type Entry, type ItemCtx, ItemsView, ROW_MARK } from './items.tsx';
 import { askAbout, keyHint, useKeys, usePageInput, useTakeBack } from './keys.ts';
 import type { ViewProps } from './parts.tsx';
 import { G, SEP } from './glyphs.ts';
-import { t } from '@sewr/core';
+import { sentences, t } from '@sewr/core';
+import { Loading } from './held.tsx';
 
 // a chart's plot rows
 const CHART_ROWS = 6;
@@ -106,7 +107,7 @@ export function PluginPageView(props: PluginProps) {
 	if (many.current.width !== width) many.current = { width, keys: new Set() };
 	const askRow = useTakeBack(ask, key => !s.loaded || rows.has(key));
 	// (the list from the start: its keys are taken from the first one)
-	if (!s.loaded) return <ItemsView entries={[]} width={width} height={height} status={<Text dimColor>{LOADING()}</Text>} />;
+	if (!s.loaded) return <ItemsView entries={[]} width={width} height={height} status={<Loading />} />;
 
 	const blocks = d.shown();
 	// the tables shown that sort (S: the cursor's, else the first on the page; one may be made twice)
@@ -289,7 +290,8 @@ function blockLines(b: Block, i: string, env: BlockEnv): Entry[] {
 	};
 	switch (b.type) {
 		case 'text':
-			return [...head, { key: `${k}-text`, note: { text: b.text } }];
+			// (its words hidden, as an explanation may be: nothing)
+			return b.text ? [...head, { key: `${k}-text`, note: { text: b.text } }] : [];
 		case 'input': {
 			const input = d.page.inputs.get(b.input)!;
 			// typed: its sources asked once the text settles, what's wrong with it under it
@@ -566,7 +568,7 @@ function blockLines(b: Block, i: string, env: BlockEnv): Entry[] {
 					{ key: `${k}-check-earlier`, action: { label: UPLOAD_BLOCK_WORDS.checkEarlier, disabled: v.busy || !v.earlier.checkable, run: () => void up.check(v.earlier!.upload) } },
 					{ key: `${k}-remove-earlier`, action: { label: UPLOAD_BLOCK_WORDS.remove, disabled: v.busy, run: () => void up.remove(v.earlier!.upload.id) } },
 				] : []),
-				typedField(`${k}-from`, UPLOAD_BLOCK_WORDS.file, path, x => env.type(key, { to: x }), v.help ? `${LOCAL_PATH()}. ${v.help}` : LOCAL_PATH()),
+				typedField(`${k}-from`, UPLOAD_BLOCK_WORDS.file, path, x => env.type(key, { to: x }), sentences(LOCAL_PATH_SENTENCES(), v.help ?? '')),
 				{ key: `${k}-send`, action: { label: v.label, disabled: v.busy || !path.trim(), run: () => void send() } },
 				...(v.cancel ? [{ key: `${k}-cancel`, action: { label: UPLOAD_BLOCK_WORDS.cancel, run: up.cancel } }] : []),
 				...(v.held ? [

@@ -117,8 +117,8 @@ test('a protocol\'s key: a built-in\'s stays sewr\'s; of two packages, the first
 	]);
 	// wireguard is a package's key now (sewr-app-wireguard's): any package may give it
 	assert.deepEqual(e.definitions.map(d => d.contributions[0].left), [
-		'sewr has this interfaces.proto contribution built in', undefined, 'b.json makes the same interfaces.proto contribution and comes first: it\'s kept', undefined,
-		undefined, 'sewr has this interfaces.proto contribution built in',
+		'sewr has this interfaces.proto addition built in', undefined, 'b.json makes the same interfaces.proto addition and comes first: it\'s kept', undefined,
+		undefined, 'sewr has this interfaces.proto addition built in',
 	]);
 	return interfaceProtocols({ ext: e, guards: new Map([['file:/lib/netifd/proto/gre.sh', true]]), access: new Map(), key: '' }, 'newer').then(r => {
 		assert.deepEqual(r.protocols.map(p => p.proto), ['static', 'dhcp', 'dhcpv6', 'pppoe', 'none', 'gre', 'ipip', 'wireguard']);

@@ -9,7 +9,7 @@
 // page's upload the same way, unhashed, never through a link. Errors are
 // said as the page shows them (fileError).
 
-import { aside, type BackupFile, BINARY_MAX, fileBytesText, type ImageFile, sentences, t, TEXT_MAX, type UploadFile } from '@sewr/core';
+import { aside, type BackupFile, BINARY_MAX, fileBytesText, type ImageFile, protect, sentences, t, TEXT_MAX, type UploadFile } from '@sewr/core';
 import { createHash, randomBytes } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
 import { constants, type FileHandle, link, lstat, open, readlink, realpath, rename, stat, unlink } from 'node:fs/promises';
@@ -17,12 +17,14 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 // said of every path typed
-export const LOCAL_PATH = () => sentences(t('sewr.tui.files.local_path', 'A local path'), aside('hint', t('sewr.tui.files.hint.home', '(~ for your home directory)')));
+export const LOCAL_PATH = () => sentences(aside('explain', t('sewr.tui.files.explain.local_path', 'A local path')), aside('hint', t('sewr.tui.files.hint.home', '(~ for your home directory)')));
+// the same as sentences of their own, before a help
+export const LOCAL_PATH_SENTENCES = () => sentences(aside('explain', t('sewr.tui.files.explain.local_path_sentence', 'A local path.')), aside('hint', t('sewr.tui.files.hint.home_sentence', '~ is your home directory.')));
 // a field that reads a local file into a text, and what it says
 export const FROM_LOCAL_FILE = () => t('sewr.tui.files.from_a_local_file', 'From a local file');
-export const fromLocalFileHelp = (kib: number) => t('sewr.tui.files.a_file_of_at_most', '{local_path}, a file of at most {kib} KiB: it takes the text\'s place, unsaved', { local_path: LOCAL_PATH(), kib });
+export const fromLocalFileHelp = (kib: number) => aside('explain', t('sewr.tui.files.explain.a_file_of_at_most', '{local_path}, a file of at most {kib} KiB: it takes the text\'s place, unsaved', { local_path: LOCAL_PATH(), kib }));
 // the same for a file saved
-export const LOCAL_PATH_SAVED = () => t('sewr.tui.files.local_path_saved', '{local_path}; the file is readable by you only', { local_path: LOCAL_PATH() });
+export const LOCAL_PATH_SAVED = () => aside('explain', t('sewr.tui.files.explain.local_path_saved', '{local_path}; the file is readable by you only', { local_path: LOCAL_PATH() }));
 
 // a path as typed: ~ and ~/… under home, the rest from cwd
 export function localPath(typed: string, cwd = process.cwd(), home = homedir()): string {
@@ -253,7 +255,7 @@ export async function saveAsked(typed: string, bytes: Uint8Array, ask: (q: { tex
 	const write = async (replace: boolean) => {
 		try {
 			await saveFile(to, bytes, replace);
-			say({ text: t('sewr.tui.files.saved_to_readable_by_you', 'Saved to {to} (readable by you only).', { to }) });
+			say({ text: protect('state', t('sewr.tui.files.saved_to_readable_by_you', 'Saved to {to} (readable by you only).', { to })) });
 		} catch (e) {
 			say({ text: fileError(e, to), error: true });
 		}

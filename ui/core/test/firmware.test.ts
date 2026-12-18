@@ -420,5 +420,5 @@ test('limits in words: whole units as such, the rest rounded down, none without 
 	assert.equal(atMost(0), 'none');
 	// a too_big without its max: too big, no number
 	await assert.rejects(uploadFirmware(endpoint(() => ({ result: [0, { refused: 'too_big' }] })).ubus, new Uint8Array(10)), (e: Error) => e.message === 'Too big for the router');
-	await assert.rejects(uploadBackup(endpoint(() => ({ result: [0, { refused: 'too_big' }] })).ubus, Uint8Array.from([0x1f, 0x8b, 0])), (e: Error) => e.message === 'Too big for a configuration backup');
+	await assert.rejects(uploadBackup(endpoint(() => ({ result: [0, { refused: 'too_big' }] })).ubus, Uint8Array.from([0x1f, 0x8b, 0])), (e: Error) => e.message === 'Too big for a settings backup');
 });

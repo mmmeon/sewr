@@ -105,11 +105,11 @@ function checkButton(raw: Record<string, unknown>, at: string, d: SlotContext, l
 	if (!a) throw new DefError(t('sewr.core.check.no_action', '{at}: no action “{id}”', { at, id }));
 	if (list && a.call.object === 'file') throw new DefError(t('sewr.core.list-slot.runs_a_command_a_row', '{at}: {id} runs a command: a row\'s value goes to a ubus method, as data', { at, id }));
 	// a form to fill is on Interfaces and a page; a file to save, a download block's
-	if (a.reply === 'fill' || a.reply === 'file') unknown(at, `a button with reply ${a.reply} here`);
+	if (a.reply === 'fill' || a.reply === 'file') unknown(at, t('sewr.core.list-slot.button_reply_here', 'a button with reply {reply} here', { reply: a.reply }));
 	// an upload is a page's upload block's
-	if (takesUpload(a.call.params)) unknown(at, 'a button that takes an upload\'s id here');
+	if (takesUpload(a.call.params)) unknown(at, t('sewr.core.list-slot.button_upload_here', 'a button that takes an upload\'s id here'));
 	// no first user: a confirm naming a field is a page table's row's
-	if (a.confirmField) unknown(at, 'a button whose confirm names a field here');
+	if (a.confirmField) unknown(at, t('sewr.core.list-slot.button_confirm_field_here', 'a button whose confirm names a field here'));
 	const types: Record<string, KeyType> = {};
 	const row = (key: string, b: string) => {
 		const type = list ? LISTS[list].keys[key] : undefined;
@@ -119,12 +119,12 @@ function checkButton(raw: Record<string, unknown>, at: string, d: SlotContext, l
 	};
 	const given = formValuesIn(a.call.params);
 	for (const v of given) {
-		if ('parent' in v) throw new DefError(`actions.${id}.call.params: no “${v.parent}” in the row's parent`);
+		if ('parent' in v) throw new DefError(t('sewr.core.check.not_in_row_parent', '{at}: no “{field}” in the row\'s parent', { at: `actions.${id}.call.params`, field: v.parent }));
 		if ('row' in v) row(v.row, `actions.${id}.call.params`);
 	}
 	for (const f of a.fields ?? []) if (typeof f.default === 'object' && !Array.isArray(f.default) && 'row' in f.default) row(f.default.row, `actions.${id}.fields`);
 	// a button per row that doesn't say which: a plain page's button's job
-	if (list && a.call.object && !given.some(v => 'row' in v)) throw new DefError(`actions.${id}.call.params: a row's button takes the row ({ "row": KEY })`);
+	if (list && a.call.object && !given.some(v => 'row' in v)) throw new DefError(t('sewr.core.list-slot.row_button_takes_row', '{at}: a row\'s button takes the row ({param})', { at: `actions.${id}.call.params`, param: '{ "row": KEY }' }));
 	const u: Uses = { ...noUses(), actions: new Set([id]) };
 	const c = { id, action: a, types, sources: uses(u, d) };
 	usedBy.set(c, u);

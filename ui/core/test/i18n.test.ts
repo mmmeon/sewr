@@ -90,11 +90,12 @@ test('t: a translation that isn\'t a message gives the English', () => {
 	assert.equal(t('x.a', '{n} lines', { n: 2 }), '2 lines');
 });
 
-test('perLocale: made again in another language, held as the value was', async () => {
-	const { perLocale } = await import('../src/i18n.ts');
+test('perLocale, perLocaleList: made when first read, made again in another language, held as the value was', async () => {
+	const { perLocale, perLocaleList } = await import('../src/i18n.ts');
 	let made = 0;
 	const form = perLocale(() => (made++, { title: t('x.form', 'Form'), fields: [{ label: t('x.name', 'Name') }] }));
-	const list = perLocale(() => [t('x.one', 'One'), t('x.two', 'Two')]);
+	const list = perLocaleList(() => [t('x.one', 'One'), t('x.two', 'Two')]);
+	assert.equal(made, 0);
 	assert.equal(form.title, 'Form');
 	assert.deepEqual({ ...form.fields[0] }, { label: 'Name' });
 	assert.equal(made, 1);

@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { ConfirmBox, useConfirm } from './confirm.tsx';
 import { FormSectionCard, RepeatedSectionCard, type RowParts } from './form.tsx';
 import type { ScreenProps } from './pages.ts';
-import { Loading } from './parts.tsx';
+import { Pending } from './parts.tsx';
 import { focusMain } from './focus.ts';
 import { base } from './hooks.ts';
 import { t } from '@sewr/core';
@@ -63,7 +63,10 @@ export function SettingsFormView<C>({ settings: { form, view: f, settling, focus
 	});
 	if (!f.loaded) return f.loadError
 		? <p class="error" data-state="bad" role="alert">{settingsLoadErrorText(f.loadError)} <button class="link" onClick={() => form.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p>
-		: <Loading />;
+		// laid out before the config's reply: the sections' cards, headed
+		: <form class="settings" noValidate onSubmit={e => e.preventDefault()}>
+			{topSections(form.def, only).map(i => <Pending key={i} title={form.def.sections[i].title} />)}
+		</form>;
 
 	const save = (e: SubmitEvent) => {
 		e.preventDefault();
@@ -111,10 +114,11 @@ export function SettingsFormView<C>({ settings: { form, view: f, settling, focus
 	};
 
 	return (
-		<form ref={formRef} class="settings" onSubmit={save} noValidate>
+		<form ref={formRef} class="settings" onSubmit={save} noValidate aria-busy={f.stale || undefined}>
 			{!writable && <p class={deciding ? 'muted' : 'notice'} data-state={deciding ? undefined : 'warn'}>{elsewhere ? t('sewr.web.settings.settings_are_being_edited_in', 'Settings are being edited in another tab: this one shows them read-only.')
 				: deciding ? t('sewr.web.settings.checking_whether_this_tab_can', 'Checking whether this tab can edit settings…')
 				: READ_ONLY_ACCOUNT()}</p>}
+			{f.stale && f.loadError && <p class="error" data-state="bad" role="alert">{settingsLoadErrorText(f.loadError)} <button type="button" class="link" onClick={() => form.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p>}
 			{f.notice && <p class="notice" data-state="warn" role="status">{f.notice}</p>}
 			{f.risk && <p class="notice" data-state="warn" role="alert">{RISK[f.risk]}</p>}
 			{topSections(form.def, only).map(i => {
@@ -143,7 +147,7 @@ export function SettingsFormView<C>({ settings: { form, view: f, settling, focus
 					<button type="submit" disabled={!f.dirty || f.saving || settling} aria-expanded={question ? confirm.asking === 'save' : undefined}
 						onClick={askSave}>{f.saving ? t('sewr.core.common.saving', 'Saving…') : t('sewr.core.common.save', 'Save')}</button>
 				</div>
-				<p class="muted small">{SAVE_STAGES()}</p>
+				{SAVE_STAGES() && <p class="muted small">{SAVE_STAGES()}</p>}
 			</>}
 		</form>
 	);

@@ -1,0 +1,1716 @@
+{
+ "batch": "network",
+ "changes": [
+  {
+   "id": "sewr.core.interfaces.not_an_ipv4_address_e",
+   "en": "Not an IPv4 address (e.g. 192.168.1.1/24)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_address_with_a",
+   "en": "Not an address with a prefix or netmask (e.g. 192.168.1.1/24)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.that_s_the_network_address",
+   "en": "That's the network address of {subnet}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.that_s_the_broadcast_address",
+   "en": "That's the broadcast address of {subnet}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_a_host_name_or",
+   "en": "Not a host name (or * to send none)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_ipv6_address_e",
+   "en": "Not an IPv6 address (e.g. 2001:db8::1/64)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_address_with",
+   "en": "Not an address with a prefix length (e.g. 2001:db8::1/64)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.that_s_where_the_prefix",
+   "en": "That's where the prefix starts ({prefix}): give the router's address in it, e.g. {address}/{length}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_ipv6_prefix_e",
+   "en": "Not an IPv6 prefix (e.g. 2001:db8:1::/48)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_where_the_prefix_starts",
+   "en": "Not where the prefix starts: {prefix}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.at_most_64_interfaces_get",
+   "en": "At most /64: interfaces get /64s or larger from it",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.auto_first_boot",
+   "en": "“auto” is only replaced at first boot: use Generate",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_ipv6_prefix",
+   "en": "Not an IPv6 prefix (e.g. fd12:3456:789a::/48)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_a_ula_prefix_those",
+   "en": "Not a ULA prefix: those start with fd (fd00::/8)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.between_8_and_64_usually",
+   "en": "Between /8 and /64; usually /48",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_a_hexadecimal_number_e",
+   "en": "Not a hexadecimal number (e.g. 10)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.eui64_random_or_an_interface",
+   "en": "eui64, random, or an interface ID like ::1 or ::1:2",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_a_port_with_its",
+   "en": "Not a port with its tagging (e.g. lan1, lan1:t or lan1:*)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_ingress_qos_entry",
+   "en": "A VLAN priority 0 to 7, a colon and a priority, e.g. 3:5",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_an_egress_qos_entry",
+   "en": "A priority, a colon and a VLAN priority 0 to 7, e.g. 5:3",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_an_ipv4_network_e",
+   "en": "Not an IPv4 network (e.g. 10.0.0.0/8) or address",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_an_ipv6_network_e",
+   "en": "Not an IPv6 network (e.g. fd00:1::/64) or address",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_a_table_number",
+   "en": "A table number is 1 to 4294967295",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.table_leading_zero",
+   "en": "No leading 0: netifd reads it as an octal number",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_table_number_or_a",
+   "en": "A table number, or a name (letters, digits, _ . -)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_mark_optionally_with_a",
+   "en": "A mark, optionally with a mask, e.g. 0xff or 0x1/0xf",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_user_id_or_a",
+   "en": "A user ID or a range of them, e.g. 1000 or 1000-1005",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_port_or_a_range",
+   "en": "A port or a range, e.g. 80 or 8000-8080",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_a_protocol_number",
+   "en": "A protocol number is 0 to 255",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_protocol_number_or_name",
+   "en": "A protocol number or name, e.g. 6 or tcp",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_an_ipv4_address_or",
+   "en": "Not an IPv4 address or network (e.g. 192.168.1.0/24)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_an_ipv6_address_or",
+   "en": "Not an IPv6 address or prefix (e.g. fd00::/64)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_a_route_protocol_number",
+   "en": "A protocol number is 0 to 255",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.proto_leading_zero",
+   "en": "No leading 0: netifd reads it as an octal number",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_route_protocol_number_or",
+   "en": "A number, or a name (letters, digits, _ . -)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.hex_key_not_hex",
+   "en": "64 characters: only as the key in hex (0-9, a-f)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.passphrase_length",
+   "en": "8 to 63 characters (or the key as 64 hex digits)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.at_most_63_bytes_accents",
+   "en": "At most 63 bytes: accents and emoji count as more than one",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.at_most_32_bytes_fewer",
+   "en": "At most 32 bytes (fewer characters with accents or emoji)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "why": "a validator's message about the value",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.device-options.response_below_interval",
+   "en": "Less than the query interval ({interval})",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.sewr_doesn_t_know_the",
+   "en": "sewr doesn't know the settings of {protocol}: switch it in LuCI, which removes them",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.needed_for_an_address_without",
+   "en": "Needed for an address without /prefix",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.overlaps",
+   "en": "Overlaps {interface} ({subnet})",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.that_s_this_interface_s",
+   "en": "That's this interface's own address",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.is_a_port_of_use",
+   "en": "{device} is a port of {bridge}: use {bridge}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.is_a_port_of",
+   "en": "{device} is a port of {bridge}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.at_most_15_characters",
+   "en": "At most 15 characters",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.loopback_is_the_router_s",
+   "en": "loopback is the router's own interface",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.in_use_vlans",
+   "en": "{count, plural, one {Can't be removed: {users} runs on {name}. Give it another device first (or remove the VLANs).} other {Can't be removed: {users} run on {name}. Give them another device first (or remove the VLANs).}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.in_use",
+   "en": "{count, plural, one {Can't be removed: {users} runs on {name}. Give it another device first.} other {Can't be removed: {users} run on {name}. Give them another device first.}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.another_is_called",
+   "en": "{type, select, bridge {Another bridge is called {name}} other {Another device is called {name}}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.another_device_has_the_peer",
+   "en": "Another device has the peer {peer}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.has_port_settings",
+   "en": "{name} has port settings below: remove them first, or the new device would take them",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.is_a_port",
+   "en": "{name} is a port",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.cant_be_changed_run",
+   "en": "{count, plural, one {Can't be changed: {users} runs on {name}} other {Can't be changed: {users} run on {name}}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.is_already_in",
+   "en": "{port} is already in {bridge}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.uses_directly",
+   "en": "{interface} uses {port} directly",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.uses_through",
+   "en": "{interface} uses {port} through {device}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.is_under",
+   "en": "{port} is under {bridge}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.has_another_vlan",
+   "en": "{device} has another VLAN {vlan}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.isn_t_a_port_of",
+   "en": "{port} isn't a port of {device}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.s_primary_vlan_is_already",
+   "en": "{port}'s primary VLAN is {vlan} already: a port has one",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.port_settings_in_its_row",
+   "en": "{name}'s settings are in its own row above",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.port_settings_twice",
+   "en": "Another row has {name}'s settings",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_rule_needs_a_table",
+   "en": "A rule needs a table to look up, a rule to jump to, or a type other than unicast",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_jump_goes_to_a",
+   "en": "A jump goes to a later rule: a priority above this one's ({priority})",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.has_an_encryption_that_doesn",
+   "en": "{network} has an encryption that doesn't work on 6 GHz: change it first",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.not_a_channel_for",
+   "en": "{radio, select, yes {Not a channel for {band} on this radio} other {Not a channel for {band}}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.not_a_width_for",
+   "en": "{radio, select, yes {Not a width for {band} on this radio} other {Not a width for {band}}}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.no_radio",
+   "en": "No radio {device}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.wpa3_sae_needs_a_password",
+   "en": "WPA3 (SAE) needs a password, not a key as 64 hex digits",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.this_router_s_doesn_t",
+   "en": "This router's {program} doesn't have it",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.a_client_can_t_use",
+   "en": "A client can't use it: WPA3-EAP or WPA2-EAP",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.not_on_a_6_ghz",
+   "en": "Not on a 6 GHz radio",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.a_client_needs_a_password",
+   "en": "A client needs a password, not a key as 64 hex digits",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.this_was_the_network_s",
+   "en": "This was the network's old key under EAP: enter a new one",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.at_most_48_bytes_with",
+   "en": "At most 48 bytes with fast roaming (fewer characters with accents or emoji)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.not_with_eap_turn_it",
+   "en": "Not with EAP: turn it off",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.not_with",
+   "en": "Not with {type}",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `check*` (existing, firewall)",
+   "why": "a FormSection check (or checkRemove, or a helper inside one) that blocks Save or the removal",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.another_device_on_has_this",
+   "en": "Another device on {device} has this VLAN",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `check` (FormSection.check) → error (existing, admin-system)",
+   "why": "VLAN DeviceType.check inline arrow: blocks Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.qos_twice",
+   "en": "Priority {priority} is mapped twice",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error)",
+   "why": "qosTwice is spread into VLAN.check (blocks Save) but its name matches no rule; or rename it check*",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.device-options.mtu6_above_mtu",
+   "en": "Above the device's MTU ({mtu}): the kernel won't take it",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.device-options.speed_not_a_mode",
+   "en": "{speed} is no speed netifd knows a link mode for: with autonegotiation the port offers nothing, so set autonegotiation off",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_in_the_router_can",
+   "en": "Not in {subnets}: the router can't reach it directly, so no route goes through it (unless a static route leads there)",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.no_such_table",
+   "en": "There's no table {table} in /etc/iproute2/rt_tables: netifd ignores it and keeps the routes in main",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.the_ula_prefix_is_a",
+   "en": "The ULA prefix is a /{length}: it has no /{assign_length} to give",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.a_drops_its_last_bits",
+   "en": "A /{length} drops its last {dropped} bits: it's {hint} then",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.more_than_the_ula_prefix",
+   "en": "More than the ULA prefix (/{length}) has: at most {max}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.overlaps_the_part_asks_for",
+   "en": "Overlaps the part {interface} asks for: netifd gives one of them another part",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.vlan_filtering_is_off_on",
+   "en": "VLAN filtering is off on {bridge}: its VLANs do nothing until it's on",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.not_a_bridge_port",
+   "en": "{name} is in no bridge: its settings as a bridge's port do nothing until it is",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.there_s_no_interface_netifd",
+   "en": "There's no interface {iface}: netifd skips this route",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.the_route_is_for_the",
+   "en": "The route is for the network {address}/{length}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.not_in_a_subnet_on",
+   "en": "Not in a subnet on {iface}'s device ({subnets}): the kernel adds no route through it unless it's on-link",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_route_goes_nowhere_the",
+   "en": "A {type} route goes nowhere: the kernel takes no gateway for it and refuses the route",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.no_rule_here_has_priority",
+   "en": "No rule here has priority {priority}: the jump goes on at the next rule after it",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.a_rule_looks_up_no",
+   "en": "A {action} rule looks up no table: this one is unused",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.another_rule_has_priority_both",
+   "en": "Another rule has priority {priority}: both are kept, in the order they were added",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.theres_no_interface_netifd",
+   "en": "There's no interface {interface}: netifd skips this rule",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function named `hint*` (existing, firewall)",
+   "why": "a FormSection hint: said at the field as a warning, not blocking",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.another_route_on_has_this",
+   "en": "Another route on {interface} has this target and metric ({what}): netifd uses only the later one in the list (the earlier one while the later is off)",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning)",
+   "why": "sameRoute's result is hintRoute's hints.target (routes.ts:207); sameRoute matches no name rule",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.the_route_on_has_this",
+   "en": "The route on {interface} has this target and metric ({what}): only one is used, that of the interface that came up last",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning)",
+   "why": "sameRoute's result is hintRoute's hints.target (routes.ts:207); sameRoute matches no name rule",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.there_s_no_table_in",
+   "en": "There's no table {table} in /etc/iproute2/rt_tables: netifd skips this",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning)",
+   "why": "unknownTable's text becomes hintRoute/hintRule's hints.table/lookup (routes.ts:222,348); exported helper matches no rule",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.routes.has_unedited",
+   "en": "This {what} also has {options}, which sewr doesn't edit: change it in LuCI. Here it can be switched on or off.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function whose return type is `Lock` / `Lock | undefined` (existing, firewall)",
+   "why": "a Lock reason: why the row is read-only but for on/off",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.still_named_by_those_stay",
+   "en": "Still named by {refs}. Those stay as they are: change them on their pages, or they refer to an interface that isn't there.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a property `removeNote`, or a function named `removeNote` → warning (existing, dhcp)",
+   "why": "a removed interface's note: what it leaves dangling",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.the_router_has_no_ula",
+   "en": "The router has no ULA prefix: “auto” is only replaced at first boot. Use Generate.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a property `note` (Field.note) → warning (existing, firewall)",
+   "why": "Field.note on ula_prefix, said among the field's warnings; reads as a state plus advice but the slot wins",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.interfaces.vlans_can_be_added_once",
+   "en": "VLANs can be added once the bridge is saved",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a string returned by a RepeatedSection's `parent.add` function, or inside its `add.note` → state (why no row can be added now; wins over the `note` rule)",
+   "why": "parent.add's string: why no row can be added now, shown in place of the Add button (web/src/form.tsx:147, tui/src/form.tsx:221)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.can_be_added_once_the",
+   "en": "{title} can be added once the interface is saved",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a string returned by a RepeatedSection's `parent.add` function, or inside its `add.note` → state (why no row can be added now; wins over the `note` rule)",
+   "why": "parent.add's string: why no row can be added now, shown in place of the Add button (web/src/form.tsx:147, tui/src/form.tsx:221)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.these_can_be_added",
+   "en": "These can be added once the interface is saved",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a string returned by a RepeatedSection's `parent.add` function, or inside its `add.note` → state (why no row can be added now; wins over the `note` rule)",
+   "why": "parent.add's string: why no row can be added now, shown in place of the Add button (web/src/form.tsx:147, tui/src/form.tsx:221)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.no_kind_of_device_can",
+   "en": "No kind of device can be made on this router.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: t(…) in a string returned by a RepeatedSection's `parent.add` function, or inside its `add.note` → state (why no row can be added now; wins over the `note` rule)",
+   "why": "add.note: why no device can be added, shown muted in place of the button; the `note` rule would make it a warning",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.unsaved_changes_to_its_are",
+   "en": "Unsaved changes to its {title} are dropped if you save with this protocol.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a property `heldHint` (RepeatedSection.parent.heldHint) → warning",
+   "why": "heldHint's text goes into the parent row's hints (form.ts:1033): unsaved rows are lost on Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.unsaved_changes_to_its_rows",
+   "en": "Unsaved changes to its rows are dropped if you save with this protocol.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a property `heldHint` (RepeatedSection.parent.heldHint) → warning",
+   "why": "heldHint's text goes into the parent row's hints (form.ts:1033): unsaved rows are lost on Save",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.ula_change_changes_addresses",
+   "en": "Changing it changes every address from it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning)",
+   "why": "the protected half of sentences(aside(explain), t) in the ULA prefix's help: a change renumbers every address from it",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.radio_change_restarts",
+   "en": "Changing a radio restarts all of its networks.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "protect(warning)",
+   "why": "the protected half of sentences(aside(explain), t) in the radios' help: a change drops every client of the radio's networks",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.there_s_no_firewall_zone",
+   "en": "There's no firewall zone {zone} any more",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "protect(error)",
+   "why": "zoneChanges/assignZone return it as why the zone wasn't set (views/interfaces.ts:325 `refused = …`, a variable, not a property)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.interfaces.explain.sends_none",
+   "en": "* sends none",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.interfaces.hint.sends_none",
+   "why": "purely the syntax the field takes (* for none)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.explain.passphrase_help",
+   "en": "8 to 63 characters",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.wireless.hint.passphrase_help",
+   "why": "purely the length the field takes",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.wireless.explain.beacon_units_help",
+   "en": "In units of 1.024 ms",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.wireless.hint.beacon_units_help",
+   "why": "the unit the number is typed in",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.device-options.explain.mtu6_help",
+   "en": "At most the device's MTU; netifd takes 1280 or more",
+   "now": "explain",
+   "to": "hint",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.device-options.hint.mtu6_help",
+   "why": "purely the range the field takes",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.wireless.explain.a_file_on_the_router",
+   "en": "A file on the router, to check the server by. Without one any server is taken",
+   "now": "explain",
+   "to": "warning",
+   "action": "split",
+   "how": "new ids: sewr.core.wireless.explain.ca_cert_help + sentences(…, protect('warning', t('sewr.core.wireless.ca_cert_none_any_server')))",
+   "split": [
+    {
+     "en": "A file on the router, to check the server by.",
+     "kind": "explain"
+    },
+    {
+     "en": "Without one any server is taken.",
+     "kind": "warning"
+    }
+   ],
+   "why": "what the CA file is for, then a security risk: without it any RADIUS server (an impostor too) is trusted",
+   "confidence": "low"
+  },
+  {
+   "id": "ui/core/src/interfaces.ts:493",
+   "en": "${b}.${vlan} (VLAN ${vlan} of ${b})",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "device choice label: “of” is English",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/interfaces.ts:496",
+   "en": "'device' (fallback type in the device choice label)",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "English word in a choice label",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/interfaces.ts:740",
+   "en": "on ${ifname}",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "row summary: “on” is English",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/interfaces.ts:366",
+   "en": "VLAN ID",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "a label (also :819); “ID” may be translated",
+   "confidence": "low"
+  },
+  {
+   "id": "ui/core/src/routes.ts:193",
+   "en": ", metric ${metric}",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "built into the {what} param of another_route_on_has_this / the_route_on_has_this",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/routes.ts:246",
+   "en": "table ${table}",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "route row summary (routes.action_table exists for rules)",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/routes.ts:248",
+   "en": "from / source ${source}",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "route row summary",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/routes.ts:293",
+   "en": "e.g. fe80::1 / e.g. 192.168.1.2",
+   "now": "text",
+   "to": "example",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "gateway placeholder: aside('example', t(…)) like target_example_v4/v6",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/routes.ts:318",
+   "en": "unicast (look up a table)",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "rule type choice label (also :320); unicast stays, the parenthesis is English",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/routes.ts:321",
+   "en": "any",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "incoming/outgoing interface choice label (common.placeholder_any exists)",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/wireless.ts:336",
+   "en": "channel ${ch}",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "radio row summary",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/wireless.ts:372",
+   "en": "client",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "network row summary (the mode, worded)",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/wireless.ts:277",
+   "en": "open",
+   "now": "text",
+   "to": "text",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "network row summary's short form of none; the others are keep acronyms",
+   "confidence": "low"
+  },
+  {
+   "id": "ui/core/src/wireless.ts:420",
+   "en": "Required",
+   "now": "text",
+   "to": "error",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "need()'s default message, said as the field's error in checkNetwork",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/wireless.ts:441",
+   "en": "No \"",
+   "now": "text",
+   "to": "error",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "quotedText validator's message",
+   "confidence": "high"
+  },
+  {
+   "id": "ui/core/src/wireless.ts:517",
+   "en": "4 hex digits",
+   "now": "text",
+   "to": "error",
+   "action": "leak",
+   "how": "call site: put through t()",
+   "why": "mobility_domain's inline validate message",
+   "confidence": "high"
+  }
+ ],
+ "rules": [
+  {
+   "pattern": "t(…) inside a variable declared `: Validator`, or a function whose return type is `Validator` (existing, firewall)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.interfaces.not_an_ipv4_address_e",
+    "sewr.core.interfaces.not_an_address_with_a",
+    "sewr.core.interfaces.that_s_the_network_address",
+    "sewr.core.interfaces.that_s_the_broadcast_address",
+    "sewr.core.interfaces.not_a_host_name_or",
+    "sewr.core.interfaces.not_an_ipv6_address_e",
+    "sewr.core.interfaces.not_an_address_with",
+    "sewr.core.interfaces.that_s_where_the_prefix",
+    "sewr.core.interfaces.not_an_ipv6_prefix_e",
+    "sewr.core.interfaces.not_where_the_prefix_starts",
+    "sewr.core.interfaces.at_most_64_interfaces_get",
+    "sewr.core.interfaces.auto_first_boot",
+    "sewr.core.interfaces.not_an_ipv6_prefix",
+    "sewr.core.interfaces.not_a_ula_prefix_those",
+    "sewr.core.interfaces.between_8_and_64_usually",
+    "sewr.core.interfaces.not_a_hexadecimal_number_e",
+    "sewr.core.interfaces.eui64_random_or_an_interface",
+    "sewr.core.interfaces.not_a_port_with_its",
+    "sewr.core.interfaces.not_an_ingress_qos_entry",
+    "sewr.core.interfaces.not_an_egress_qos_entry",
+    "sewr.core.routes.not_an_ipv4_network_e",
+    "sewr.core.routes.not_an_ipv6_network_e",
+    "sewr.core.routes.not_a_table_number",
+    "sewr.core.routes.table_leading_zero",
+    "sewr.core.routes.a_table_number_or_a",
+    "sewr.core.routes.a_mark_optionally_with_a",
+    "sewr.core.routes.a_user_id_or_a",
+    "sewr.core.routes.a_port_or_a_range",
+    "sewr.core.routes.not_a_protocol_number",
+    "sewr.core.routes.a_protocol_number_or_name",
+    "sewr.core.routes.not_an_ipv4_address_or",
+    "sewr.core.routes.not_an_ipv6_address_or",
+    "sewr.core.routes.not_a_route_protocol_number",
+    "sewr.core.routes.proto_leading_zero",
+    "sewr.core.routes.a_route_protocol_number_or",
+    "sewr.core.wireless.hex_key_not_hex",
+    "sewr.core.wireless.passphrase_length",
+    "sewr.core.wireless.at_most_63_bytes_accents",
+    "sewr.core.wireless.at_most_32_bytes_fewer"
+   ],
+   "where": "interfaces.ts:164-241,335 (qosMap returns Validator); routes.ts:89-133; wireless.ts:252-261"
+  },
+  {
+   "pattern": "t(…) inside a function named `check*` (existing, firewall)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.device-options.response_below_interval",
+    "sewr.core.interfaces.sewr_doesn_t_know_the",
+    "sewr.core.interfaces.needed_for_an_address_without",
+    "sewr.core.interfaces.overlaps",
+    "sewr.core.interfaces.that_s_this_interface_s",
+    "sewr.core.interfaces.is_a_port_of_use",
+    "sewr.core.interfaces.is_a_port_of",
+    "sewr.core.interfaces.at_most_15_characters",
+    "sewr.core.interfaces.loopback_is_the_router_s",
+    "sewr.core.interfaces.in_use_vlans",
+    "sewr.core.interfaces.in_use",
+    "sewr.core.interfaces.another_is_called",
+    "sewr.core.interfaces.another_device_has_the_peer",
+    "sewr.core.interfaces.has_port_settings",
+    "sewr.core.interfaces.is_a_port",
+    "sewr.core.interfaces.cant_be_changed_run",
+    "sewr.core.interfaces.is_already_in",
+    "sewr.core.interfaces.uses_directly",
+    "sewr.core.interfaces.uses_through",
+    "sewr.core.interfaces.is_under",
+    "sewr.core.interfaces.has_another_vlan",
+    "sewr.core.interfaces.isn_t_a_port_of",
+    "sewr.core.interfaces.s_primary_vlan_is_already",
+    "sewr.core.interfaces.port_settings_in_its_row",
+    "sewr.core.interfaces.port_settings_twice",
+    "sewr.core.routes.a_rule_needs_a_table",
+    "sewr.core.routes.a_jump_goes_to_a",
+    "sewr.core.wireless.has_an_encryption_that_doesn",
+    "sewr.core.wireless.not_a_channel_for",
+    "sewr.core.wireless.not_a_width_for",
+    "sewr.core.wireless.no_radio",
+    "sewr.core.wireless.wpa3_sae_needs_a_password",
+    "sewr.core.wireless.this_router_s_doesn_t",
+    "sewr.core.wireless.a_client_can_t_use",
+    "sewr.core.wireless.not_on_a_6_ghz",
+    "sewr.core.wireless.a_client_needs_a_password",
+    "sewr.core.wireless.this_was_the_network_s",
+    "sewr.core.wireless.at_most_48_bytes_with",
+    "sewr.core.wireless.not_with_eap_turn_it",
+    "sewr.core.wireless.not_with"
+   ],
+   "where": "device-options.ts checkBridgeOptions; interfaces.ts checkInterface, checkName, checkRemoveBridge, checkPorts (and its nameError), checkVlan, checkPortRow; routes.ts checkRule; wireless.ts checkRadio, checkNetwork"
+  },
+  {
+   "pattern": "t(…) inside a function named `hint*` (existing, firewall)",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.device-options.mtu6_above_mtu",
+    "sewr.core.device-options.speed_not_a_mode",
+    "sewr.core.interfaces.not_in_the_router_can",
+    "sewr.core.interfaces.no_such_table",
+    "sewr.core.interfaces.the_ula_prefix_is_a",
+    "sewr.core.interfaces.a_drops_its_last_bits",
+    "sewr.core.interfaces.more_than_the_ula_prefix",
+    "sewr.core.interfaces.overlaps_the_part_asks_for",
+    "sewr.core.interfaces.vlan_filtering_is_off_on",
+    "sewr.core.interfaces.not_a_bridge_port",
+    "sewr.core.routes.there_s_no_interface_netifd",
+    "sewr.core.routes.the_route_is_for_the",
+    "sewr.core.routes.not_in_a_subnet_on",
+    "sewr.core.routes.a_route_goes_nowhere_the",
+    "sewr.core.routes.no_rule_here_has_priority",
+    "sewr.core.routes.a_rule_looks_up_no",
+    "sewr.core.routes.another_rule_has_priority_both",
+    "sewr.core.routes.theres_no_interface_netifd"
+   ],
+   "where": "device-options.ts hintDeviceOptions; interfaces.ts hintInterface, hintVlan, hintPortRow; routes.ts hintRoute, hintRule"
+  },
+  {
+   "pattern": "a property `check` (FormSection.check) → error (existing, admin-system)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.interfaces.another_device_on_has_this"
+   ],
+   "where": "interfaces.ts:360"
+  },
+  {
+   "pattern": "t(…) inside a function whose return type is `Lock` / `Lock | undefined` (existing, firewall)",
+   "kind": "state",
+   "ids": [
+    "sewr.core.routes.has_unedited"
+   ],
+   "where": "routes.ts:155 lockFor"
+  },
+  {
+   "pattern": "a property `removeNote`, or a function named `removeNote` → warning (existing, dhcp)",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.interfaces.still_named_by_those_stay"
+   ],
+   "where": "interfaces.ts:637"
+  },
+  {
+   "pattern": "a property `note` (Field.note) → warning (existing, firewall)",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.interfaces.the_router_has_no_ula"
+   ],
+   "where": "interfaces.ts:1318"
+  },
+  {
+   "pattern": "t(…) in a string returned by a RepeatedSection's `parent.add` function, or inside its `add.note` → state (why no row can be added now; wins over the `note` rule)",
+   "kind": "state",
+   "ids": [
+    "sewr.core.interfaces.vlans_can_be_added_once",
+    "sewr.core.interfaces.can_be_added_once_the",
+    "sewr.core.interfaces.these_can_be_added",
+    "sewr.core.interfaces.no_kind_of_device_can"
+   ],
+   "where": "interfaces.ts:815,998 (parent.add), 1285 (add.note); form.ts:276,299; shown web/src/form.tsx:147, tui/src/form.tsx:221"
+  },
+  {
+   "pattern": "t(…) inside a property `heldHint` (RepeatedSection.parent.heldHint) → warning",
+   "kind": "warning",
+   "ids": [
+    "sewr.core.interfaces.unsaved_changes_to_its_are",
+    "sewr.core.interfaces.unsaved_changes_to_its_rows"
+   ],
+   "where": "interfaces.ts:1006; form.ts:283,1033"
+  }
+ ],
+ "words": [
+  {
+   "word": "/etc/iproute2/rt_tables, /etc/iproute2/rt_protos, ip route's proto",
+   "class": "keep",
+   "ids": [
+    "sewr.core.interfaces.no_such_table",
+    "sewr.core.routes.there_s_no_table_in",
+    "sewr.core.routes.explain.route_protocol_help"
+   ]
+  },
+  {
+   "word": "route and rule types: unicast, local, broadcast, multicast, unreachable, prohibit, blackhole, anycast, throw; table names main, local, default; route protocols static, boot, kernel, unspec",
+   "class": "keep",
+   "ids": [
+    "sewr.core.routes.explain.type_help",
+    "sewr.core.routes.explain.unicast_look_up_the_table",
+    "sewr.core.routes.a_rule_needs_a_table"
+   ]
+  },
+  {
+   "word": "literal values typed: eui64, random, ::1, “auto” (ULA prefix), * (send no host name), fd / fd00::/8, lan1:t / lan1:*, 3:5, 0xff, 0x1/0xf, 1000-1005, 0-65535, tcp",
+   "class": "keep",
+   "ids": [
+    "sewr.core.interfaces.eui64_random_or_an_interface",
+    "sewr.core.interfaces.auto_first_boot",
+    "sewr.core.interfaces.not_a_port_with_its"
+   ]
+  },
+  {
+   "word": "loopback, br-lan, br-lan.10, eth0.2",
+   "class": "keep",
+   "ids": [
+    "sewr.core.interfaces.loopback_is_the_router_s",
+    "sewr.core.interfaces.explain.which_ports_carry_each_vlan"
+   ]
+  },
+  {
+   "word": "VLAN, 802.1q, 802.1ad, 802.11r, ULA, STP, IGMP, MLD, ARP, ICMP, MTU, TOS, NAS, Ethernet, Wi-Fi 4/5/6 (802.11n/ac/ax)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.interfaces.vlan_802_1ad",
+    "sewr.core.device-options.stp",
+    "sewr.core.wireless.fast_roaming_802_11r"
+   ]
+  },
+  {
+   "word": "WPA, WPA2, WPA3, PSK, SAE, OWE, WEP, EAP, PEAP, TTLS, TLS, MSCHAPv2, RADIUS, SSID, WPA-Enterprise",
+   "class": "keep",
+   "ids": [
+    "sewr.core.wireless.wpa3_sae_strong_security",
+    "sewr.core.wireless.wpa2_eap_wpa_enterprise_strong",
+    "sewr.core.wireless.radius_accounting"
+   ]
+  },
+  {
+   "word": "hostapd, wpa_supplicant",
+   "class": "keep",
+   "ids": [
+    "sewr.core.wireless.this_router_s_doesn_t"
+   ]
+  },
+  {
+   "word": "units: 1/100 s, (s), (ms), Mbit/s, 1.024 ms, 6 GHz, bytes",
+   "class": "keep",
+   "ids": [
+    "sewr.core.device-options.arp_lock_time",
+    "sewr.core.wireless.explain.beacon_units_help",
+    "sewr.core.wireless.not_on_a_6_ghz"
+   ]
+  },
+  {
+   "word": "bridge; port (of a bridge); port settings",
+   "class": "term",
+   "meaning": "bridge = a device joining ports into one network (br-lan); port = a device in a bridge or an Ethernet/switch port; port settings = a typeless device section for one port. Not a TCP/UDP port (routes and firewall use that sense too)",
+   "ids": [
+    "sewr.core.interfaces.a_port_of",
+    "sewr.core.interfaces.port_settings",
+    "sewr.core.interfaces.is_already_in"
+   ]
+  },
+  {
+   "word": "tagged / untagged; primary VLAN; VLAN filtering",
+   "class": "term",
+   "meaning": "whether a port's frames carry the VLAN tag; primary VLAN = the PVID, where a port's untagged frames go (one per port); VLAN filtering = the bridge passing only its VLANs",
+   "ids": [
+    "sewr.core.interfaces.untagged_its_primary_vlan",
+    "sewr.core.interfaces.vlan_filtering",
+    "sewr.core.interfaces.s_primary_vlan_is_already"
+   ]
+  },
+  {
+   "word": "IPv6 assignment (length, hint, preference); ULA prefix; prefix class",
+   "class": "term",
+   "meaning": "netifd's ip6assign: the part an interface takes of the ULA prefix and each delegated prefix; hint = which part (subnet ID); the ULA prefix is the router's private IPv6 prefix (network.globals); a class names where a prefix came from",
+   "ids": [
+    "sewr.core.interfaces.ipv6_assignment_length",
+    "sewr.core.interfaces.ipv6_ula_prefix",
+    "sewr.core.interfaces.local_the_ula_prefix"
+   ]
+  },
+  {
+   "word": "source routing",
+   "class": "term",
+   "meaning": "routes used only for packets from given addresses/prefixes (ip4table/ip6table, sourcefilter)",
+   "ids": [
+    "sewr.core.interfaces.group_source_routing",
+    "sewr.core.interfaces.explain.sourcefilter_help"
+   ]
+  },
+  {
+   "word": "metric; priority (of a rule); jump",
+   "class": "term",
+   "meaning": "metric = a route's cost, lowest used first; priority = a rule's place, lowest first; jump = goto another rule's priority",
+   "ids": [
+    "sewr.core.routes.metric",
+    "sewr.core.routes.priority",
+    "sewr.core.routes.jump_to"
+   ]
+  },
+  {
+   "word": "on the link / on-link",
+   "class": "term",
+   "meaning": "a target or gateway reached directly on the interface's link, without a router between",
+   "ids": [
+    "sewr.core.routes.the_link",
+    "sewr.core.routes.gateway_on_the_link",
+    "sewr.core.routes.not_in_a_subnet_on"
+   ]
+  },
+  {
+   "word": "radio; network (Wi-Fi); access point / client (mode)",
+   "class": "term",
+   "meaning": "radio = a wifi-device (the hardware); a Wi-Fi network = a wifi-iface (an SSID it sends or joins), not a network-config interface; access point sends it, client joins another",
+   "ids": [
+    "sewr.core.wireless.radios",
+    "sewr.core.wireless.wifi_networks",
+    "sewr.core.wireless.client_joins_another_network"
+   ]
+  },
+  {
+   "word": "fast roaming; mobility domain",
+   "class": "term",
+   "meaning": "802.11r: devices moving between access points of one network faster; the mobility domain groups those access points",
+   "ids": [
+    "sewr.core.wireless.fast_roaming_802_11r",
+    "sewr.core.wireless.mobility_domain"
+   ]
+  },
+  {
+   "word": "snooping; querier",
+   "class": "term",
+   "meaning": "IGMP/MLD snooping = a bridge sending multicast only to member ports; querier = the one asking which groups have members",
+   "ids": [
+    "sewr.core.device-options.igmp_snooping",
+    "sewr.core.device-options.multicast_querier"
+   ]
+  },
+  {
+   "word": "interface / device",
+   "class": "term",
+   "meaning": "adds: “Built on” is the device under a VLAN device; a device's peer is the second device it makes (a veth's other end)",
+   "ids": [
+    "sewr.core.interfaces.built_on",
+    "sewr.core.interfaces.another_device_has_the_peer"
+   ]
+  }
+ ],
+ "notes": [
+  "The `note` rule over-reaches here: add.note (interfaces.ts:1285, no_kind_of_device_can) is shown muted in place of the Add button (web/src/form.tsx:147), a state. Proposed a rule for add.note and parent.add's string together (DHCP's note guessed add.note wanted removeNote's warning treatment; the client shows it as a plain muted line, not data-state=\"warn\").",
+  "heldHint (form.ts:283) is a new slot: its text joins the parent field's hints, so warning. Proposed a property rule.",
+  "Helpers outside the named check*/hint* functions escape the rules: qosTwice (spread into VLAN.check), sameRoute and unknownTable (feeding hintRoute/hintRule). Given protect(); renaming them check*/hint* would also do, but unknownTable is exported and reads as a question.",
+  "No check*/hint* function in this batch is a non-form one. checkName is a `named.validate` (error) and nameError (inside checkPorts) is an error: both rules agree.",
+  "Fragments left out as settled: alias_user, the_static_route_to, rule_user, firewall_zone, wi_fi_network, its_dhcp_settings (removeNote's {refs}); user_interface, user_device, its_port, its_vlan (checkRemoveBridge's {users}); this_protocol, another_interface, a_network, a_new_interface.",
+  "Not split, as nothing in them can be hidden alone (like once_this_zone_is_saved): no_vlans_the_bridge_passes, no_port_settings, no_radios_this_router_has (a state and why).",
+  "ula_prefix note (the_router_has_no_ula) reads as a state plus advice but sits in the warning slot: kept warning, low.",
+  "Comparisons against English: none found. inSentence (locale.ts:30) lowercases a title only while English, fine.",
+  "Untranslated but all keep words, left out: HTMODES' labels (wireless.ts:96ff, beside the translated HT40+/HT40-: inconsistent), VLAN (802.1q), PPPoE, `VLAN ${vid}`, `MTU ${mtu}`, `${dbm} dBm (${mw} mW)`. Hidden fields' labels server/port (wireless.ts:484-485) are never shown.",
+  "Not decided by the rubric: whether a choice label carrying a judgement (“(strong security)”, “(medium security)” in the encryption choices) is still plain text; kept text per the choice-label rule."
+ ]
+}

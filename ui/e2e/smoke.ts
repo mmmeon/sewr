@@ -18,8 +18,12 @@
 // board_name gate.ts describes). It prints the router's name and model.
 //
 // Then it signs in in the browser; opens every page the navigation lists
-// and checks each one renders (its heading, no "Loading…" left, no error
-// card, no console error, no uncaught exception); changes the host name on
+// and checks each one renders (its heading, no part still laid out for
+// its reply nor this session's copy from earlier, both aria-busy, no error
+// card, no console error, no uncaught exception); reloads one and checks
+// index.html's frame (the menu as kept, the page marked) was taken over
+// by the app as it was (as the sign-in page's was at the start);
+// changes the host name on
 // System, saves, applies (the page confirms it), checks it with uci, puts
 // it back the same way and checks again; signs out and checks the session
 // is gone.
@@ -39,6 +43,9 @@
 // does that clean-up; a second one quits at once, without it.
 
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { type SettleResult, Ubus, UbusError, Uci } from '../core/src/client.ts';
 import { conntrackRows, dmesgRows } from '../core/src/built-in-defs.ts';
 import { pluginCallError, sourceErrorText, unavailableText } from '../core/src/views/plugin-page.ts';
@@ -280,7 +287,9 @@ async function restoreHostname(original: string) {
 const ONE_CHANGE = String.raw`/(^|\D)1 unapplied change(?!s)/.test(document.querySelector('section.changes')?.textContent ?? '')`;
 
 async function applyFromBar(when: string) {
-	await waitFor('the pending-changes bar with one change', `return ${ONE_CHANGE}`);
+	// (Apply is enabled once what applying does is known: its code loads when the bar shows)
+	await waitFor('the pending-changes bar with one change', `return ${ONE_CHANGE}
+		&& [...document.querySelectorAll('section.changes button')].some(b => b.textContent.trim() === 'Apply' && !b.disabled)`);
 	clickButton('Apply', 'section.changes');
 	const phase = await waitFor<string>('the apply to end', `
 		const p = document.querySelector('section.changes')?.dataset.phase;
@@ -291,14 +300,45 @@ async function applyFromBar(when: string) {
 	await waitFor('the bar to go', `return !document.querySelector('section.changes')`);
 }
 
+// index.html's frame (core's shell-boot.ts) as the app took it over: run
+// in each page before its own scripts (agent-browser's --init-script), it
+// notes the frame's elements once the frame is drawn (#app aria-busy) and
+// which of them are gone once the app has rendered (#app not busy)
+const TAKEOVER = `window.__boot = {};
+new MutationObserver(() => {
+	const app = document.getElementById('app'), b = window.__boot;
+	if (!app) return;
+	if (!b.before && app.getAttribute('aria-busy') === 'true') {
+		b.before = [...app.querySelectorAll('*')];
+		b.links = app.querySelectorAll('nav a').length;
+		b.current = app.querySelector('nav a[aria-current=page]')?.textContent ?? null;
+	} else if (b.before && !b.gone && !app.hasAttribute('aria-busy')) {
+		b.gone = b.before.filter(e => !e.isConnected).map(e => e.outerHTML.slice(0, 80));
+		b.of = b.before.length;
+		b.before = [];
+	}
+}).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });`;
+async function takenOver(what: string, frame: (b: { links: number; current: string | null }) => string | undefined) {
+	const b = await waitFor<{ gone: string[]; of: number; links: number; current: string | null }>(`the app to take ${what}'s frame over`,
+		'const b = window.__boot; return b && b.gone && { gone: b.gone, of: b.of, links: b.links, current: b.current };');
+	const wrong = frame(b);
+	if (!b.of) fail(`${what}: index.html drew no frame`);
+	else if (b.gone.length) fail(`${what}: the app replaced ${b.gone.length} of the frame's ${b.of} elements: ${b.gone.slice(0, 3).join(' | ')}`);
+	else if (wrong) fail(`${what}: ${wrong}`);
+	else log(`  ok   ${what}: the frame (${b.of} elements) taken over as it was`);
+}
+
 async function main(original: string) {
 	const changed = `sewr-e2e-${process.pid}`;
 	log(`browser session ${session}`);
 	opened = true;
-	ab(['open', `${base}/ui/index.html`]);
+	const observer = join(mkdtempSync(join(tmpdir(), 'sewr-e2e-')), 'takeover.js');
+	writeFileSync(observer, TAKEOVER);
+	ab(['--init-script', observer, 'open', `${base}/ui/index.html`]);
 
 	log('sign in');
 	await waitFor('the sign-in form', `return !!document.querySelector('main.login input[name=password]')`);
+	await takenOver('the sign-in page', () => undefined);
 	fill('main.login input[name=username]', user);
 	fill('main.login input[name=password]', password);
 	clickButton('Sign in', 'main.login');
@@ -363,7 +403,7 @@ async function main(original: string) {
 			await waitFor(`${p.title} to render`, `
 				const m = document.querySelector('main.page');
 				return document.querySelector('h1.page-title')?.textContent === ${JSON.stringify(p.title)}
-					&& m && !m.querySelector('.loading') && m.textContent.trim().length > 0${p.path in shows ? ` && ${shows[p.path]}` : ''};`);
+					&& m && !m.querySelector('.loading, [aria-busy="true"]') && m.getAttribute('aria-busy') !== 'true' && m.textContent.trim().length > 0${p.path in shows ? ` && ${shows[p.path]}` : ''};`);
 		} catch (e) {
 			if (e instanceof Interrupted) throw e;
 			fail(`${p.path} (${p.title}): ${(e as Error).message}; errors: ${JSON.stringify(js(PAGE_ERRORS))}`);
@@ -381,9 +421,18 @@ async function main(original: string) {
 		else log(`  ok   ${p.path} ${p.title}`);
 	}
 
+	log('the frame before the script');
+	const deep = pages.find(p => p.path === '/firewall') ?? pages[pages.length - 1];
+	js(`location.hash = ${JSON.stringify(deep.path)}; return 1;`);
+	await waitFor(`${deep.title} to open`, `return document.querySelector('h1.page-title')?.textContent === ${JSON.stringify(deep.title)}`);
+	ab(['reload']);
+	await takenOver(`${deep.title} reloaded`, b => (b.links !== pages.length ? `the frame's menu had ${b.links} pages, not ${pages.length}`
+		: b.current !== deep.title ? `the frame's menu marked ${JSON.stringify(b.current)}, not ${deep.title}` : undefined));
+
 	log('settings round-trip: the host name');
 	js(`location.hash = '/system'; return 1;`);
-	await waitFor('the System form', `return document.querySelector('form.settings') && !document.querySelector('main .loading')`);
+	// (its own read in: not laid out before it, nor this session's copy from the visit above, both aria-busy)
+	await waitFor('the System form', `return document.querySelector('form.settings') && !document.querySelector('main .loading, main [aria-busy="true"]')`);
 	const shown = fieldValue('Host name');
 	if (shown !== original) fail(`System shows host name ${JSON.stringify(shown)}, uci has ${JSON.stringify(original)}`);
 	fillField('Host name', changed);

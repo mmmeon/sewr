@@ -12,15 +12,16 @@ import { callError, methodMissing } from '../errors.ts';
 import { sizeText } from '../format.ts';
 import { PageActions, type PageOn } from '../page-actions.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 export const FLASH_TITLE = () => t('sewr.core.views.backup-flash.title', 'Raw flash (for professionals)');
 export const FLASH_WORDS = {
 	// a partition's button (the one downloading: Stop)
 	download: (index: number) => t('sewr.core.views.backup-flash.download_partition', 'Download {partition}', { partition: `mtd${index}` }),
 	get stop() { return t('sewr.core.views.backup-flash.stop', 'Stop the download'); },
-	get stopped() { return t('sewr.core.views.backup-flash.stopped', 'Stopped: nothing was saved.'); },
-	get leave() { return t('sewr.core.views.backup-flash.leave', 'A flash partition is downloading: leaving stops it, and nothing is saved.'); },
-	downloading: (n: number) => t('sewr.core.views.backup-flash.downloading', 'Downloading… {size}', { size: sizeText(n) }),
+	get stopped() { return protect('error', t('sewr.core.views.backup-flash.stopped', 'Stopped: nothing was saved.')); },
+	get leave() { return protect('warning', t('sewr.core.views.backup-flash.leave', 'A flash partition is downloading: leaving stops it, and nothing is saved.')); },
+	downloading: (n: number) => protect('state', t('sewr.core.views.backup-flash.downloading', 'Downloading… {size}', { size: sizeText(n) })),
 	get saving() { return t('sewr.core.common.saving', 'Saving…'); },
 	get unreadable() { return t('sewr.core.views.backup-flash.unreadable', 'not readable here'); },
 	get noRead() { return t('sewr.core.views.backup-flash.no_read', 'Your account may list the partitions but not download them (the private-sewr-secret-backup group).'); },
@@ -32,7 +33,7 @@ export const flashRowText = (p: FlashPartition) => ({
 	detail: t('sewr.core.views.backup-flash.row_detail', '{mounted, select, rw {{size}, mounted read-write} ro {{size}, mounted read-only} other {{size}}}', { size: sizeText(p.size), mounted: p.mounted ?? 'no' }),
 });
 
-export const flashSavedText = (name: string, size: number) => t('sewr.core.views.backup-flash.saved', 'Saved {name} ({size}).', { name, size: sizeText(size) });
+export const flashSavedText = (name: string, size: number) => protect('state', t('sewr.core.views.backup-flash.saved', 'Saved {name} ({size}).', { name, size: sizeText(size) }));
 export const flashErrorText = (index: number, why: string) => t('sewr.core.views.backup-flash.download_error', 'Couldn\'t download mtd{index}: {why}', { index, why });
 export const flashLoadErrorText = (why: string) => t('sewr.core.views.backup-flash.load_error', 'Can\'t list the flash partitions: {why}', { why });
 

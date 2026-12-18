@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { build, defineConfig, type Plugin } from 'vite';
 import { firstLoadFiles } from '../core/src/pwa.ts';
+import { shellBootScript, shellBootTemplates } from '../core/src/shell-boot.ts';
 import { styleBootScript } from '../core/src/styles.ts';
 import { THEME_BG, themeBootScript } from '../core/src/theme.ts';
 import { afterSignInFiles, walk } from './dev/files.ts';
@@ -38,6 +39,25 @@ function styleHead(): Plugin {
 		transformIndexHtml: {
 			order: 'post',
 			handler: () => [{ tag: 'script', children: styleBootScript(), injectTo: 'head' }],
+		},
+	};
+}
+
+// The layout before the app's script runs (core's shell-boot.ts): the
+// shell's and the sign-in page's frames as templates after #app, then the
+// script that puts one in it, at the end of the body so the stylesheets
+// are in when it runs (a script waits for them). Inline, so it's no file
+// of the first load's JavaScript (FIRST_LOAD_JS_BUDGET) but bytes of
+// index.html. Not in `pnpm dev`, where the stylesheet comes with the
+// app's script.
+function shellBoot(): Plugin {
+	const app = '<div id="app"></div>';
+	return {
+		name: 'sewr-shell-boot',
+		apply: 'build',
+		transformIndexHtml(html) {
+			if (!html.includes(app)) throw new Error(`index.html has no ${app} for the shell's frame`);
+			return html.replace(app, () => `${app}\n\t${shellBootTemplates()}\n\t<script>${shellBootScript()}</script>`);
 		},
 	};
 }
@@ -120,7 +140,7 @@ function serviceWorker(): Plugin {
 // build: a page's export imported by the shell or the overview brings its
 // whole module along (a module goes into one chunk), so such a small
 // export lives in a module of its own (page-access.ts, packages-common.ts),
-// and one used only sometimes loads when it's needed (apply-notes.ts,
+// and one used only sometimes loads when it's needed (apply-notes.ts, views/apply-message.ts,
 // ext.ts, views/status-cards.ts). A module the first load needs is added here. And the
 // first load's JavaScript stays under a budget, in raw bytes: that's what
 // the browser parses and runs, which on a router's slow clients costs
@@ -129,7 +149,7 @@ function serviceWorker(): Plugin {
 // client's modules (../client, core's protocol layer): FIRST_LOAD_CLIENT.
 const FIRST_LOAD_CORE = new Set([
 	'access', 'announce', 'changes', 'client', 'controllers', 'edit-lock', 'errors', 'format', 'hooks', 'i18n', 'index', 'intl', 'locale', 'ip', 'leases', 'load', 'notices', 'overview',
-	'packages-common', 'page-access', 'pages', 'reload', 'shared-load', 'snapshot', 'startup', 'theme', 'theme-switches',
+	'packages-common', 'page-access', 'page-cache', 'pages', 'preload', 'reload', 'session-acl', 'shared-load', 'shell-boot', 'snapshot', 'startup', 'theme', 'theme-switches',
 	'views/changes', 'views/common', 'views/ext-recheck', 'views/leases', 'views/overview', 'views/slot-hook', 'wifi',
 ].map(m => resolve(import.meta.dirname, `../core/src/${m}.ts`)));
 const FIRST_LOAD_CLIENT = new Set([
@@ -140,8 +160,11 @@ const CLIENT = resolve(import.meta.dirname, '../client/src') + '/';
 // bytes, minified, uncompressed (see above). Raised from 136,000 for
 // outside tools' rollbacks in the bar (docs/external-tools.md, A2) and the
 // message catalogue (docs/i18n.md), then from 149,000 for an apply refused
-// for an outside tool said as one message (core's changes.ts).
-const FIRST_LOAD_JS_BUDGET = 150_000;
+// for an outside tool said as one message (core's changes.ts), then from
+// 150,000 for the client's merge of the same moment's calls into one
+// request (UbusOptions.merge, core's apartCall): uhttpd before 2026-08
+// ends each reply on a reused connection some 40 ms late.
+const FIRST_LOAD_JS_BUDGET = 151_000;
 // What the admin Overview loads right after sign-in with no extensions
 // (dev/files.ts, afterSignInFiles: the session job, the tiles, Health's
 // count, the drift card, the theme), in raw bytes as above: a page's export
@@ -187,7 +210,7 @@ function firstLoadGuard(): Plugin {
 export default defineConfig({
 	// served from /www/ui/ on the router
 	base: './',
-	plugins: [i18n(), searchIndex(), themeHead(), styleHead(), devThemes(), firstLoadGuard(), serviceWorker()],
+	plugins: [i18n(), searchIndex(), themeHead(), styleHead(), shellBoot(), devThemes(), firstLoadGuard(), serviceWorker()],
 	build: {
 		// the OpenWrt package installs this directory as /www/ui
 		outDir: '../../packages/sewr-web/htdocs/ui',

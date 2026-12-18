@@ -14,7 +14,8 @@ import { type ExtShared, SlotCheck, type SlotList, slotParts } from './ext-reche
 import { slotSourcesHook } from './slot-hook.ts';
 import { partSources } from './slot-key.ts';
 import type { FormNote, NotePart } from './form.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 const RADIOS = wirelessSettings.sections.findIndex(s => s.id === 'radios');
 
@@ -63,7 +64,8 @@ export function wirelessFormHook(base: BaseHooks) {
 			slots.start();
 			return () => slots.stop();
 		}, []);
-		const settings = useSettingsForm(def, env);
+		// (its definition is made anew: cached by name)
+		const settings = useSettingsForm(def, { ...env, cacheKey: 'wireless' });
 		const { form } = settings;
 		useEffect(() => slots.shell(env.ext), [env.ext]);
 		const { list } = useStore(slots);
@@ -92,7 +94,7 @@ export function wirelessFormHook(base: BaseHooks) {
 	};
 }
 
-export const NO_WIRELESS_CONFIG = () => t('sewr.core.views.wireless.no_wireless_config', 'This router has no /etc/config/wireless: the system found no Wi-Fi hardware, so there\'s nothing to set up here.');
+export const NO_WIRELESS_CONFIG = () => protect('warning', t('sewr.core.views.wireless.no_wireless_config', 'This router has no /etc/config/wireless: the system found no Wi-Fi hardware, so there\'s nothing to set up here.'));
 export const NO_RADIO_ANSWERED = () => t('sewr.core.views.wireless.no_radio_answered', 'No radio answered (switched off, or not found): channels, widths and powers are the usual ones for each band, which the hardware may not all support.');
 
 // above the form
@@ -104,4 +106,4 @@ export function wirelessNotes(view: FormView, ctx?: WirelessContext): FormNote[]
 }
 
 // below it
-export const WIRELESS_CLIENTS_NOTE: NotePart[] = perLocale((): NotePart[] => ([`${t('sewr.core.views.wireless.connected_devices', 'Connected devices:')} `, { link: '/wireless', text: t('sewr.core.pages.title.wireless_clients', 'Wireless clients') }, '.']));
+export const WIRELESS_CLIENTS_NOTE: NotePart[] = perLocaleList((): NotePart[] => ([`${t('sewr.core.views.wireless.connected_devices', 'Connected devices:')} `, { link: '/wireless', text: t('sewr.core.pages.title.wireless_clients', 'Wireless clients') }, '.']));

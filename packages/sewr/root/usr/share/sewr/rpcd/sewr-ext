@@ -96,8 +96,11 @@ function shown(n) {
 
 // the firmware's revision (r28427-6df0e3d02a) as digits: its number and
 // its hash's first 12 hex digits as decimal; 0:0 if there's none
+// (a regex with a long bounded repeat is a const: a literal in a function is
+// compiled on every call, and musl compiles {1,64} slowly, some 1 ms on a PC)
+const REVISION = /DISTRIB_REVISION='r([0-9]{1,9})-([0-9a-f]{1,40})'/;
 function revision() {
-	const m = match(readfile(RELEASE) ?? '', /DISTRIB_REVISION='r([0-9]{1,9})-([0-9a-f]{1,40})'/);
+	const m = match(readfile(RELEASE) ?? '', REVISION);
 	return m ? sprintf('%d:%d', +m[1], hex(substr(m[2], 0, 12))) : '0:0';
 }
 
@@ -319,9 +322,10 @@ const plain = n => replace(n, /-/g, '_');
 // what the kernel says of its modules, for one call: { dir: the running
 // kernel's directory, loaded and builtin: { name: true } }, null for what
 // couldn't be read
+const KERNEL_RELEASE = /^[A-Za-z0-9._+~-]{1,64}$/;
 function modules() {
 	const release = trim(readfile(OSRELEASE, 128) ?? '');
-	const dir = match(release, /^[A-Za-z0-9._+~-]{1,64}$/) ? '/lib/modules/' + release : null;
+	const dir = match(release, KERNEL_RELEASE) ? '/lib/modules/' + release : null;
 	const lines = readfile(LOADED);
 	let loaded = null, builtin = null;
 	if (lines != null) {

@@ -1,0 +1,3700 @@
+{
+ "terms": [
+  {
+   "term": "Accept",
+   "forms": [
+    "Accept",
+    "accept"
+   ],
+   "meaning": "Zone policy target: let the traffic through.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.accept",
+    "sewr.core.firewall.as_the_defaults",
+    "sewr.core.firewall.zone_policies"
+   ]
+  },
+  {
+   "term": "access point",
+   "forms": [
+    "access point"
+   ],
+   "meaning": "Wi-Fi mode that sends an SSID.",
+   "note": "",
+   "ids": [
+    "sewr.core.wireless.radios",
+    "sewr.core.wireless.wifi_networks",
+    "sewr.core.wireless.client_joins_another_network"
+   ]
+  },
+  {
+   "term": "accounting period",
+   "forms": [
+    "accounting period",
+    "stored periods"
+   ],
+   "meaning": "The span one nlbwmon database file counts (monthly from a day, or N days from a date).",
+   "note": "Stored periods = how many past files are kept.",
+   "ids": [
+    "nlbwmon.accounting_period",
+    "nlbwmon.commit_interval",
+    "nlbwmon.stored_periods"
+   ]
+  },
+  {
+   "term": "ACL group",
+   "forms": [
+    "ACL group",
+    "grant"
+   ],
+   "meaning": "An rpcd named permission set; a grant is a group's read or write permission given to a login.",
+   "note": "The group names (sewr-backup ...) stay.",
+   "ids": [
+    "sewr.core.views.logins.login_words.groups",
+    "sewr.core.views.backup.backup_read_only",
+    "sewr.core.views.firmware.firmware_read_only"
+   ]
+  },
+  {
+   "term": "action",
+   "forms": [
+    "action",
+    "last action"
+   ],
+   "meaning": "One apk, owut or fetch run the router does for the page, one at a time.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.packages.can_t_read_the_last",
+    "sewr.core.views.packages.another_action_runs_on_the",
+    "sewr.core.views.packages.start_none"
+   ]
+  },
+  {
+   "term": "active (bond port)",
+   "forms": [
+    "active"
+   ],
+   "meaning": "In active-backup, the one port carrying traffic.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "addition",
+   "forms": [
+    "addition",
+    "additions"
+   ],
+   "meaning": "What a definition adds to a screen (a column, a button, a card).",
+   "note": "Decided 2026-12-07: \"addition\", not \"contribution\"; the messages saying contribution are reworded.",
+   "ids": [
+    "sewr.core.views.ext-list.an_addition_isn_t_shown",
+    "sewr.core.ext.no_guard",
+    "sewr.core.views.ext-list.from_usr_share_sewr_ext"
+   ]
+  },
+  {
+   "term": "address (web server)",
+   "forms": [
+    "address"
+   ],
+   "meaning": "In uhttpd's fields: a URL path from / (e.g. /cgi-bin), or a listen address:port.",
+   "note": "Differs from an IP address.",
+   "ids": [
+    "sewr.core.admin.an_address_from",
+    "sewr.core.admin.http_addresses",
+    "sewr.core.admin.auth_path_rule"
+   ]
+  },
+  {
+   "term": "address family",
+   "forms": [
+    "address family",
+    "family"
+   ],
+   "meaning": "IPv4, IPv6 or both, as fw4 infers or is told.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.address_family",
+    "sewr.core.firewall.zone_is_only_but_is",
+    "sewr.core.firewall.isn_t_as_the_family"
+   ]
+  },
+  {
+   "term": "address source",
+   "forms": [
+    "address source"
+   ],
+   "meaning": "Where the address to register is read from (a network, a device, a web page, a script).",
+   "note": "",
+   "ids": [
+    "ddns.event_network",
+    "ddns.address_source",
+    "ddns.the_network_whose_coming_up_starts"
+   ]
+  },
+  {
+   "term": "administrator",
+   "forms": [
+    "administrator"
+   ],
+   "meaning": "A login with * in what it may change.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.logins.explain.logins_note",
+    "sewr.core.views.logins.it_s_the_last_administrator",
+    "sewr.core.views.logins.login_help.explain.write"
+   ]
+  },
+  {
+   "term": "advice",
+   "forms": [
+    "Advice"
+   ],
+   "meaning": "Aside kind: recommendations.",
+   "note": "",
+   "ids": [
+    "sewr.core.aside-settings.title",
+    "sewr.core.aside-settings.explanations",
+    "sewr.core.aside-settings.advice"
+   ]
+  },
+  {
+   "term": "aggregator",
+   "forms": [
+    "aggregator"
+   ],
+   "meaning": "An 802.3ad group of ports.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "allowed IPs",
+   "forms": [
+    "allowed IPs"
+   ],
+   "meaning": "The addresses a peer may send from and that are routed to it.",
+   "note": "",
+   "ids": [
+    "wireguard.allowed_ips",
+    "wireguard.the_peers_tunnel_address_and_the",
+    "wireguard.tunnel_addresses"
+   ]
+  },
+  {
+   "term": "application feeds",
+   "forms": [
+    "application feeds"
+   ],
+   "meaning": "OpenWrt's packages feed built for the release.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.packages.explain.upgrades_note",
+    "sewr.core.views.packages.comes_from_openwrt_s_application",
+    "sewr.core.views.packages.is_part_of_the_system"
+   ]
+  },
+  {
+   "term": "apply",
+   "forms": [
+    "apply",
+    "applying",
+    "applied",
+    "Apply"
+   ],
+   "meaning": "Put the staged changes on the router, with a confirm window before the rollback timer runs out.",
+   "note": "Not \"use\". Capitalised \"Apply\" is sewr's own button, as opposed to an outside tool's apply. LuCI's \"Save & Apply\" is the nearest equivalent.",
+   "ids": [
+    "sewr.core.admin.web_cut_rollback",
+    "sewr.core.admin.uhttpd_cut_off_rolled_back",
+    "sewr.core.system.explain.what_the_router_s_leds"
+   ]
+  },
+  {
+   "term": "ARP target",
+   "forms": [
+    "ARP target"
+   ],
+   "meaning": "An address the bond probes with ARP to see a link is up.",
+   "note": "",
+   "ids": [
+    "bonding.link_monitoring",
+    "bonding.monitor_interval_ms",
+    "bonding.arp_targets"
+   ]
+  },
+  {
+   "term": "asked for",
+   "forms": [
+    "asked for"
+   ],
+   "meaning": "In apk's world, installed on purpose.",
+   "note": "Opposite of dependency.",
+   "ids": [
+    "sewr.core.views.packages.only_packages_asked_for_of",
+    "sewr.core.views.packages.needed_by",
+    "sewr.core.views.packages.depends_on"
+   ]
+  },
+  {
+   "term": "backup port",
+   "forms": [
+    "backup port"
+   ],
+   "meaning": "A bond port that backs up the active one.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "block",
+   "forms": [
+    "block",
+    "blocks",
+    "upload block",
+    "download block"
+   ],
+   "meaning": "A part of a package's page.",
+   "note": "Keep one word throughout the definition errors.",
+   "ids": [
+    "sewr.core.plugin-page.a_source_takes_no_upload",
+    "sewr.core.plugin-page.button_takes_the_upload_s",
+    "sewr.core.section-slot.unknown_catalogue_entry"
+   ]
+  },
+  {
+   "term": "bond",
+   "forms": [
+    "bond",
+    "bonding"
+   ],
+   "meaning": "Joins ports into one link.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "boot entry",
+   "forms": [
+    "boot entry",
+    "network boot"
+   ],
+   "meaning": "A dnsmasq boot section (PXE) or odhcpd boot6 entry: the boot file and server sent to devices.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.boot_entries",
+    "sewr.core.dhcp.new_boot_entry",
+    "sewr.core.dhcp.boot6"
+   ]
+  },
+  {
+   "term": "bridge",
+   "forms": [
+    "bridge",
+    "bridges"
+   ],
+   "meaning": "A device joining ports into one network (br-lan).",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.a_port_of",
+    "sewr.core.interfaces.port_settings",
+    "sewr.core.interfaces.is_already_in"
+   ]
+  },
+  {
+   "term": "burst",
+   "forms": [
+    "burst"
+   ],
+   "meaning": "How many packets match at once before the rate limit holds.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.rate_limit",
+    "sewr.core.firewall.rate_limit_burst",
+    "sewr.core.firewall.give_a_rate_limit_for"
+   ]
+  },
+  {
+   "term": "button",
+   "forms": [
+    "button",
+    "buttons"
+   ],
+   "meaning": "Part of a page definition that calls a command.",
+   "note": "Keep one word throughout the definition errors.",
+   "ids": [
+    "sewr.core.plugin-page.a_source_takes_no_upload",
+    "sewr.core.plugin-page.button_takes_the_upload_s",
+    "sewr.core.section-slot.unknown_catalogue_entry"
+   ]
+  },
+  {
+   "term": "carrier",
+   "forms": [
+    "carrier"
+   ],
+   "meaning": "The driver's link-up signal.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "catalogue entry",
+   "forms": [
+    "catalogue entry"
+   ],
+   "meaning": "sewr's built-in description of a setting, which a contribution can extend.",
+   "note": "Different from \"entry (list line)\".",
+   "ids": [
+    "sewr.core.plugin-page.a_source_takes_no_upload",
+    "sewr.core.plugin-page.button_takes_the_upload_s",
+    "sewr.core.section-slot.unknown_catalogue_entry"
+   ]
+  },
+  {
+   "term": "chain",
+   "forms": [
+    "chain",
+    "chains"
+   ],
+   "meaning": "nftables structure inside fw4's table.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.no_such_chain",
+    "sewr.core.firewall.position_table_prepend"
+   ]
+  },
+  {
+   "term": "check interval",
+   "forms": [
+    "check interval"
+   ],
+   "meaning": "How often to compare the registered address with the router's.",
+   "note": "",
+   "ids": [
+    "ddns.check_every",
+    "ddns.force_update_every",
+    "ddns.keeps_host_names_at_dns_providers"
+   ]
+  },
+  {
+   "term": "client (Wi-Fi mode)",
+   "forms": [
+    "client"
+   ],
+   "meaning": "Wi-Fi mode that joins another network.",
+   "note": "",
+   "ids": [
+    "sewr.core.wireless.radios",
+    "sewr.core.wireless.wifi_networks",
+    "sewr.core.wireless.client_joins_another_network"
+   ]
+  },
+  {
+   "term": "colour scheme",
+   "forms": [
+    "colour scheme"
+   ],
+   "meaning": "light / dark / Auto.",
+   "note": "",
+   "ids": [
+    "sewr.web.screens.settings.look",
+    "sewr.web.screens.settings.colour_scheme",
+    "sewr.web.screens.settings.plain_look"
+   ]
+  },
+  {
+   "term": "commit interval",
+   "forms": [
+    "commit interval",
+    "commit"
+   ],
+   "meaning": "How often the in-memory counts are written to the file.",
+   "note": "",
+   "ids": [
+    "nlbwmon.accounting_period",
+    "nlbwmon.commit_interval",
+    "nlbwmon.stored_periods"
+   ]
+  },
+  {
+   "term": "computed field",
+   "forms": [
+    "computed field"
+   ],
+   "meaning": "A field whose value a definition computes.",
+   "note": "",
+   "ids": [
+    "sewr.core.plugin-page.a_source_takes_no_upload",
+    "sewr.core.plugin-page.button_takes_the_upload_s",
+    "sewr.core.section-slot.unknown_catalogue_entry"
+   ]
+  },
+  {
+   "term": "config",
+   "forms": [
+    "config",
+    "configs",
+    "configuration"
+   ],
+   "meaning": "One uci file (/etc/config/network ...): the saved settings, as opposed to the live state.",
+   "note": "\"configuration backup\" is the same thing as \"settings backup\" (see that entry).",
+   "ids": [
+    "sewr.core.drift.drift_watching",
+    "sewr.core.drift.drift_outside",
+    "sewr.core.drift.mark_as_seen"
+   ]
+  },
+  {
+   "term": "confirm",
+   "forms": [
+    "confirm",
+    "confirmed",
+    "keep (another session's apply)",
+    "offered"
+   ],
+   "meaning": "The client telling the router an apply still works, before the rollback timer runs out.",
+   "note": "Also what this session does for an apply another session made, so the rollback doesn't undo it (labelled \"keep\"/\"offered\").",
+   "ids": [
+    "sewr.core.admin.web_cut_rollback",
+    "sewr.core.views.changes.offered",
+    "sewr.core.admin.web_cut_home_after"
+   ]
+  },
+  {
+   "term": "Conns",
+   "forms": [
+    "Conns",
+    "connections"
+   ],
+   "meaning": "Abbreviated column head: connections counted.",
+   "note": "Translators may abbreviate likewise.",
+   "ids": [
+    "nlbwmon.conns"
+   ]
+  },
+  {
+   "term": "conntrack helper",
+   "forms": [
+    "conntrack helper",
+    "helper"
+   ],
+   "meaning": "A kernel connection-tracking helper (nf_conntrack_*) for protocols like FTP.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.conntrack_helper",
+    "sewr.core.firewall.helper_s_kernel_module_isn",
+    "sewr.core.firewall.helper_choice_not_loaded"
+   ]
+  },
+  {
+   "term": "custom rules",
+   "forms": [
+    "custom rules"
+   ],
+   "meaning": "The firewall tab for config includes.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.custom_rules",
+    "sewr.core.firewall.add_an_include",
+    "sewr.core.firewall.zone_includes_change_first"
+   ]
+  },
+  {
+   "term": "cut off",
+   "forms": [
+    "cut off",
+    "cut off from the router"
+   ],
+   "meaning": "A change leaving sewr (or LuCI, SSH) unable to reach the router.",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.web_cut_ask_client",
+    "sewr.core.admin.ubus_socket_changed"
+   ]
+  },
+  {
+   "term": "database (nlbwmon)",
+   "forms": [
+    "database"
+   ],
+   "meaning": "nlbwmon's stored traffic counts.",
+   "note": "",
+   "ids": [
+    "nlbwmon.accounting_period",
+    "nlbwmon.commit_interval",
+    "nlbwmon.stored_periods"
+   ]
+  },
+  {
+   "term": "default (appearance)",
+   "forms": [
+    "default",
+    "follows"
+   ],
+   "meaning": "The account's appearance choice that a browser without its own uses.",
+   "note": "",
+   "ids": [
+    "sewr.web.screens.settings.s_default_on_this_router",
+    "sewr.web.screens.settings.this_browser_follows_it",
+    "sewr.web.screens.settings.follow_here"
+   ]
+  },
+  {
+   "term": "definition",
+   "forms": [
+    "definition",
+    "definitions"
+   ],
+   "meaning": "One ext.d file of a sewr-ext package that extends sewr.",
+   "note": "Not \"extension\" or \"plugin\" in the UI.",
+   "ids": [
+    "sewr.core.views.ext-list.an_addition_isn_t_shown",
+    "sewr.core.views.ext-list.from_usr_share_sewr_ext",
+    "sewr.core.views.ext-list.no_definitions_unsafe"
+   ]
+  },
+  {
+   "term": "dependency",
+   "forms": [
+    "dependency",
+    "dependencies"
+   ],
+   "meaning": "A package pulled in by another.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.packages.only_packages_asked_for_of",
+    "sewr.core.views.packages.needed_by",
+    "sewr.core.views.packages.depends_on"
+   ]
+  },
+  {
+   "term": "designated master",
+   "forms": [
+    "designated master",
+    "IPv6 master"
+   ],
+   "meaning": "odhcpd's master interface (usually wan6) that relay and hybrid modes relay from.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.designated_master_the_uplink_to",
+    "sewr.core.dhcp.is_an_uplink_no_server",
+    "sewr.core.dhcp.ipv6_master"
+   ]
+  },
+  {
+   "term": "device",
+   "forms": [
+    "device",
+    "devices"
+   ],
+   "meaning": "The Linux network device (eth0, br-lan, wg0) an interface is built on.",
+   "note": "\"Built on\" names the device under a VLAN device. Also used in \"primary device\" (bond).",
+   "ids": [
+    "sewr.core.admin.on_interface_only",
+    "sewr.core.admin.explain.listens_on_the_interface_s",
+    "sewr.core.system.not_a_device_name_e"
+   ]
+  },
+  {
+   "term": "DHCP server",
+   "forms": [
+    "DHCP server"
+   ],
+   "meaning": "In sewr, a dhcp section for one interface: dnsmasq's IPv4 pool plus odhcpd's RA/DHCPv6/NDP modes there.",
+   "note": "LuCI calls it the interface's DHCP settings.",
+   "ids": [
+    "sewr.core.dhcp.dhcp_servers",
+    "sewr.core.dhcp.server_remove_note_family",
+    "sewr.core.dhcp.explain.set_up_help"
+   ]
+  },
+  {
+   "term": "disable",
+   "forms": [
+    "disable (a service)"
+   ],
+   "meaning": "procd init action: stop it starting at boot (does not stop it now).",
+   "note": "",
+   "ids": [
+    "sewr.core.services.reloads_its_settings_as_saved",
+    "sewr.core.services.restarting_the_network_takes_every",
+    "sewr.core.services.won_t_start_when_the"
+   ]
+  },
+  {
+   "term": "dismiss",
+   "forms": [
+    "dismiss",
+    "dismissed"
+   ],
+   "meaning": "Hide one notice (per job, per upgrade set).",
+   "note": "",
+   "ids": [
+    "sewr.core.router-notices.notice_dismissed_finished_package_action",
+    "sewr.core.router-notices.turned_off_never_shown",
+    "sewr.core.router-notices.seen"
+   ]
+  },
+  {
+   "term": "document root",
+   "forms": [
+    "document root"
+   ],
+   "meaning": "uhttpd's home: the directory its files are served from.",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.document_root",
+    "sewr.core.admin.web_cut_home_sentence"
+   ]
+  },
+  {
+   "term": "don't track",
+   "forms": [
+    "don't track",
+    "untracked"
+   ],
+   "meaning": "The NOTRACK target: skip connection tracking.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.notrack_target",
+    "sewr.core.firewall.notrack_from_one_zone",
+    "sewr.core.firewall.notrack_action"
+   ]
+  },
+  {
+   "term": "Drop",
+   "forms": [
+    "Drop",
+    "drop"
+   ],
+   "meaning": "Zone policy target: discard silently.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.accept",
+    "sewr.core.firewall.as_the_defaults",
+    "sewr.core.firewall.zone_policies"
+   ]
+  },
+  {
+   "term": "enable",
+   "forms": [
+    "enable",
+    "enabled (starts at boot)"
+   ],
+   "meaning": "procd init action: link the script into /etc/rc.d so it starts at boot.",
+   "note": "",
+   "ids": [
+    "sewr.core.services.reloads_its_settings_as_saved",
+    "sewr.core.views.services.order_words.start",
+    "sewr.core.services.restarting_the_network_takes_every"
+   ]
+  },
+  {
+   "term": "endpoint",
+   "forms": [
+    "endpoint"
+   ],
+   "meaning": "Where a peer is reached (host:port).",
+   "note": "",
+   "ids": [
+    "wireguard.endpoint_host",
+    "wireguard.recent_handshake",
+    "wireguard.persistent_keepalive"
+   ]
+  },
+  {
+   "term": "entry (IP set)",
+   "forms": [
+    "entry"
+   ],
+   "meaning": "One value of an IP set.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.explain.what_each_entry_is_in"
+   ]
+  },
+  {
+   "term": "entry (list line)",
+   "forms": [
+    "entry",
+    "entries"
+   ],
+   "meaning": "One section or line in a list (an LED entry, an HTTP authentication entry).",
+   "note": "Different from IP set entry and catalogue entry.",
+   "ids": [
+    "sewr.core.system.another_led_entry_sets_this",
+    "sewr.core.views.admin.auth_words.adding"
+   ]
+  },
+  {
+   "term": "event network",
+   "forms": [
+    "event network"
+   ],
+   "meaning": "The interface whose ifup starts the service.",
+   "note": "",
+   "ids": [
+    "ddns.event_network",
+    "ddns.address_source",
+    "ddns.the_network_whose_coming_up_starts"
+   ]
+  },
+  {
+   "term": "examples",
+   "forms": [
+    "Examples",
+    "example"
+   ],
+   "meaning": "Aside kind: sample values.",
+   "note": "",
+   "ids": [
+    "sewr.core.aside-settings.title",
+    "sewr.core.aside-settings.explanations",
+    "sewr.core.aside-settings.advice"
+   ]
+  },
+  {
+   "term": "exit status",
+   "forms": [
+    "exit status"
+   ],
+   "meaning": "The number a command (apk, owut, uclient-fetch, a plugin's command) ends with; 0 is success.",
+   "note": "Said with the number, not a translation of the code.",
+   "ids": [
+    "sewr.core.packages.job_done",
+    "sewr.core.packages.apk_ended_with_exit_status",
+    "sewr.core.reply.failed_exit_status"
+   ]
+  },
+  {
+   "term": "explanations",
+   "forms": [
+    "Explanations",
+    "explain"
+   ],
+   "meaning": "Aside kind: what a setting does.",
+   "note": "Labels must match the docs.",
+   "ids": [
+    "sewr.core.aside-settings.title",
+    "sewr.core.aside-settings.explanations",
+    "sewr.core.aside-settings.advice"
+   ]
+  },
+  {
+   "term": "Extra text",
+   "forms": [
+    "Extra text"
+   ],
+   "meaning": "Title of the sewr settings section holding the four aside switches.",
+   "note": "Labels must match the docs and the aside kinds' names.",
+   "ids": [
+    "sewr.core.aside-settings.title",
+    "sewr.core.aside-settings.explanations",
+    "sewr.core.aside-settings.advice"
+   ]
+  },
+  {
+   "term": "factory image",
+   "forms": [
+    "factory image",
+    "factory"
+   ],
+   "meaning": "Image that installs over the vendor's firmware.",
+   "note": "\"factory\" in the image's name stays.",
+   "ids": [
+    "sewr.core.firmware.this_looks_like_a_factory",
+    "sewr.core.firmware.this_looks_like_an_initramfs"
+   ]
+  },
+  {
+   "term": "factory reset",
+   "forms": [
+    "factory reset"
+   ],
+   "meaning": "Erase the overlay: every setting and installed package, back to the image's defaults.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.backup.factory_reset",
+    "sewr.core.views.backup.reset_intro",
+    "sewr.core.views.backup.reset_unsupported"
+   ]
+  },
+  {
+   "term": "failover",
+   "forms": [
+    "failover"
+   ],
+   "meaning": "Another port taking over when the active one fails.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "fast roaming",
+   "forms": [
+    "fast roaming"
+   ],
+   "meaning": "802.11r: devices moving between access points of one network faster.",
+   "note": "",
+   "ids": [
+    "sewr.core.wireless.fast_roaming_802_11r",
+    "sewr.core.wireless.mobility_domain"
+   ]
+  },
+  {
+   "term": "feed",
+   "forms": [
+    "feed",
+    "feeds"
+   ],
+   "meaning": "A package repository apk reads.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.packages.explain.feeds_intro",
+    "sewr.core.views.packages.update_lists_first",
+    "sewr.core.views.packages.no_package_lists_yet_they"
+   ]
+  },
+  {
+   "term": "field (IP set)",
+   "forms": [
+    "field"
+   ],
+   "meaning": "An IP set's match type (src_ip, dest_net ...).",
+   "note": "Not a form field.",
+   "ids": [
+    "sewr.core.firewall.give_the_field_s_it"
+   ]
+  },
+  {
+   "term": "fill",
+   "forms": [
+    "fill",
+    "Set",
+    "Kept as they were"
+   ],
+   "meaning": "A package button's reply that writes values into the form (unsaved, nothing staged until Save); the outcome lines say Set / Kept as they were.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.proto-actions.set",
+    "sewr.core.views.plugin-page.the_form_isn_t_loaded",
+    "sewr.core.views.panels.nothing_was_taken_from_it"
+   ]
+  },
+  {
+   "term": "finding",
+   "forms": [
+    "finding"
+   ],
+   "meaning": "One result Health reports.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.health-page.problem",
+    "sewr.core.views.health-page.warning",
+    "sewr.core.views.health-page.stage_fix"
+   ]
+  },
+  {
+   "term": "firmware check",
+   "forms": [
+    "firmware check"
+   ],
+   "meaning": "owut's daily check (sewr-app-owut) for a newer release of this board.",
+   "note": "",
+   "ids": [
+    "sewr.core.update-notices.firmware_check_words.title",
+    "sewr.core.update-notices.new_firmware_release_series",
+    "sewr.core.update-notices.a_newer_series_has_this"
+   ]
+  },
+  {
+   "term": "firmware upgrade",
+   "forms": [
+    "firmware upgrade",
+    "upgrade"
+   ],
+   "meaning": "The whole act of flashing a new image; may go to any version.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.firmware.firmware_words.flash",
+    "sewr.core.views.firmware.flash_an_image_that_failed",
+    "sewr.core.views.firmware.upgrading_title"
+   ]
+  },
+  {
+   "term": "fix",
+   "forms": [
+    "fix",
+    "Stage fix",
+    "No fix",
+    "withheld"
+   ],
+   "meaning": "Health's proposed change; \"Stage fix\" stages it.",
+   "note": "A fix is withheld when it isn't certainly safe now; the reason follows \"No fix:\".",
+   "ids": [
+    "sewr.core.views.health-page.problem",
+    "sewr.core.health-page.sewr_can_t_read_the",
+    "sewr.core.views.health-page.warning"
+   ]
+  },
+  {
+   "term": "flash",
+   "forms": [
+    "flash",
+    "flashing"
+   ],
+   "meaning": "Write a sysupgrade image to the router's flash memory.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.firmware.firmware_words.flash",
+    "sewr.core.views.firmware.flash_an_image_that_failed",
+    "sewr.core.views.firmware.upgrading_title"
+   ]
+  },
+  {
+   "term": "flow offloading",
+   "forms": [
+    "flow offloading"
+   ],
+   "meaning": "Routing established connections past the firewall (software or hardware).",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.software_flow_offloading",
+    "sewr.core.firewall.hardware_flow_offloading"
+   ]
+  },
+  {
+   "term": "force",
+   "forms": [
+    "force",
+    "Force"
+   ],
+   "meaning": "sysupgrade -F: flash an image that failed the router's checks.",
+   "note": "Keep the quoted word recognisable.",
+   "ids": [
+    "sewr.core.views.firmware.firmware_words.force",
+    "sewr.core.views.firmware.force_offer",
+    "sewr.core.views.firmware.allow_force"
+   ]
+  },
+  {
+   "term": "Force end",
+   "forms": [
+    "Force end"
+   ],
+   "meaning": "Process page button: SIGTERM, then KILL.",
+   "note": "Quoted labels in kill.critical must match the buttons.",
+   "ids": [
+    "sewr.core.built-in-defs.kill.critical",
+    "sewr.core.built-in-defs.kill.busy"
+   ]
+  },
+  {
+   "term": "force interval",
+   "forms": [
+    "force interval",
+    "force update"
+   ],
+   "meaning": "How often to send an update even when the addresses match, so the name doesn't expire.",
+   "note": "",
+   "ids": [
+    "ddns.check_every",
+    "ddns.force_update_every",
+    "ddns.keeps_host_names_at_dns_providers"
+   ]
+  },
+  {
+   "term": "Force kill",
+   "forms": [
+    "Force kill",
+    "kill"
+   ],
+   "meaning": "Process page button: KILL at once.",
+   "note": "Quoted labels must match the buttons.",
+   "ids": [
+    "sewr.core.built-in-defs.kill.critical",
+    "sewr.core.built-in-defs.kill.busy"
+   ]
+  },
+  {
+   "term": "forwarder",
+   "forms": [
+    "forwarder"
+   ],
+   "meaning": "An upstream DNS server dnsmasq asks.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.dns_forwarders",
+    "sewr.core.dhcp.rebind_protection",
+    "sewr.core.dhcp.local_domain"
+   ]
+  },
+  {
+   "term": "forwarding",
+   "forms": [
+    "forwarding",
+    "forwardings"
+   ],
+   "meaning": "A permission for traffic from one zone to another (config forwarding).",
+   "note": "Not a port forward.",
+   "ids": [
+    "sewr.core.firewall.forwardings",
+    "sewr.core.firewall.add_a_forwarding",
+    "sewr.core.firewall.the_forwarding_start"
+   ]
+  },
+  {
+   "term": "general settings",
+   "forms": [
+    "general settings"
+   ],
+   "meaning": "The firewall's defaults section.",
+   "note": "LuCI: General Settings.",
+   "ids": [
+    "sewr.core.firewall.general_settings",
+    "sewr.core.firewall.no_zones_fw4_applies_the"
+   ]
+  },
+  {
+   "term": "guard",
+   "forms": [
+    "guard"
+   ],
+   "meaning": "A condition (a kernel module, a package) a contribution needs before it shows.",
+   "note": "",
+   "ids": [
+    "sewr.core.ext.no_guard",
+    "sewr.core.ext.sewr_has_this_contribution_built",
+    "sewr.core.ext.makes_the_same_contribution_and"
+   ]
+  },
+  {
+   "term": "handler",
+   "forms": [
+    "handler"
+   ],
+   "meaning": "A Lua or ucode script uhttpd hands an address prefix to (LuCI is one).",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.lua_handlers",
+    "sewr.core.admin.luci_handler_removed"
+   ]
+  },
+  {
+   "term": "handshake",
+   "forms": [
+    "handshake"
+   ],
+   "meaning": "The last key exchange with a peer; says it is alive.",
+   "note": "",
+   "ids": [
+    "wireguard.endpoint_host",
+    "wireguard.recent_handshake",
+    "wireguard.persistent_keepalive"
+   ]
+  },
+  {
+   "term": "held script",
+   "forms": [
+    "held",
+    "the package's new script"
+   ],
+   "meaning": "A package's new init script version (-opkg / .apk-new) not yet in use.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.services.order_words.start",
+    "sewr.core.views.services.starts_at_boot_order",
+    "sewr.core.views.services.held_script"
+   ]
+  },
+  {
+   "term": "hint (IPv6 assignment)",
+   "forms": [
+    "hint"
+   ],
+   "meaning": "Which part of the prefix (subnet ID) an interface takes.",
+   "note": "Not the aside \"Hints\".",
+   "ids": [
+    "sewr.core.interfaces.ipv6_assignment_length"
+   ]
+  },
+  {
+   "term": "hints (aside)",
+   "forms": [
+    "Hints",
+    "hint"
+   ],
+   "meaning": "Aside kind: short pointers beside a field.",
+   "note": "Not the IPv6 \"hint\".",
+   "ids": [
+    "sewr.core.aside-settings.title",
+    "sewr.core.aside-settings.explanations",
+    "sewr.core.aside-settings.advice"
+   ]
+  },
+  {
+   "term": "host key",
+   "forms": [
+    "host key"
+   ],
+   "meaning": "An SSH server's own key, shown to clients.",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.paste_public_key",
+    "sewr.core.admin.ed25519_security_key",
+    "sewr.core.admin.host_key_files"
+   ]
+  },
+  {
+   "term": "HTTP authentication",
+   "forms": [
+    "HTTP authentication",
+    "authentication file"
+   ],
+   "meaning": "uhttpd's HTTP login: a file of /path:user:password lines.",
+   "note": "One line is an entry (see \"entry (list line)\").",
+   "ids": [
+    "sewr.core.views.admin.auth_title",
+    "sewr.core.views.admin.auth_words.adding",
+    "sewr.core.views.admin.auth_field_differs"
+   ]
+  },
+  {
+   "term": "hybrid",
+   "forms": [
+    "hybrid"
+   ],
+   "meaning": "odhcpd mode: relay if the master is up, else server.",
+   "note": "Choice label.",
+   "ids": [
+    "sewr.core.dhcp.server",
+    "sewr.core.dhcp.hybrid_relay_if_the_master",
+    "sewr.core.dhcp.hybrid_relay_if_an_upstream"
+   ]
+  },
+  {
+   "term": "idle latency",
+   "forms": [
+    "idle latency"
+   ],
+   "meaning": "Ping time with the line quiet.",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.idle_latency",
+    "speedtest-monitor.loaded_down",
+    "speedtest-monitor.other_use"
+   ]
+  },
+  {
+   "term": "image",
+   "forms": [
+    "image"
+   ],
+   "meaning": "A firmware file to flash.",
+   "note": "See factory / sysupgrade / initramfs image.",
+   "ids": [
+    "sewr.core.views.firmware.firmware_words.flash",
+    "sewr.core.views.firmware.flash_an_image_that_failed",
+    "sewr.core.views.firmware.upgrading_title"
+   ]
+  },
+  {
+   "term": "include",
+   "forms": [
+    "include",
+    "includes"
+   ],
+   "meaning": "A config include: an nftables file or script fw4 adds.",
+   "note": "The editor stages a new file and points the include at it; the check builds fw4's ruleset with it and has nft test it.",
+   "ids": [
+    "sewr.core.firewall.custom_rules",
+    "sewr.core.views.firewall-include.include_words.stage",
+    "sewr.core.firewall.add_an_include"
+   ]
+  },
+  {
+   "term": "initramfs image",
+   "forms": [
+    "initramfs image"
+   ],
+   "meaning": "An image that runs from RAM.",
+   "note": "\"initramfs\" stays.",
+   "ids": [
+    "sewr.core.firmware.this_looks_like_a_factory",
+    "sewr.core.firmware.this_looks_like_an_initramfs"
+   ]
+  },
+  {
+   "term": "instance (dnsmasq)",
+   "forms": [
+    "instance"
+   ],
+   "meaning": "One running dnsmasq (a dnsmasq section); servers, static leases and boot entries can name one.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.dnsmasq_instance",
+    "sewr.core.dhcp.every_instance",
+    "sewr.core.dhcp.explain.instances_help"
+   ]
+  },
+  {
+   "term": "interface",
+   "forms": [
+    "interface",
+    "interfaces"
+   ],
+   "meaning": "OpenWrt's logical network (lan, wan, wan6) in the network config.",
+   "note": "The Linux network device under it is a \"device\". LuCI uses the same word. A zone's \"networks\" are interfaces; vnStat's \"interfaces\" are devices (see \"monitored interface\"); a Wi-Fi network is not an interface.",
+   "ids": [
+    "sewr.core.admin.on_interface_only",
+    "sewr.core.admin.explain.listens_on_the_interface_s",
+    "sewr.core.system.not_a_device_name_e"
+   ]
+  },
+  {
+   "term": "IP set",
+   "forms": [
+    "IP set",
+    "IP sets"
+   ],
+   "meaning": "A named nft set of addresses, networks, MACs or ports.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.ip_sets",
+    "sewr.core.firewall.give_the_field_s_it",
+    "sewr.core.firewall.explain.what_each_entry_is_in"
+   ]
+  },
+  {
+   "term": "IPv6 assignment",
+   "forms": [
+    "IPv6 assignment",
+    "IPv6 assignment length",
+    "preference"
+   ],
+   "meaning": "netifd's ip6assign: the part an interface takes of the ULA prefix and each delegated prefix.",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.ipv6_assignment_length",
+    "sewr.core.interfaces.ipv6_ula_prefix",
+    "sewr.core.interfaces.local_the_ula_prefix"
+   ]
+  },
+  {
+   "term": "IPv6 token",
+   "forms": [
+    "IPv6 token"
+   ],
+   "meaning": "A static lease's hostid: the end of its DHCPv6 addresses, in hex.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.ipv6_token",
+    "sewr.core.dhcp.not_a_token",
+    "sewr.core.dhcp.token_too_large"
+   ]
+  },
+  {
+   "term": "job",
+   "forms": [
+    "job"
+   ],
+   "meaning": "A background run (apk/owut) tracked by sewr.",
+   "note": "Not a cron \"task\".",
+   "ids": [
+    "sewr.core.views.packages.can_t_read_the_last",
+    "sewr.core.views.packages.another_action_runs_on_the",
+    "sewr.core.views.packages.start_none"
+   ]
+  },
+  {
+   "term": "jump",
+   "forms": [
+    "jump"
+   ],
+   "meaning": "Go to another rule's priority.",
+   "note": "",
+   "ids": [
+    "sewr.core.routes.metric",
+    "sewr.core.routes.priority",
+    "sewr.core.routes.jump_to"
+   ]
+  },
+  {
+   "term": "keep settings",
+   "forms": [
+    "keep settings",
+    "Files kept"
+   ],
+   "meaning": "sysupgrade carries the current config over; \"Files kept\" = the extra paths in /etc/sysupgrade.conf.",
+   "note": "The label is quoted in other messages.",
+   "ids": [
+    "sewr.core.views.firmware.firmware_words.keep",
+    "sewr.core.views.firmware.firmware_words.config_file",
+    "sewr.core.views.backup.files_kept"
+   ]
+  },
+  {
+   "term": "keep the changes",
+   "forms": [
+    "keep the changes"
+   ],
+   "meaning": "Answer to an unconfirmed apply: confirm it.",
+   "note": "Pair with \"undo now\"; the two are button labels.",
+   "ids": [
+    "sewr.web.changes.keep_the_changes",
+    "sewr.tui.keys.keep_changes",
+    "sewr.web.changes.undo_now"
+   ]
+  },
+  {
+   "term": "lease",
+   "forms": [
+    "lease",
+    "leases"
+   ],
+   "meaning": "An address a DHCP server has handed a device for a time.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.lease_time",
+    "sewr.core.dhcp.leases",
+    "sewr.core.dhcp.lease_file_shared"
+   ]
+  },
+  {
+   "term": "lease time",
+   "forms": [
+    "lease time"
+   ],
+   "meaning": "How long a lease lasts (dnsmasq's leasetime).",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.lease_time",
+    "sewr.core.dhcp.leases",
+    "sewr.core.dhcp.lease_file_shared"
+   ]
+  },
+  {
+   "term": "link monitoring",
+   "forms": [
+    "link monitoring",
+    "monitor interval"
+   ],
+   "meaning": "How the bond decides a port's link is up: MII (link state) or ARP probes to targets, every interval.",
+   "note": "",
+   "ids": [
+    "bonding.link_monitoring",
+    "bonding.monitor_interval_ms",
+    "bonding.arp_targets"
+   ]
+  },
+  {
+   "term": "live state",
+   "forms": [
+    "live state",
+    "routes now"
+   ],
+   "meaning": "What netifd or the kernel has running now, as opposed to the saved settings (config).",
+   "note": "\"Not applied yet\" is the gap between the two.",
+   "ids": [
+    "sewr.core.views.interfaces.no_live_state",
+    "sewr.core.views.interfaces.live_state_not_shown",
+    "sewr.core.views.routing.live_routes_title"
+   ]
+  },
+  {
+   "term": "loaded latency",
+   "forms": [
+    "loaded latency",
+    "Loaded ↓",
+    "Loaded ↑"
+   ],
+   "meaning": "Ping time while downloading or uploading (bufferbloat).",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.idle_latency",
+    "speedtest-monitor.loaded_down",
+    "speedtest-monitor.other_use"
+   ]
+  },
+  {
+   "term": "local domain",
+   "forms": [
+    "local domain"
+   ],
+   "meaning": "The suffix added to DHCP clients' names.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.dns_forwarders",
+    "sewr.core.dhcp.rebind_protection",
+    "sewr.core.dhcp.local_domain"
+   ]
+  },
+  {
+   "term": "local path",
+   "forms": [
+    "local path",
+    "read in"
+   ],
+   "meaning": "A path on the machine running the terminal (not the router); reading a local file in replaces the text, unsaved.",
+   "note": "",
+   "ids": [
+    "sewr.tui.files.local_path",
+    "sewr.tui.plugin-page.read_it_in",
+    "sewr.tui.items.to_read_in_the_text"
+   ]
+  },
+  {
+   "term": "login",
+   "forms": [
+    "login",
+    "logins"
+   ],
+   "meaning": "An rpcd account (the sign-in for sewr, LuCI and ubus), apart from a system user.",
+   "note": "LuCI calls these users.",
+   "ids": [
+    "sewr.core.views.logins.explain.logins_note",
+    "sewr.core.views.logins.it_s_the_last_administrator",
+    "sewr.core.views.logins.login_help.explain.write"
+   ]
+  },
+  {
+   "term": "look",
+   "forms": [
+    "look",
+    "plain"
+   ],
+   "meaning": "An installed theme (sewr-theme-*); plain = none.",
+   "note": "",
+   "ids": [
+    "sewr.web.screens.settings.look",
+    "sewr.web.screens.settings.colour_scheme",
+    "sewr.web.screens.settings.plain_look"
+   ]
+  },
+  {
+   "term": "lookup host name",
+   "forms": [
+    "lookup host name"
+   ],
+   "meaning": "The name DDNS looks up to see the registered address.",
+   "note": "",
+   "ids": [
+    "ddns.services",
+    "ddns.provider",
+    "ddns.the_name_whose_registered_address_is"
+   ]
+  },
+  {
+   "term": "main DHCPv4 server",
+   "forms": [
+    "main DHCPv4 server",
+    "DHCPv4 service"
+   ],
+   "meaning": "odhcpd's maindhcp: odhcpd rather than dnsmasq hands out IPv4; each server's dhcpv4 option then says where.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.maindhcp",
+    "sewr.core.dhcp.dhcpv4_service",
+    "sewr.core.dhcp.maindhcp_on"
+   ]
+  },
+  {
+   "term": "mark",
+   "forms": [
+    "mark",
+    "firewall mark"
+   ],
+   "meaning": "A packet mark (fwmark), set or XORed, optionally /mask.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.more.mark",
+    "sewr.core.firewall.mark_to_set",
+    "sewr.core.firewall.give_a_mark_to_set"
+   ]
+  },
+  {
+   "term": "mark as seen",
+   "forms": [
+    "mark as seen",
+    "marked seen"
+   ],
+   "meaning": "Take the current router state as the new baseline for watching.",
+   "note": "",
+   "ids": [
+    "sewr.core.drift.drift_watching",
+    "sewr.core.drift.drift_outside",
+    "sewr.core.drift.mark_as_seen"
+   ]
+  },
+  {
+   "term": "masquerade",
+   "forms": [
+    "masquerade",
+    "masquerading"
+   ],
+   "meaning": "Rewrite the source to the outgoing interface's address.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.masquerade",
+    "sewr.core.firewall.masquerade_nat_what_leaves_through",
+    "sewr.core.firewall.nat_chain_while"
+   ]
+  },
+  {
+   "term": "match",
+   "forms": [
+    "match",
+    "class sections"
+   ],
+   "meaning": "A dnsmasq section that sets tags from a request.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.tags",
+    "sewr.core.dhcp.matches",
+    "sewr.core.dhcp.vendor_classes"
+   ]
+  },
+  {
+   "term": "metered connection",
+   "forms": [
+    "metered connection",
+    "metered"
+   ],
+   "meaning": "A connection paid for by volume.",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.idle_latency",
+    "speedtest-monitor.loaded_down",
+    "speedtest-monitor.other_use"
+   ]
+  },
+  {
+   "term": "method",
+   "forms": [
+    "method"
+   ],
+   "meaning": "Which tool a run uses (LibreSpeed or iperf3).",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.method",
+    "speedtest-monitor.scheduled_tests",
+    "speedtest-monitor.lowest_latency_from_the_server_lists"
+   ]
+  },
+  {
+   "term": "metric",
+   "forms": [
+    "metric"
+   ],
+   "meaning": "A route's cost; lowest used first.",
+   "note": "",
+   "ids": [
+    "sewr.core.routes.metric",
+    "sewr.core.routes.priority",
+    "sewr.core.routes.jump_to"
+   ]
+  },
+  {
+   "term": "mobility domain",
+   "forms": [
+    "mobility domain"
+   ],
+   "meaning": "The group of access points that fast roaming covers.",
+   "note": "",
+   "ids": [
+    "sewr.core.wireless.fast_roaming_802_11r",
+    "sewr.core.wireless.mobility_domain"
+   ]
+  },
+  {
+   "term": "monitored interface (vnStat)",
+   "forms": [
+    "monitored interface",
+    "history"
+   ],
+   "meaning": "vnStat's \"interface\" is a Linux network device (br-lan, eth1), not a sewr interface. History = vnStat's stored counts for one device.",
+   "note": "Translate with the device word if the language separates them.",
+   "ids": [
+    "vnstat2.monitored_interfaces",
+    "vnstat2.network_devices_br_lan_eth1_the",
+    "vnstat2.remove_history"
+   ]
+  },
+  {
+   "term": "NAT loopback",
+   "forms": [
+    "NAT loopback",
+    "reflection"
+   ],
+   "meaning": "Inside devices reaching a forward by the router's external address (fw4's reflection).",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.group_loopback",
+    "sewr.core.firewall.reflection_zones_field",
+    "sewr.core.firewall.more.reflection_src"
+   ]
+  },
+  {
+   "term": "NAT rule",
+   "forms": [
+    "NAT rule"
+   ],
+   "meaning": "A config nat section: source address rewriting.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.nat_rules",
+    "sewr.core.firewall.unnamed_nat_rule"
+   ]
+  },
+  {
+   "term": "NDP proxy",
+   "forms": [
+    "NDP proxy",
+    "proxy slave"
+   ],
+   "meaning": "odhcpd relaying neighbour discovery for a /64.",
+   "note": "\"slave\" is odhcpd's own word (ndproxy_slave).",
+   "ids": [
+    "sewr.core.dhcp.ndp_proxy",
+    "sewr.core.dhcp.external_ndp_proxy_slave"
+   ]
+  },
+  {
+   "term": "neighbour",
+   "forms": [
+    "neighbour",
+    "neighbour table"
+   ],
+   "meaning": "A device the router talked to directly (ARP for IPv4, NDP for IPv6), with its NUD state.",
+   "note": "State words (reachable, stale, delay, probe, failed, incomplete, permanent) are the kernel's.",
+   "ids": [
+    "sewr.core.views.routing.explain.the_devices_the_router_has",
+    "sewr.core.views.routing.neighbour_state_words",
+    "sewr.core.views.routing.not_shown_the_neighbour_table"
+   ]
+  },
+  {
+   "term": "networks (of a zone)",
+   "forms": [
+    "networks"
+   ],
+   "meaning": "A zone's interfaces from the network config (lan, wan).",
+   "note": "Its \"devices\" are kernel devices (eth1, wg0, tun0).",
+   "ids": [
+    "sewr.core.firewall.zone_networks",
+    "sewr.core.firewall.explain.the_interfaces_whose_traffic_is",
+    "sewr.core.firewall.explain.zone_devices_help"
+   ]
+  },
+  {
+   "term": "notice",
+   "forms": [
+    "notice",
+    "notices"
+   ],
+   "meaning": "sewr's message in the notices area.",
+   "note": "",
+   "ids": [
+    "sewr.core.router-notices.notice_dismissed_finished_package_action",
+    "sewr.core.router-notices.turned_off_never_shown",
+    "sewr.core.router-notices.seen"
+   ]
+  },
+  {
+   "term": "on-link",
+   "forms": [
+    "on-link",
+    "on the link"
+   ],
+   "meaning": "A target or gateway reached directly on the interface's link, without a router between.",
+   "note": "",
+   "ids": [
+    "sewr.core.routes.the_link",
+    "sewr.core.routes.gateway_on_the_link",
+    "sewr.core.routes.not_in_a_subnet_on"
+   ]
+  },
+  {
+   "term": "other use",
+   "forms": [
+    "other use"
+   ],
+   "meaning": "Bytes the WAN carried during a run besides the test.",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.idle_latency",
+    "speedtest-monitor.loaded_down",
+    "speedtest-monitor.other_use"
+   ]
+  },
+  {
+   "term": "outside tool",
+   "forms": [
+    "outside tool",
+    "outside rollback"
+   ],
+   "meaning": "Another program on the router (LuCI, a script) with an apply and rollback of its own pending, which sewr can't confirm or undo and which blocks sewr's Apply.",
+   "note": "",
+   "ids": [
+    "sewr.core.external.blocked",
+    "sewr.core.changes.external",
+    "sewr.core.drift.external_pending"
+   ]
+  },
+  {
+   "term": "own server",
+   "forms": [
+    "own server"
+   ],
+   "meaning": "A test server the user names.",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.method",
+    "speedtest-monitor.scheduled_tests",
+    "speedtest-monitor.lowest_latency_from_the_server_lists"
+   ]
+  },
+  {
+   "term": "package lists",
+   "forms": [
+    "package lists"
+   ],
+   "meaning": "A feed's downloaded indexes (kept in RAM).",
+   "note": "",
+   "ids": [
+    "sewr.core.views.packages.explain.feeds_intro",
+    "sewr.core.views.packages.update_lists_first",
+    "sewr.core.views.packages.no_package_lists_yet_they"
+   ]
+  },
+  {
+   "term": "page (package)",
+   "forms": [
+    "page"
+   ],
+   "meaning": "A page in the menu added by a definition.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.ext-list.an_addition_isn_t_shown",
+    "sewr.core.views.ext-list.from_usr_share_sewr_ext",
+    "sewr.core.views.ext-list.no_definitions_unsafe"
+   ]
+  },
+  {
+   "term": "peer (veth)",
+   "forms": [
+    "peer"
+   ],
+   "meaning": "The second device of a virtual Ethernet pair.",
+   "note": "Do not use the WireGuard word.",
+   "ids": [
+    "veth.peer_device_name",
+    "sewr.core.interfaces.another_device_has_the_peer"
+   ]
+  },
+  {
+   "term": "peer (WireGuard)",
+   "forms": [
+    "peer",
+    "peers"
+   ],
+   "meaning": "Another end of a WireGuard tunnel (a wireguard_<if> section with its key and allowed IPs).",
+   "note": "Two words in most languages: do not use the veth word.",
+   "ids": [
+    "wireguard.peers",
+    "wireguard.the_other_ends_of_the_tunnel"
+   ]
+  },
+  {
+   "term": "persistent keepalive",
+   "forms": [
+    "persistent keepalive",
+    "keepalive"
+   ],
+   "meaning": "A packet sent every N s to hold a NAT open.",
+   "note": "",
+   "ids": [
+    "wireguard.endpoint_host",
+    "wireguard.recent_handshake",
+    "wireguard.persistent_keepalive"
+   ]
+  },
+  {
+   "term": "policy (bond)",
+   "forms": [
+    "policy"
+   ],
+   "meaning": "How a bond spreads traffic over its ports.",
+   "note": "",
+   "ids": [
+    "bonding.policy"
+   ]
+  },
+  {
+   "term": "policy (firewall)",
+   "forms": [
+    "policy",
+    "Policy"
+   ],
+   "meaning": "What a zone does with incoming, outgoing and forwarded traffic: Accept, Reject or Drop.",
+   "note": "Also lowercase in summaries.",
+   "ids": [
+    "sewr.core.firewall.accept",
+    "sewr.core.firewall.as_the_defaults",
+    "sewr.core.firewall.zone_policies"
+   ]
+  },
+  {
+   "term": "policy (pbr)",
+   "forms": [
+    "policy",
+    "policies"
+   ],
+   "meaning": "A pbr routing rule sending matched traffic through an uplink, matched in order.",
+   "note": "Three different words may be needed for pbr, bond and firewall policy.",
+   "ids": [
+    "pbr.policies",
+    "pbr.sends_chosen_traffic_through_a_chosen"
+   ]
+  },
+  {
+   "term": "port (bridge, switch)",
+   "forms": [
+    "port",
+    "ports"
+   ],
+   "meaning": "A device in a bridge or an Ethernet/switch port.",
+   "note": "Not a TCP/UDP port (routes and firewall use that sense too).",
+   "ids": [
+    "sewr.core.interfaces.a_port_of",
+    "sewr.core.interfaces.port_settings",
+    "sewr.core.interfaces.is_already_in"
+   ]
+  },
+  {
+   "term": "port forward",
+   "forms": [
+    "port forward",
+    "port forwards"
+   ],
+   "meaning": "A redirect (DNAT): connections to the router's port passed to an inside device.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.port_forwards",
+    "sewr.core.firewall.unnamed_forward",
+    "sewr.core.firewall.a_port_forward_comes_in"
+   ]
+  },
+  {
+   "term": "port settings",
+   "forms": [
+    "port settings"
+   ],
+   "meaning": "A typeless device section for one port.",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.a_port_of",
+    "sewr.core.interfaces.port_settings",
+    "sewr.core.interfaces.is_already_in"
+   ]
+  },
+  {
+   "term": "preferred lifetime",
+   "forms": [
+    "preferred",
+    "preferred lifetime"
+   ],
+   "meaning": "The shorter of the two IPv6 address lifetimes (RFC 4862): after it, the address isn't used for new connections.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.prefix_preferred_lifetime_at_most",
+    "sewr.core.dhcp.longer_than_the_valid_lifetime"
+   ]
+  },
+  {
+   "term": "prefix class",
+   "forms": [
+    "prefix class",
+    "class"
+   ],
+   "meaning": "Names where a prefix came from.",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.ipv6_assignment_length",
+    "sewr.core.interfaces.ipv6_ula_prefix",
+    "sewr.core.interfaces.local_the_ula_prefix"
+   ]
+  },
+  {
+   "term": "prefix delegation",
+   "forms": [
+    "prefix delegation",
+    "delegated prefix"
+   ],
+   "meaning": "Handing a part of the IPv6 prefix to a downstream router by DHCPv6-PD.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.delegate_prefixes_to_routers_behind",
+    "sewr.core.dhcp.smallest_delegated_prefix_length",
+    "sewr.core.dhcp.needs_the_dhcpv6_server_with"
+   ]
+  },
+  {
+   "term": "preset",
+   "forms": [
+    "preset"
+   ],
+   "meaning": "A choice that fills the five schedule fields.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.cron.cron_words.new_task",
+    "sewr.core.views.cron.task_switched_off",
+    "sewr.core.views.cron.cron_words.preset"
+   ]
+  },
+  {
+   "term": "preshared key",
+   "forms": [
+    "preshared key"
+   ],
+   "meaning": "WireGuard's optional third, symmetric key both ends hold.",
+   "note": "",
+   "ids": [
+    "wireguard.private_key",
+    "wireguard.preshared_key",
+    "wireguard.this_ends_key_generate_has_the"
+   ]
+  },
+  {
+   "term": "primary device",
+   "forms": [
+    "primary device"
+   ],
+   "meaning": "The bond port preferred as the active one.",
+   "note": "",
+   "ids": [
+    "bonding.bond",
+    "bonding.primary_device",
+    "bonding.mac_address_on_failover"
+   ]
+  },
+  {
+   "term": "primary VLAN",
+   "forms": [
+    "primary VLAN",
+    "PVID"
+   ],
+   "meaning": "Where a port's untagged frames go (one per port).",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.untagged_its_primary_vlan",
+    "sewr.core.interfaces.vlan_filtering",
+    "sewr.core.interfaces.s_primary_vlan_is_already"
+   ]
+  },
+  {
+   "term": "priority (rule)",
+   "forms": [
+    "priority"
+   ],
+   "meaning": "A rule's place; lowest first.",
+   "note": "",
+   "ids": [
+    "sewr.core.routes.metric",
+    "sewr.core.routes.priority",
+    "sewr.core.routes.jump_to"
+   ]
+  },
+  {
+   "term": "problem",
+   "forms": [
+    "problem"
+   ],
+   "meaning": "Health's worse severity.",
+   "note": "A fix is staged like any change and applied from the bar.",
+   "ids": [
+    "sewr.core.views.health-page.problem",
+    "sewr.core.views.health-page.warning",
+    "sewr.core.views.health-page.stage_fix"
+   ]
+  },
+  {
+   "term": "provider",
+   "forms": [
+    "provider"
+   ],
+   "meaning": "The DDNS provider that holds the name.",
+   "note": "",
+   "ids": [
+    "ddns.services",
+    "ddns.provider",
+    "ddns.the_name_whose_registered_address_is"
+   ]
+  },
+  {
+   "term": "public key, private key",
+   "forms": [
+    "public key",
+    "private key"
+   ],
+   "meaning": "The two halves of an SSH key pair (and a WireGuard Curve25519 pair, one per end).",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.paste_public_key",
+    "sewr.core.admin.ed25519_security_key",
+    "sewr.core.admin.host_key_files"
+   ]
+  },
+  {
+   "term": "querier",
+   "forms": [
+    "querier"
+   ],
+   "meaning": "The one asking which multicast groups have members.",
+   "note": "",
+   "ids": [
+    "sewr.core.device-options.igmp_snooping",
+    "sewr.core.device-options.multicast_querier"
+   ]
+  },
+  {
+   "term": "radio",
+   "forms": [
+    "radio",
+    "radios"
+   ],
+   "meaning": "A wifi-device: the Wi-Fi hardware.",
+   "note": "",
+   "ids": [
+    "sewr.core.wireless.radios",
+    "sewr.core.wireless.wifi_networks",
+    "sewr.core.wireless.client_joins_another_network"
+   ]
+  },
+  {
+   "term": "rate limit",
+   "forms": [
+    "rate limit"
+   ],
+   "meaning": "Packets per time unit.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.rate_limit",
+    "sewr.core.firewall.rate_limit_burst",
+    "sewr.core.firewall.give_a_rate_limit_for"
+   ]
+  },
+  {
+   "term": "raw flash",
+   "forms": [
+    "raw flash",
+    "partition (mtd)",
+    "partition"
+   ],
+   "meaning": "A flash partition /proc/mtd lists, downloaded whole (LuCI's \"Save mtdblock contents\"); read only.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.backup-flash.title",
+    "sewr.core.views.backup-flash.leave",
+    "sewr.core.views.backup-flash.download_partition"
+   ]
+  },
+  {
+   "term": "rebind protection",
+   "forms": [
+    "rebind protection"
+   ],
+   "meaning": "Dropping upstream DNS answers with private addresses.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.dns_forwarders",
+    "sewr.core.dhcp.rebind_protection",
+    "sewr.core.dhcp.local_domain"
+   ]
+  },
+  {
+   "term": "registered address",
+   "forms": [
+    "registered address"
+   ],
+   "meaning": "What DNS has now for the lookup host name.",
+   "note": "",
+   "ids": [
+    "ddns.services",
+    "ddns.provider",
+    "ddns.the_name_whose_registered_address_is"
+   ]
+  },
+  {
+   "term": "Reject",
+   "forms": [
+    "Reject",
+    "reject"
+   ],
+   "meaning": "Zone policy target: refuse and tell the sender.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.accept",
+    "sewr.core.firewall.as_the_defaults",
+    "sewr.core.firewall.zone_policies"
+   ]
+  },
+  {
+   "term": "relay (DHCP)",
+   "forms": [
+    "relay"
+   ],
+   "meaning": "A dnsmasq relay section forwarding DHCP requests to another server.",
+   "note": "Keep apart from odhcpd's relay mode.",
+   "ids": [
+    "sewr.core.dhcp.dhcp_relays"
+   ]
+  },
+  {
+   "term": "relay (odhcpd mode)",
+   "forms": [
+    "relay"
+   ],
+   "meaning": "odhcpd mode: RA, DHCPv6 and NDP passed on from the designated master.",
+   "note": "Choice label; keep apart from DHCP relay.",
+   "ids": [
+    "sewr.core.dhcp.relay_from_the_designated_master",
+    "sewr.core.dhcp.relaying_needs_a_designated_master",
+    "sewr.core.dhcp.hybrid_relay_if_the_master"
+   ]
+  },
+  {
+   "term": "release notes",
+   "forms": [
+    "release notes"
+   ],
+   "meaning": "OpenWrt's notes for a release.",
+   "note": "",
+   "ids": [
+    "sewr.core.update-notices.firmware_check_words.title",
+    "sewr.core.update-notices.new_firmware_release_series",
+    "sewr.core.update-notices.a_newer_series_has_this"
+   ]
+  },
+  {
+   "term": "release series",
+   "forms": [
+    "release series",
+    "series"
+   ],
+   "meaning": "A release line (24.10, 25.12).",
+   "note": "Moving between series is a bigger step than within one.",
+   "ids": [
+    "sewr.core.update-notices.firmware_check_words.title",
+    "sewr.core.update-notices.new_firmware_release_series",
+    "sewr.core.update-notices.a_newer_series_has_this"
+   ]
+  },
+  {
+   "term": "reload",
+   "forms": [
+    "reload"
+   ],
+   "meaning": "procd init action: re-read settings as saved.",
+   "note": "Keep the five init actions distinct.",
+   "ids": [
+    "sewr.core.services.reloads_its_settings_as_saved",
+    "sewr.core.services.restarting_the_network_takes_every",
+    "sewr.core.services.won_t_start_when_the"
+   ]
+  },
+  {
+   "term": "resolver set",
+   "forms": [
+    "resolver set"
+   ],
+   "meaning": "The dnsmasq or AdGuard Home nft/ip set pbr fills with a domain's resolved addresses, so a policy can match a domain.",
+   "note": "",
+   "ids": [
+    "pbr.resolver_set_support",
+    "pbr.lets_policies_match_domain_names_only",
+    "pbr.addresses_networks_or_domain_names_domains"
+   ]
+  },
+  {
+   "term": "restart",
+   "forms": [
+    "restart"
+   ],
+   "meaning": "procd init action: stop and start.",
+   "note": "",
+   "ids": [
+    "sewr.core.services.reloads_its_settings_as_saved",
+    "sewr.core.services.restarting_the_network_takes_every",
+    "sewr.core.services.won_t_start_when_the"
+   ]
+  },
+  {
+   "term": "restore",
+   "forms": [
+    "restore",
+    "restoring"
+   ],
+   "meaning": "Write a backup's files over the router's and restart.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.backup.restore_a_backup",
+    "sewr.core.views.backup.explain.restore_intro",
+    "sewr.core.views.backup.restore_and_restart_the_router"
+   ]
+  },
+  {
+   "term": "revert",
+   "forms": [
+    "revert",
+    "Revert"
+   ],
+   "meaning": "Drop a staged change from the session; the router is untouched.",
+   "note": "Different from undo, which rolls back an apply.",
+   "ids": [
+    "sewr.tui.changes.unapplied_change_they_re_dropped",
+    "sewr.tui.shell.signing_out_drops_unapplied",
+    "sewr.tui.shell.restaging"
+   ]
+  },
+  {
+   "term": "rollback",
+   "forms": [
+    "rollback",
+    "rolled back",
+    "roll back"
+   ],
+   "meaning": "The router putting the old config back when an apply isn't confirmed in time.",
+   "note": "Only the router's timed rollback; not a user's undo.",
+   "ids": [
+    "sewr.core.admin.ubus_cut_off_rolled_back",
+    "sewr.core.admin.listen_dropped_client",
+    "sewr.core.admin.a_certificate_and_its_key"
+   ]
+  },
+  {
+   "term": "root size",
+   "forms": [
+    "root size"
+   ],
+   "meaning": "owut -S: the size in MB of the root filesystem partition of an x86/EFI-style image; changing it rewrites the partition table.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.firmware-owut.option_rootfs",
+    "sewr.core.views.firmware-owut.rootfs_note",
+    "sewr.core.views.firmware-owut.rootfs_no"
+   ]
+  },
+  {
+   "term": "router advertisement",
+   "forms": [
+    "router advertisement",
+    "RA"
+   ],
+   "meaning": "The IPv6 messages that tell devices the router and prefix; odhcpd sends them.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.ipv6_router_advertisements",
+    "sewr.core.dhcp.group_ra",
+    "sewr.core.dhcp.devices_learn_of_the_dhcpv6"
+   ]
+  },
+  {
+   "term": "routing table",
+   "forms": [
+    "routing table",
+    "routing tables"
+   ],
+   "meaning": "One of the kernel's route tables.",
+   "note": "main and local are kernel table names (keep).",
+   "ids": [
+    "sewr.core.views.routing.explain.which_table_a_packet_looks",
+    "sewr.core.views.routing.ipv4_s_tables_besides_main",
+    "sewr.core.views.routing.rule"
+   ]
+  },
+  {
+   "term": "rule (firewall)",
+   "forms": [
+    "rule",
+    "rules",
+    "traffic rule"
+   ],
+   "meaning": "A config rule: an exception to the zone policies, first match decides (also an nftables rule in custom rules).",
+   "note": "Not policy-routing rule.",
+   "ids": [
+    "sewr.core.firewall.traffic_rules",
+    "sewr.core.firewall.explain.exceptions_to_the_zones_policies"
+   ]
+  },
+  {
+   "term": "rule (policy routing)",
+   "forms": [
+    "rule",
+    "rules"
+   ],
+   "meaning": "A routing rule picking the table a packet looks up, by priority.",
+   "note": "Not a firewall rule.",
+   "ids": [
+    "sewr.core.views.routing.explain.which_table_a_packet_looks",
+    "sewr.core.views.routing.ipv4_s_tables_besides_main",
+    "sewr.core.views.routing.rule"
+   ]
+  },
+  {
+   "term": "ruleset",
+   "forms": [
+    "ruleset"
+   ],
+   "meaning": "The whole set of nftables rules.",
+   "note": "",
+   "ids": [
+    "sewr.core.firewall.no_such_chain",
+    "sewr.core.firewall.position_table_prepend"
+   ]
+  },
+  {
+   "term": "run (speed test)",
+   "forms": [
+    "run",
+    "runs"
+   ],
+   "meaning": "One speed test (LibreSpeed or iperf3).",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.method",
+    "speedtest-monitor.scheduled_tests",
+    "speedtest-monitor.lowest_latency_from_the_server_lists"
+   ]
+  },
+  {
+   "term": "schedule",
+   "forms": [
+    "schedule"
+   ],
+   "meaning": "The five cron fields of a task.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.cron.cron_words.new_task",
+    "sewr.core.views.cron.task_switched_off",
+    "sewr.core.views.cron.cron_words.preset"
+   ]
+  },
+  {
+   "term": "scheduled test",
+   "forms": [
+    "scheduled test"
+   ],
+   "meaning": "A speed test run on a schedule.",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.method",
+    "speedtest-monitor.scheduled_tests",
+    "speedtest-monitor.lowest_latency_from_the_server_lists"
+   ]
+  },
+  {
+   "term": "security key",
+   "forms": [
+    "security key"
+   ],
+   "meaning": "A FIDO hardware key (the sk- key types).",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.paste_public_key",
+    "sewr.core.admin.ed25519_security_key",
+    "sewr.core.admin.host_key_files"
+   ]
+  },
+  {
+   "term": "seen (notice)",
+   "forms": [
+    "Seen"
+   ],
+   "meaning": "A router notice marked as read.",
+   "note": "",
+   "ids": [
+    "sewr.core.router-notices.seen"
+   ]
+  },
+  {
+   "term": "server (odhcpd mode)",
+   "forms": [
+    "server"
+   ],
+   "meaning": "odhcpd mode: this router hands out RA, DHCPv6 and NDP itself.",
+   "note": "Choice label.",
+   "ids": [
+    "sewr.core.dhcp.server"
+   ]
+  },
+  {
+   "term": "server list",
+   "forms": [
+    "server list"
+   ],
+   "meaning": "A downloaded JSON list of public test servers.",
+   "note": "",
+   "ids": [
+    "speedtest-monitor.method",
+    "speedtest-monitor.scheduled_tests",
+    "speedtest-monitor.lowest_latency_from_the_server_lists"
+   ]
+  },
+  {
+   "term": "service (DDNS)",
+   "forms": [
+    "service"
+   ],
+   "meaning": "One ddns-scripts section updating one name at one provider.",
+   "note": "Not a procd service.",
+   "ids": [
+    "ddns.services",
+    "ddns.provider",
+    "ddns.the_name_whose_registered_address_is"
+   ]
+  },
+  {
+   "term": "session",
+   "forms": [
+    "session",
+    "sessions"
+   ],
+   "meaning": "Another signed-in client (a browser or a terminal) on the router.",
+   "note": "Not a time span. LuCI's \"session\" means the login's lifetime.",
+   "ids": [
+    "sewr.web.changes.changes_applied_from_another_session",
+    "sewr.tui.changes.changes_applied_from_another_session",
+    "sewr.web.changes.keep_changes_from_another_session"
+   ]
+  },
+  {
+   "term": "settings backup",
+   "forms": [
+    "settings backup",
+    "backup"
+   ],
+   "meaning": "A .tar.gz of the router's settings and files; also what can be flashed with an image (-f) instead of keeping settings.",
+   "note": "Decided 2026-12-07: \"settings backup\", not \"configuration backup\".",
+   "ids": [
+    "sewr.core.backup.too_big_for_a_configuration",
+    "sewr.core.firmware.this_looks_like_a_configuration",
+    "sewr.core.firmware.config_too_big"
+   ]
+  },
+  {
+   "term": "sign in",
+   "forms": [
+    "sign in",
+    "signed in",
+    "log in"
+   ],
+   "meaning": "Authenticate to sewr, HTTP authentication or SSH.",
+   "note": "One word for all of them.",
+   "ids": [
+    "sewr.core.admin.allow_signing_in_with_a",
+    "sewr.core.admin.no_ubusauth"
+   ]
+  },
+  {
+   "term": "simulate",
+   "forms": [
+    "simulate",
+    "simulation"
+   ],
+   "meaning": "An apk run (--simulate) that changes nothing and says what it would do.",
+   "note": "The option name --simulate stays.",
+   "ids": [
+    "sewr.core.views.packages.option_words.simulate",
+    "sewr.core.packages.job_title",
+    "sewr.core.packages.stopped_it_was_only_a"
+   ]
+  },
+  {
+   "term": "snooping",
+   "forms": [
+    "snooping"
+   ],
+   "meaning": "IGMP/MLD snooping: a bridge sending multicast only to member ports.",
+   "note": "",
+   "ids": [
+    "sewr.core.device-options.igmp_snooping",
+    "sewr.core.device-options.multicast_querier"
+   ]
+  },
+  {
+   "term": "source",
+   "forms": [
+    "source",
+    "sources"
+   ],
+   "meaning": "Part of a page definition that reads data.",
+   "note": "Keep one word throughout the definition errors.",
+   "ids": [
+    "sewr.core.plugin-page.a_source_takes_no_upload",
+    "sewr.core.plugin-page.button_takes_the_upload_s",
+    "sewr.core.section-slot.unknown_catalogue_entry"
+   ]
+  },
+  {
+   "term": "source routing",
+   "forms": [
+    "source routing"
+   ],
+   "meaning": "Routes used only for packets from given addresses/prefixes (ip4table/ip6table, sourcefilter).",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.group_source_routing",
+    "sewr.core.interfaces.explain.sourcefilter_help"
+   ]
+  },
+  {
+   "term": "stage",
+   "forms": [
+    "stage",
+    "staged",
+    "stages",
+    "restage",
+    "staged again",
+    "isn't staged",
+    "Would stage"
+   ],
+   "meaning": "Put a change into the router's pending changes, to apply later from the bar.",
+   "note": "\"isn't staged\" means it takes effect at once, with no apply and no rollback. \"Staged again\" = unapplied changes a lost session had, staged once more in the new session.",
+   "ids": [
+    "sewr.core.views.admin.root_password_at_once",
+    "sewr.core.views.admin.auth_words.save",
+    "sewr.core.views.history.its_reverse_is_staged_in"
+   ]
+  },
+  {
+   "term": "start order",
+   "forms": [
+    "start order",
+    "stop order"
+   ],
+   "meaning": "An init script's START= / STOP= numbers, lowest first.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.services.order_words.start",
+    "sewr.core.views.services.starts_at_boot_order",
+    "sewr.core.views.services.held_script"
+   ]
+  },
+  {
+   "term": "start script",
+   "forms": [
+    "start script"
+   ],
+   "meaning": "dnsmasq's OpenWrt init script that turns uci into dnsmasq options.",
+   "note": "What it drops or splits is meant.",
+   "ids": [
+    "sewr.core.dhcp.option_no_spaces",
+    "sewr.core.dhcp.boot_needs_name",
+    "sewr.core.dhcp.tftp_needs_root"
+   ]
+  },
+  {
+   "term": "static lease",
+   "forms": [
+    "static lease"
+   ],
+   "meaning": "A dhcp host section: a fixed address and/or name for a host known by MAC, DUID or the name it asks for; also gives an IPv6 token.",
+   "note": "Not a lease that is active.",
+   "ids": [
+    "sewr.core.dhcp.static_leases",
+    "sewr.core.dhcp.already_has_a_static_lease",
+    "sewr.core.dhcp.name_on_another_lease"
+   ]
+  },
+  {
+   "term": "stock",
+   "forms": [
+    "stock"
+   ],
+   "meaning": "What OpenWrt's shipped config sets, as opposed to a default the daemon uses when unset.",
+   "note": "odhcpd has no default.",
+   "ids": [
+    "sewr.core.dhcp.stock_value"
+   ]
+  },
+  {
+   "term": "stop",
+   "forms": [
+    "stop"
+   ],
+   "meaning": "procd init action: stop running.",
+   "note": "",
+   "ids": [
+    "sewr.core.services.reloads_its_settings_as_saved",
+    "sewr.core.services.restarting_the_network_takes_every",
+    "sewr.core.services.won_t_start_when_the"
+   ]
+  },
+  {
+   "term": "strict enforcement",
+   "forms": [
+    "strict enforcement"
+   ],
+   "meaning": "Drop a policy's traffic while its uplink is down, rather than use the default route.",
+   "note": "",
+   "ids": [
+    "pbr.uplinks",
+    "pbr.the_uplink_this_traffic_goes_through",
+    "pbr.strict_enforcement"
+   ]
+  },
+  {
+   "term": "system account",
+   "forms": [
+    "system account",
+    "system user"
+   ],
+   "meaning": "An /etc/passwd user a daemon runs as (uid below 1000); it has no password on purpose.",
+   "note": "Not a login.",
+   "ids": [
+    "sewr.core.admin.user_is_a_system_account",
+    "sewr.core.admin.auth_system_user_no_password"
+   ]
+  },
+  {
+   "term": "system packages",
+   "forms": [
+    "system packages"
+   ],
+   "meaning": "The base system's own packages (upgraded one at a time, risky).",
+   "note": "",
+   "ids": [
+    "sewr.core.views.packages.explain.upgrades_note",
+    "sewr.core.views.packages.comes_from_openwrt_s_application",
+    "sewr.core.views.packages.is_part_of_the_system"
+   ]
+  },
+  {
+   "term": "sysupgrade image",
+   "forms": [
+    "sysupgrade image"
+   ],
+   "meaning": "The image an upgrade flashes.",
+   "note": "\"sysupgrade\" is quoted as the image's name and stays.",
+   "ids": [
+    "sewr.core.firmware.this_looks_like_a_factory",
+    "sewr.core.firmware.this_looks_like_an_initramfs"
+   ]
+  },
+  {
+   "term": "sysupgrade server",
+   "forms": [
+    "sysupgrade server"
+   ],
+   "meaning": "OpenWrt's ASU service that builds a custom image with the installed packages (what owut asks).",
+   "note": "",
+   "ids": [
+    "sewr.core.views.firmware-owut.explain.owut_intro_built",
+    "sewr.core.views.firmware-owut.rootfs_max",
+    "sewr.core.views.firmware-owut.explain.rootfs_help"
+   ]
+  },
+  {
+   "term": "tab (browser)",
+   "forms": [
+    "tab",
+    "this tab may edit settings",
+    "Edit here"
+   ],
+   "meaning": "The one browser tab that holds sewr's edit lock; other tabs show settings read-only.",
+   "note": "Not a page tab (the terminal's t/T keys, a definition's Tab): keep the two apart.",
+   "ids": [
+    "sewr.web.changes.applied_elsewhere",
+    "sewr.web.settings.settings_are_being_edited_in",
+    "sewr.web.screens.dhcp.making_once_editable"
+   ]
+  },
+  {
+   "term": "table (nftables)",
+   "forms": [
+    "table"
+   ],
+   "meaning": "nftables structure (fw4's table inet fw4).",
+   "note": "Not a routing table.",
+   "ids": [
+    "sewr.core.firewall.no_such_chain",
+    "sewr.core.firewall.position_table_prepend"
+   ]
+  },
+  {
+   "term": "tag",
+   "forms": [
+    "tag",
+    "tags"
+   ],
+   "meaning": "dnsmasq label (set:/tag:) set on a request that selects DHCP options.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.tags",
+    "sewr.core.dhcp.matches",
+    "sewr.core.dhcp.vendor_classes"
+   ]
+  },
+  {
+   "term": "tagged",
+   "forms": [
+    "tagged"
+   ],
+   "meaning": "A port whose frames carry the VLAN tag.",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.untagged_its_primary_vlan",
+    "sewr.core.interfaces.vlan_filtering",
+    "sewr.core.interfaces.s_primary_vlan_is_already"
+   ]
+  },
+  {
+   "term": "task",
+   "forms": [
+    "task",
+    "tasks"
+   ],
+   "meaning": "One crontab line cron runs on its schedule (switched off = commented out).",
+   "note": "Not a \"job\" (apk/owut runs) nor a \"service\".",
+   "ids": [
+    "sewr.core.views.cron.cron_words.new_task",
+    "sewr.core.views.cron.task_switched_off",
+    "sewr.core.views.cron.cron_words.preset"
+   ]
+  },
+  {
+   "term": "the bar",
+   "forms": [
+    "the bar",
+    "changes bar"
+   ],
+   "meaning": "sewr's changes bar: lists what is staged and applies it.",
+   "note": "A UI element, not a punctuation or drinking word.",
+   "ids": [
+    "sewr.core.views.history.its_reverse_is_staged_in",
+    "sewr.core.views.history.part_of_it_may_still",
+    "sewr.core.views.history.explain.undo_help"
+   ]
+  },
+  {
+   "term": "the router's API",
+   "forms": [
+    "the router's API"
+   ],
+   "meaning": "ubus over JSON-RPC at /ubus through uhttpd; what sewr and LuCI talk to.",
+   "note": "",
+   "ids": [
+    "sewr.core.admin.ubus_prefix",
+    "sewr.core.admin.explain.ubus_prefix_help",
+    "sewr.core.admin.ubus_cors_on"
+   ]
+  },
+  {
+   "term": "this page's buttons",
+   "forms": [
+    "this page's buttons"
+   ],
+   "meaning": "The buttons a package's addition puts on a page (the terminal's B list).",
+   "note": "",
+   "ids": [
+    "sewr.tui.keys.hint.this_page_s_buttons",
+    "sewr.tui.page-buttons.count"
+   ]
+  },
+  {
+   "term": "trigger",
+   "forms": [
+    "trigger"
+   ],
+   "meaning": "The kernel LED trigger: what drives an LED.",
+   "note": "",
+   "ids": [
+    "sewr.core.system.trigger",
+    "sewr.core.system.trigger_sewr_doesnt_have"
+   ]
+  },
+  {
+   "term": "tunnel address",
+   "forms": [
+    "tunnel address"
+   ],
+   "meaning": "An end's own address inside the tunnel.",
+   "note": "",
+   "ids": [
+    "wireguard.allowed_ips",
+    "wireguard.the_peers_tunnel_address_and_the",
+    "wireguard.tunnel_addresses"
+   ]
+  },
+  {
+   "term": "turned off (notice kind)",
+   "forms": [
+    "turned off"
+   ],
+   "meaning": "Turning a notice kind off hides every notice of that kind, on every router, until turned on.",
+   "note": "",
+   "ids": [
+    "sewr.core.router-notices.notice_dismissed_finished_package_action",
+    "sewr.core.router-notices.turned_off_never_shown",
+    "sewr.core.router-notices.seen"
+   ]
+  },
+  {
+   "term": "ULA prefix",
+   "forms": [
+    "ULA prefix"
+   ],
+   "meaning": "The router's private IPv6 prefix (network.globals).",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.ipv6_assignment_length",
+    "sewr.core.interfaces.ipv6_ula_prefix",
+    "sewr.core.interfaces.local_the_ula_prefix"
+   ]
+  },
+  {
+   "term": "unapplied change",
+   "forms": [
+    "unapplied change",
+    "unapplied changes"
+   ],
+   "meaning": "A staged change not yet applied.",
+   "note": "",
+   "ids": [
+    "sewr.tui.changes.unapplied_change_they_re_dropped",
+    "sewr.tui.shell.signing_out_drops_unapplied",
+    "sewr.tui.shell.restaging"
+   ]
+  },
+  {
+   "term": "unasked",
+   "forms": [
+    "unasked",
+    "send options unasked"
+   ],
+   "meaning": "dnsmasq's force: options sent to devices that didn't request them.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.send_options_unasked",
+    "sewr.core.dhcp.dhcp_options_force",
+    "sewr.core.dhcp.send_unasked"
+   ]
+  },
+  {
+   "term": "unconfirmed apply",
+   "forms": [
+    "unconfirmed apply",
+    "its confirm"
+   ],
+   "meaning": "An apply whose rollback countdown was cut by a restart of the router or rpcd, so its changes stayed without being confirmed.",
+   "note": "",
+   "ids": [
+    "sewr.core.unconfirmed.title",
+    "sewr.core.unconfirmed.ignore_if_ended"
+   ]
+  },
+  {
+   "term": "under way",
+   "forms": [
+    "under way"
+   ],
+   "meaning": "A download or upload the page has running, which leaving or quitting stops.",
+   "note": "",
+   "ids": [
+    "sewr.web.shell.with_work_under_way",
+    "sewr.tui.shell.leave_under_way",
+    "sewr.tui.shell.quitting_stops_it"
+   ]
+  },
+  {
+   "term": "undo",
+   "forms": [
+    "undo",
+    "Undo"
+   ],
+   "meaning": "Stage the exact reverse of a recorded apply (a History record).",
+   "note": "Refused (nothing staged) when the router's settings no longer match what the apply left: that refusal is called a conflict. Not the browser's undo, nor \"Undo edits\" (discarding unsaved typing).",
+   "ids": [
+    "sewr.core.views.history.undo",
+    "sewr.core.history.it_has_no_changes_to",
+    "sewr.core.views.history.explain.undo_help"
+   ]
+  },
+  {
+   "term": "undo now",
+   "forms": [
+    "undo now"
+   ],
+   "meaning": "Answer to an unconfirmed apply: roll it back now.",
+   "note": "Pair with \"keep the changes\".",
+   "ids": [
+    "sewr.web.changes.keep_the_changes",
+    "sewr.tui.keys.keep_changes",
+    "sewr.web.changes.undo_now"
+   ]
+  },
+  {
+   "term": "untagged",
+   "forms": [
+    "untagged"
+   ],
+   "meaning": "A port whose frames carry no VLAN tag.",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.untagged_its_primary_vlan",
+    "sewr.core.interfaces.vlan_filtering",
+    "sewr.core.interfaces.s_primary_vlan_is_already"
+   ]
+  },
+  {
+   "term": "untrusted package",
+   "forms": [
+    "untrusted",
+    "signed list",
+    "key the router has",
+    "allow untrusted"
+   ],
+   "meaning": "A package signed by no key in /etc/apk/keys; installing one needs the allow-untrusted option.",
+   "note": "OpenWrt signs its package lists. The literals UNTRUSTED, --allow-untrusted and sewr-packages-untrusted stay (keep list).",
+   "ids": [
+    "sewr.core.packages.listed_same",
+    "sewr.core.packages.no_key_this_router",
+    "sewr.core.packages.no_key_this_router_has"
+   ]
+  },
+  {
+   "term": "up delay, down delay",
+   "forms": [
+    "up delay",
+    "down delay"
+   ],
+   "meaning": "Delays before a port is used or left.",
+   "note": "",
+   "ids": [
+    "bonding.link_monitoring",
+    "bonding.monitor_interval_ms",
+    "bonding.arp_targets"
+   ]
+  },
+  {
+   "term": "uplink (odhcpd)",
+   "forms": [
+    "uplink"
+   ],
+   "meaning": "An interface with an upstream protocol; no server there.",
+   "note": "Differs from pbr's uplink.",
+   "ids": [
+    "sewr.core.dhcp.designated_master_the_uplink_to",
+    "sewr.core.dhcp.is_an_uplink_no_server"
+   ]
+  },
+  {
+   "term": "uplink (pbr)",
+   "forms": [
+    "uplink",
+    "gateway"
+   ],
+   "meaning": "An interface traffic can leave by (WAN, a VPN tunnel), with its gateway.",
+   "note": "Differs from odhcpd's uplink (the master interface).",
+   "ids": [
+    "pbr.uplinks",
+    "pbr.the_uplink_this_traffic_goes_through",
+    "pbr.strict_enforcement"
+   ]
+  },
+  {
+   "term": "upload",
+   "forms": [
+    "upload",
+    "check"
+   ],
+   "meaning": "Sending a file into the router's RAM; \"check\" is the router's verification before anything is flashed, restored or installed.",
+   "note": "",
+   "ids": [
+    "sewr.core.views.firmware.firmware_words.image",
+    "sewr.core.views.packages.check_package",
+    "sewr.core.views.backup.restore_file_help"
+   ]
+  },
+  {
+   "term": "user class",
+   "forms": [
+    "user class"
+   ],
+   "meaning": "The DHCP option a device sends naming its user-chosen class.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.tags",
+    "sewr.core.dhcp.matches",
+    "sewr.core.dhcp.vendor_classes"
+   ]
+  },
+  {
+   "term": "valid lifetime",
+   "forms": [
+    "valid lifetime"
+   ],
+   "meaning": "The longer of the two IPv6 address lifetimes: after it, the address is gone.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.prefix_preferred_lifetime_at_most",
+    "sewr.core.dhcp.longer_than_the_valid_lifetime"
+   ]
+  },
+  {
+   "term": "vendor class",
+   "forms": [
+    "vendor class"
+   ],
+   "meaning": "The DHCP option a device sends naming its hardware/software.",
+   "note": "",
+   "ids": [
+    "sewr.core.dhcp.tags",
+    "sewr.core.dhcp.matches",
+    "sewr.core.dhcp.vendor_classes"
+   ]
+  },
+  {
+   "term": "VLAN filtering",
+   "forms": [
+    "VLAN filtering"
+   ],
+   "meaning": "The bridge passing only its VLANs.",
+   "note": "",
+   "ids": [
+    "sewr.core.interfaces.untagged_its_primary_vlan",
+    "sewr.core.interfaces.vlan_filtering",
+    "sewr.core.interfaces.s_primary_vlan_is_already"
+   ]
+  },
+  {
+   "term": "warning (Health)",
+   "forms": [
+    "warning"
+   ],
+   "meaning": "Health's lesser severity label.",
+   "note": "A severity, not the \"warning\" kind of aside.",
+   "ids": [
+    "sewr.core.views.health-page.problem",
+    "sewr.core.views.health-page.warning",
+    "sewr.core.views.health-page.stage_fix"
+   ]
+  },
+  {
+   "term": "watch",
+   "forms": [
+    "watch",
+    "changed outside sewr's Apply",
+    "drift"
+   ],
+   "meaning": "sewr watching the configs for changes not made by its own Apply.",
+   "note": "",
+   "ids": [
+    "sewr.core.drift.drift_watching",
+    "sewr.core.drift.drift_outside",
+    "sewr.core.drift.mark_as_seen"
+   ]
+  },
+  {
+   "term": "Wi-Fi network",
+   "forms": [
+    "network",
+    "Wi-Fi network"
+   ],
+   "meaning": "A wifi-iface: an SSID the radio sends or joins.",
+   "note": "Not a network-config interface.",
+   "ids": [
+    "sewr.core.wireless.radios",
+    "sewr.core.wireless.wifi_networks",
+    "sewr.core.wireless.client_joins_another_network"
+   ]
+  },
+  {
+   "term": "zone",
+   "forms": [
+    "zone",
+    "zones"
+   ],
+   "meaning": "fw4's group of networks sharing policies.",
+   "note": "Also the network config's interface option zone. Not an IPv6 \"zone id\".",
+   "ids": [
+    "sewr.core.firewall.zones",
+    "sewr.core.firewall.there_s_no_zone",
+    "sewr.core.firewall.explain.networks_grouped_by_how_much"
+   ]
+  },
+  {
+   "term": "zone id (IPv6)",
+   "forms": [
+    "zone id",
+    "%…"
+   ],
+   "meaning": "An IPv6 address's scope suffix (fe80::1%eth0).",
+   "note": "Not a firewall zone.",
+   "ids": [
+    "sewr.core.diagnostics.zone_ids_aren_t_taken"
+   ]
+  }
+ ],
+ "keep": {
+  "names": [
+   "sewr",
+   "OpenWrt",
+   "LuCI",
+   "OpenSSH",
+   "WireGuard",
+   "OpenVPN",
+   "LibreSpeed",
+   "vnStat",
+   "Lua",
+   "ucode",
+   "PHP",
+   "Ethernet",
+   "Wi-Fi 4 / 5 / 6 (802.11n, ac, ax)",
+   "Attended Sysupgrade (LuCI's)",
+   "openwrt.org",
+   "iperf3serverlist.net",
+   "x86",
+   "x64",
+   "IA32",
+   "ARM",
+   "RISC-V",
+   "LoongArch",
+   "base-files",
+   "ca-bundle",
+   "kmod-*",
+   "kmod-nf-nathelper(-extra)",
+   "kmod-nft-offload",
+   "uhttpd-mod-lua",
+   "uhttpd-mod-ucode",
+   "uhttpd-mod-ubus",
+   "openssh-server",
+   "dnsmasq-full",
+   "odhcpd-ipv6only",
+   "ddns-scripts",
+   "ddns-scripts-services",
+   "librespeed-curl",
+   "librespeed-go",
+   "shadow-useradd",
+   "speedtest-monitor",
+   "apk-tools 3",
+   "libustream",
+   "sewr-theme-*",
+   "sewr-web",
+   "sewr-ext",
+   "sewr-diag",
+   "sewr-packages",
+   "sewr-firmware",
+   "sewr-app-owut",
+   "sewr-packages-untrusted",
+   "owut-sewr",
+   "uhttpd-sewr",
+   "private-sewr-watch-hosts",
+   "private-sewr-secret-backup",
+   "sewr-backup",
+   "sewr-owut (log tag)",
+   "ext4",
+   "kernel (the package)",
+   "attendedsysupgrade (config)",
+   "rpiboot",
+   "odhcpd-update"
+  ],
+  "daemons and tools": [
+   "uhttpd",
+   "dropbear",
+   "sshd",
+   "ubus",
+   "ubusd",
+   "rpcd",
+   "procd",
+   "netifd",
+   "logd",
+   "dnsmasq",
+   "odhcpd",
+   "hostapd",
+   "wpa_supplicant",
+   "wpad",
+   "crond",
+   "busybox crond",
+   "cron",
+   "crontab",
+   "start-stop-daemon",
+   "nlbwmon",
+   "nlbw",
+   "pbr",
+   "ddns",
+   "wg",
+   "wg-quick",
+   "apk",
+   "apk add",
+   "apk del",
+   "apk fix",
+   "apk info -L",
+   "opkg",
+   "owut",
+   "sysupgrade",
+   "fwtool",
+   "swconfig",
+   "mtd",
+   "iproute2",
+   "ip",
+   "ip neigh",
+   "nft",
+   "nftables",
+   "fw4",
+   "fw3",
+   "iptables",
+   "curl",
+   "wget",
+   "uclient-fetch",
+   "iperf3",
+   "ping",
+   "traceroute",
+   "nslookup",
+   "tcpdump",
+   "logread",
+   "useradd",
+   "passwd",
+   "px5g",
+   "ssh-keygen",
+   "openssl",
+   "tar",
+   "busybox tar",
+   "gzip",
+   "base64",
+   "platform_check_image",
+   "nf_conntrack",
+   "apk del sewr",
+   "iperf3 -s"
+  ],
+  "acronyms": [
+   "SSH",
+   "HTTP",
+   "HTTPS",
+   "TLS",
+   "CGI",
+   "CORS",
+   "JSON",
+   "JSON-RPC",
+   "TCP",
+   "UDP",
+   "ICMP",
+   "NTP",
+   "mDNS",
+   "DNS",
+   "DHCP",
+   "DHCPv4",
+   "DHCPv6",
+   "DHCPv6-PD",
+   "RA",
+   "SLAAC",
+   "NDP",
+   "DUID",
+   "IAID",
+   "IA_NA",
+   "NAT",
+   "SNAT",
+   "NAT64",
+   "NAT66",
+   "PREF64",
+   "DNR",
+   "RDNSS",
+   "DNSSL",
+   "TFTP",
+   "PXE",
+   "URL",
+   "UEFI",
+   "BIOS",
+   "CIDR",
+   "PEM",
+   "X.509",
+   "CA",
+   "RFC 1918",
+   "UTC",
+   "USB",
+   "GPIO",
+   "LED",
+   "Ed25519",
+   "ECDSA",
+   "RSA",
+   "DSA",
+   "EC",
+   "P-256",
+   "SHA-256",
+   "MD5",
+   "ACL",
+   "RAM",
+   "UID",
+   "CPU",
+   "SQM",
+   "QoS",
+   "VPN",
+   "IPv4",
+   "IPv6",
+   "MSS",
+   "MTU",
+   "PPPoE",
+   "SYN",
+   "DSCP",
+   "XOR",
+   "SIP",
+   "RAS",
+   "Q.931",
+   "IRC DCC",
+   "NetBIOS",
+   "PPTP",
+   "SANE",
+   "SNMP",
+   "RTSP",
+   "FTP",
+   "Amanda",
+   "LACP",
+   "LACPDU",
+   "802.3ad",
+   "MII",
+   "IGMP",
+   "MLD",
+   "VLAN",
+   "802.1q",
+   "802.1ad",
+   "802.11r",
+   "ULA",
+   "STP",
+   "TOS",
+   "NAS",
+   "MAC VLAN",
+   "VEPA",
+   "veth (Virtual Ethernet)",
+   "WPA",
+   "WPA2",
+   "WPA3",
+   "PSK",
+   "SAE",
+   "OWE",
+   "WEP",
+   "EAP",
+   "PEAP",
+   "TTLS",
+   "MSCHAPv2",
+   "RADIUS",
+   "SSID",
+   "WPA-Enterprise",
+   "ARP",
+   "VRF",
+   "ASCII",
+   "API token",
+   "A record",
+   "AAAA record"
+  ],
+  "units": [
+   "s",
+   "ms",
+   "h",
+   "m",
+   "d",
+   "KiB",
+   "MiB",
+   "kB",
+   "MB",
+   "Mbit",
+   "bits",
+   "bytes",
+   "MHz",
+   "GHz",
+   "dBm",
+   "10M",
+   "1G"
+  ],
+  "uci names": [
+   "ndproxy_slave",
+   "maindhcp",
+   "connlimit_ports",
+   "reload_set",
+   "custom_chains",
+   "option zone",
+   "ubus_rpc_session",
+   "httpauth",
+   "reset_info",
+   "sutype",
+   "readonlyExec",
+   "leasetime",
+   "wan",
+   "wan6",
+   "lan",
+   "loopback",
+   "ip4table",
+   "ip6table",
+   "sourcefilter",
+   "wireguard_<if>",
+   "START=",
+   "STOP=",
+   "environment=",
+   "expiry-time=",
+   "PermitUserEnvironment",
+   "AuthorizedKeysFile"
+  ],
+  "paths": [
+   "/etc",
+   "/tmp",
+   "/var",
+   "/usr",
+   "/usr/share/sewr",
+   "/www",
+   "/bin",
+   "/sbin",
+   "/lib",
+   "/proc",
+   "/sys",
+   "/dev",
+   "/overlay",
+   "/rom",
+   "~ (home directory)",
+   ".ssh",
+   "authorized_keys",
+   "sshd_config",
+   "httpd.conf",
+   "cgi-bin",
+   "init.d",
+   "rc.d",
+   "rc.local",
+   "ext.d",
+   "acl.d",
+   "keep.d",
+   "nftables.d",
+   "crontabs",
+   "sysupgrade.conf",
+   "board.json",
+   "openwrt_release",
+   "distfeeds.list",
+   "customfeeds.list",
+   "installed_packages.txt",
+   "packages.adb",
+   "firewall.user",
+   "rt_tables",
+   "rt_protos",
+   "dhcp.leases",
+   "odhcpd.leases",
+   "odhcpd-piodir",
+   "ethers",
+   "hosts",
+   "id_ed25519.pub",
+   "dnsmasq.nftset",
+   "dnsmasq.ipset",
+   "adguardhome.ipset",
+   "garbage.php",
+   "empty.php",
+   "getIP.php",
+   "dynamic_dns_lucihelper.sh",
+   ".conf",
+   ".tar.gz",
+   ".apk",
+   ".apk-new",
+   ".ipk",
+   ".pub",
+   ".nft",
+   "mtd{index}",
+   "mtdblock{index}",
+   "/etc/apk/keys",
+   "/etc/config/*"
+  ],
+  "literal values": [
+   "Somewhere",
+   "Unknown",
+   "-----BEGIN CERTIFICATE-----",
+   "-----BEGIN PRIVATE KEY-----",
+   "$p$",
+   "command=",
+   "from=",
+   "no-pty",
+   "restrict",
+   "ssh -L",
+   "-R",
+   "-p",
+   "-k",
+   "-u",
+   "-f",
+   "-F",
+   "-c",
+   "-b",
+   "-S",
+   "-a",
+   "--simulate",
+   "--allow-untrusted",
+   "--force-overwrite",
+   "--unicode",
+   "UNTRUSTED",
+   "sysupgrade -b",
+   "sysupgrade -c",
+   "sysupgrade -u",
+   "owut -a",
+   "owut -S",
+   "apk del -r",
+   "apk --simulate",
+   "ignore",
+   "infinite",
+   "none",
+   "default",
+   "custom",
+   "random",
+   "eui64",
+   "auto",
+   "known",
+   "!known",
+   "IGNORE",
+   "0.0.0.0",
+   "::",
+   "::1",
+   "fd00::",
+   "192.168.1.1",
+   "DAEMON",
+   "LOCAL0",
+   "alpn=dot",
+   "port=853",
+   "_lifetime=0",
+   "tcp",
+   "udp",
+   "tcp udp",
+   "icmp",
+   "prerouting",
+   "forward",
+   "output",
+   "input",
+   "input ACCEPT",
+   "dstnat",
+   "srcnat",
+   "mangle_…",
+   "raw_…",
+   "input_lan",
+   "forward_wan",
+   "src",
+   "dest",
+   "src_",
+   "dest_",
+   "src_ip",
+   "dest_port",
+   "ip",
+   "mac",
+   "port",
+   "echo-request",
+   "CS1",
+   "AF41",
+   "EF",
+   "second",
+   "minute",
+   "Mon Tue Fri",
+   "jan … dec",
+   "sun … sat",
+   "country code 00",
+   "SIGHUP",
+   "unicast",
+   "local",
+   "broadcast",
+   "multicast",
+   "unreachable",
+   "prohibit",
+   "blackhole",
+   "anycast",
+   "throw",
+   "main",
+   "static",
+   "boot",
+   "kernel",
+   "unspec",
+   "br-lan",
+   "eth0",
+   "eth1",
+   "eth0.2",
+   "br-lan.10",
+   "tun*",
+   "tap*",
+   "tun+",
+   "wg0",
+   "tun0",
+   "setuid",
+   "setgid",
+   "symlink",
+   "hard link",
+   "overlay",
+   "initramfs",
+   "@reboot",
+   "MAILTO",
+   "PATH",
+   "S##",
+   "K##",
+   "'exit 0'",
+   "y",
+   "K",
+   "L",
+   "g",
+   "r",
+   "t",
+   "enter",
+   "esc",
+   "tab",
+   "space",
+   "ctrl-n",
+   "ctrl-p",
+   "balance-xor",
+   "Layer 2",
+   "2+3",
+   "3+4",
+   "Encap 2+3",
+   "option:",
+   "option6:",
+   "vendor:",
+   "encap:",
+   "vi-encap:",
+   "set:",
+   "tag:",
+   "http:",
+   "https:",
+   "[Interface]",
+   "[Peer]",
+   "M, O, H, P, L, R (RA flags)",
+   "Z",
+   "inet fw4",
+   "- (stderr)",
+   "* (send no host name)",
+   "↓ ↑ (download and upload arrows)",
+   "opkg (package databases)"
+  ],
+  "definition keys": [
+   "file",
+   "show",
+   "fill",
+   "poll",
+   "then",
+   "choices",
+   "validate",
+   "slot",
+   "map",
+   "sum",
+   "count",
+   "bytes-rate",
+   "ago",
+   "format text",
+   "reply"
+  ]
+ }
+}

@@ -219,6 +219,30 @@ ucode fixed this on 2026-10-16; snapshots have it, no OpenWrt release
 does yet. Details and a reproduction: [rpcd-fd-leak.md](rpcd-fd-leak.md). sewr's
 Startup page asks strongly before reloading rpcd for the same reason.
 
+## uhttpd answers late on a reused connection
+
+uhttpd leaves Nagle's algorithm on. It writes a reply's headers at once
+and its body when rpcd answers, so on a connection the browser (or the
+terminal) has used before, the end of every reply waits for the client's
+delayed ACK: about 40 ms on Linux, and often longer on Windows and
+macOS. A browser opens at most six connections to the router, so a page
+that sends many requests at once waits through several of these.
+
+sewr sends the calls a page makes in the same moment as one request, so
+a page opening usually waits for one such delay, not several. Each poll
+still pays one.
+
+uhttpd fixed this on 2026-08-05 (it sets `TCP_NODELAY` on each
+connection). OpenWrt 25.12 and older ship a uhttpd from before that. To
+check yours, time two requests on one connection: the second takes
+about 40 ms where the fix is missing, under a millisecond where it is
+(where http is sent on to https, use `-k https://…` in both).
+
+```sh
+curl -s -o /dev/null -w '%{time_total}\n' http://192.168.1.1/ubus -d '[]' \
+  --next -s -o /dev/null -w '%{time_total}\n' http://192.168.1.1/ubus -d '[]'
+```
+
 ## Still only in LuCI
 
 - **Interfaces:** VRF devices (`type vrf`, a package's kmod).

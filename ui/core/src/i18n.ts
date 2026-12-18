@@ -142,19 +142,32 @@ export function t(id: string | TemplateStringsArray, ...v: unknown[]): string {
 // how deep inside inEnglish this is
 let english = 0;
 
-// A value made of worded text at a module's load (a form's definition, a
-// list of choices): made again in the UI's language once that changes,
-// as make gives it. What's returned stands for the value of the moment
-// (a proxy), so it's imported and held as the value was.
-export function perLocale<T extends object>(make: () => T): T {
-	let made = make(), version = wording.version;
+// A value made of worded text (a form's definition), declared at a
+// module's load: made when it's first read, not at the load (a start
+// doesn't word every page's forms, nor set up Intl for them), and made
+// again in the UI's language once that changes, as make gives it. What's
+// returned stands for the value of the moment (a proxy), so it's imported
+// and held as the value was. A list goes through perLocaleList: the proxy
+// has to be one before make has said so (Array.isArray), so a list given
+// here doesn't typecheck.
+export function perLocale<T extends object>(make: () => T & (T extends readonly unknown[] ? never : unknown)): T {
+	return worded(make, {});
+}
+
+// perLocale's list (a list of choices, a table's columns)
+export function perLocaleList<T extends readonly unknown[]>(make: () => T): T {
+	return worded(make, []);
+}
+
+function worded<T extends object>(make: () => T, target: object): T {
+	let made: T | undefined, version: typeof wording.version | undefined;
 	const now = (): T => {
 		// (inside inEnglish: made in English, never kept)
 		if (english) return make();
-		if (version !== wording.version) [made, version] = [make(), wording.version];
+		if (made === undefined || version !== wording.version) [made, version] = [make(), wording.version];
 		return made;
 	};
-	return new Proxy((Array.isArray(made) ? [] : {}) as T, {
+	return new Proxy(target as T, {
 		get: (_, k) => Reflect.get(now(), k),
 		has: (_, k) => Reflect.has(now(), k),
 		ownKeys: () => Reflect.ownKeys(now()),

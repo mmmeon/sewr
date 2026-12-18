@@ -4,7 +4,10 @@
 // sections as they are now. While it has edits, the bar's Apply waits
 // (onEditing); what a load finds about the staged changes goes to the bar
 // (onRisk); when another tab takes over editing, the unsaved edits go.
-// A module of its own, so it loads with the settings pages.
+// Opened again this session, it shows the config as last read
+// (page-cache.ts, keyed by the definition), stale and taking no edits
+// until its own read is in. A module of its own, so it loads with the
+// settings pages.
 
 import { inFlight, type Ubus, Uci } from './client.ts';
 import { type Changes } from './changes.ts';
@@ -13,6 +16,7 @@ import { FormState, type FormView } from './form-state.ts';
 import type { BaseHooks } from './hooks.ts';
 import type { Risk, StagedSnapshots } from './snapshot.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // what the page hands the form
 export interface SettingsFormEnv {
@@ -23,40 +27,45 @@ export interface SettingsFormEnv {
 	onRisk: (risk: Risk | undefined) => void;
 	snapshots: StagedSnapshots;
 	writable: boolean; // the session may change it, here (the edit lock)
+	// its key in the session's cache, for a definition made anew on each
+	// visit (by default the definition itself)
+	cacheKey?: string;
 }
 
 export interface SettingsForm<C> {
 	form: FormState<C>;
 	view: FormView;
-	settling: boolean;           // an apply is under way: no edits
+	settling: boolean;           // no edits: an apply is under way, or the form is stale (view.stale)
 	focus?: { key: string };     // the row to go to
 	goTo: (key: string) => void; // opens a row and moves to it
 }
 
-export const EDITED_ELSEWHERE = () => t('sewr.core.settings-form.edited_elsewhere', 'Settings are now edited in another tab, so your unsaved edits here were discarded: make them there.');
+export const EDITED_ELSEWHERE = () => protect('warning', t('sewr.core.settings-form.edited_elsewhere', 'Settings are now edited in another tab, so your unsaved edits here were discarded: make them there.'));
 
 export function settingsFormHook({ useState, useEffect, useStore }: BaseHooks) {
-	return function useSettingsForm<C>(def: FormDef<C>, { ubus, onExpired, changes, onEditing, onRisk, snapshots, writable }: SettingsFormEnv): SettingsForm<C> {
-		const [form] = useState(() => new FormState(new Uci(ubus), def, { changes, onExpired, snapshots }));
+	return function useSettingsForm<C>(def: FormDef<C>, { ubus, onExpired, changes, onEditing, onRisk, snapshots, writable, cacheKey }: SettingsFormEnv): SettingsForm<C> {
+		const [form] = useState(() => new FormState(new Uci(ubus), def, { changes, onExpired, snapshots, cache: { session: ubus, key: cacheKey ?? def } }));
 		const view = useStore(form);
 		useEffect(() => () => form.stop(), [form]);
 		const staged = useStore(changes);
-		const settling = inFlight(staged.apply);
+		const applying = inFlight(staged.apply);
 		const [focus, setFocus] = useState<{ key: string } | undefined>(undefined);
 		useEffect(() => {
 			// a Save under way loads again itself when it ends
-			if (!settling && !form.state.saving) void form.load();
-		}, [staged.count, settling]);
+			if (!applying && !form.state.saving) void form.load();
+		}, [staged.count, applying]);
 		useEffect(() => onEditing(view.dirty), [view.dirty]);
+		// (a cached copy's risk isn't known)
+		const known = view.loaded && !view.stale;
 		useEffect(() => {
-			if (view.loaded) onRisk(view.risk);
-		}, [view.risk, view.loaded]);
+			if (known) onRisk(view.risk);
+		}, [view.risk, known]);
 		useEffect(() => () => onEditing(false), []);
 		// another tab took over editing: what wasn't saved here is gone
 		useEffect(() => {
 			if (!writable) form.discard(EDITED_ELSEWHERE());
 		}, [writable]);
-		return { form, view, settling, focus, goTo: key => setFocus({ key }) };
+		return { form, view, settling: applying || !!view.stale, focus, goTo: key => setFocus({ key }) };
 	};
 }
 

@@ -13,7 +13,7 @@ import { type Call, type Json, type Result, type Ubus } from '../client.ts';
 import { type ChartSeries, historyCall, memoryLow, niceBytes, niceMax, parseStatsHistory, parseStats, RollingWindow, type Rates, sampleRates, type Seeded, type StatsSample } from '../monitor.ts';
 import type { LoadStats } from '../client.ts';
 import { type Client, type Column, NONE, statsText, type ViewRow } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
+import { perLocaleList, t } from '../i18n.ts';
 import { fixed } from '../intl.ts';
 import { aside } from '../locale.ts';
 
@@ -21,7 +21,7 @@ export const GRAPHS_POLL_MS = 3000;
 export const GRAPHS_SPAN_S = 600;
 
 export const graphsNote = (pollMs: number, client: Client) =>
-	aside('explain', `${t('sewr.core.views.graphs.explain.every_s_while_the_page', 'Every {seconds} s while the page is shown (one request each), and with the Overview\'s; the last {minutes} minutes,', { seconds: pollMs / 1000, minutes: GRAPHS_SPAN_S / 60 })} ${t('sewr.core.views.graphs.explain.kept_in_until_you_sign', 'kept in {client, select, web {this page} other {sewr}} until you sign out, begun with the router\'s own samples from before. Traffic is per network device, as the kernel counts it.', { client: client.kind })}`);
+	aside('explain', t('sewr.core.views.graphs.explain.graphs_note', 'Every {seconds} s while the page is shown (one request each), and with the Overview\'s; the last {minutes} minutes, kept in {client, select, web {this page} other {sewr}} until you sign out, begun with the router\'s own samples from before. Traffic is per network device, as the kernel counts it.', { seconds: pollMs / 1000, minutes: GRAPHS_SPAN_S / 60, client: client.kind }));
 
 // the interfaces each device carries (network.interface dump: lan →
 // br-lan), loopback left out
@@ -66,7 +66,7 @@ export interface GraphChart extends Chart {
 
 export type DeviceColumn = 'device' | 'in' | 'out' | 'received' | 'sent';
 
-export const deviceColumns: Column<DeviceColumn>[] = perLocale((): Column<DeviceColumn>[] => ([
+export const deviceColumns: Column<DeviceColumn>[] = perLocaleList((): Column<DeviceColumn>[] => ([
 	{ key: 'device', header: t('sewr.core.common.device', 'Device') },
 	{ key: 'in', header: t('sewr.core.views.graphs.in', 'In') },
 	{ key: 'out', header: t('sewr.core.views.graphs.out', 'Out') },
@@ -202,12 +202,12 @@ export class GraphsHistory implements Seeded {
 				format: v => fixed(v, 2), note: t('sewr.core.views.graphs.load_minutes', '1, 5, 15 minutes: {load}', { load: data.load.map(l => fixed(l, 2)).join(' ') }),
 			}),
 			chart({
-				key: 'mem', title: t('sewr.core.views.graphs.memory_used', 'Memory used'), label: t('sewr.core.views.graphs.memory_used', 'Memory used'), series: [series('mem', 'used', 1)], domain: [0, data.memory.total],
+				key: 'mem', title: t('sewr.core.views.graphs.memory_used', 'Memory used'), label: t('sewr.core.views.graphs.memory_used', 'Memory used'), series: [series('mem', t('sewr.core.views.graphs.used_series', 'used'), 1)], domain: [0, data.memory.total],
 				format: v => formatBytes(v),
 				note: t('sewr.core.views.graphs.of_the_rest_is_free', '{used} of {total} ({percent}); the rest is free or cache the kernel can drop', { used: formatBytes(used), total: formatBytes(data.memory.total), percent: formatPercent(used, data.memory.total) }),
 			}),
 			chart({
-				key: 'cpu', title: t('sewr.core.views.graphs.cpu', 'CPU'), label: t('sewr.core.views.graphs.cpu_busy', 'CPU busy'), series: [series('cpu', 'busy', 1)], domain: [0, 100], format: v => `${Math.round(v)}%`,
+				key: 'cpu', title: t('sewr.core.views.graphs.cpu', 'CPU'), label: t('sewr.core.views.graphs.cpu_busy', 'CPU busy'), series: [series('cpu', t('sewr.core.views.graphs.busy_series', 'busy'), 1)], domain: [0, 100], format: v => `${Math.round(v)}%`,
 				note: aside('explain', t('sewr.core.views.graphs.explain.all_cores_together_over_each', 'All cores together, over each interval ({client, select, web {this page} other {sewr}}\'s own requests included)', { client: client.kind })),
 			}),
 		];

@@ -20,6 +20,7 @@ import { PageActions, type PageOn } from '../page-actions.ts';
 import type { Client } from './common.ts';
 import { packageActionKey, type PackageActions } from './packages.ts';
 import { t } from '../i18n.ts';
+import { protect } from '../locale.ts';
 
 // the install's key (PackageActions' starting and error)
 export const REINSTALL_KEY = packageActionKey('install', ['', '']);
@@ -31,9 +32,9 @@ export const REINSTALL_WORDS = {
 	get readOnly() { return t('sewr.core.views.backup-packages.read_only', 'Your account may not install packages (the sewr-packages group\'s write grant).'); },
 	get forget() { return t('sewr.core.views.backup-packages.forget_button', 'Forget this list…'); },
 	get forgetting() { return t('sewr.core.views.backup-packages.forgetting', 'Forgetting…'); },
-	get askedChanged() { return t('sewr.core.views.backup-packages.asked_changed', 'What\'s ticked changed since you were asked: ask again.'); },
-	get afterInstall() { return t('sewr.core.views.backup-packages.after_install', 'The install went through: forget the list now?'); },
-	get listChanged() { return t('sewr.core.views.backup-packages.list_changed', 'The list changed since you were asked: ask again.'); },
+	get askedChanged() { return protect('error', t('sewr.core.views.backup-packages.asked_changed', 'What\'s ticked changed since you were asked: ask again.')); },
+	get afterInstall() { return protect('state', t('sewr.core.views.backup-packages.after_install', 'The install went through: forget the list now?')); },
+	get listChanged() { return protect('error', t('sewr.core.views.backup-packages.list_changed', 'The list changed since you were asked: ask again.')); },
 };
 
 // what the list says of where a package came from
@@ -86,7 +87,7 @@ export function reinstallQuestion(s: Pick<ReinstallState, 'list' | 'picked'>, cl
 	const names = reinstallRows(s).filter(r => r.picked).map(r => r.name);
 	if (!names.length) return undefined;
 	const simulate = opts.simulate ? 'yes' : 'no';
-	const label = t('sewr.core.views.backup-packages.install_label', '{simulate, select, yes {{count, plural, one {Simulate installing {name}} other {Simulate installing # packages}}} other {{count, plural, one {Install {name}} other {Install # packages}}}}', { simulate, count: names.length, name: names[0] });
+	const label = protect('confirm', t('sewr.core.views.backup-packages.install_label', '{simulate, select, yes {{count, plural, one {Simulate installing {name}} other {Simulate installing # packages}}} other {{count, plural, one {Install {name}} other {Install # packages}}}}', { simulate, count: names.length, name: names[0] }));
 	const risks = [...new Set(names.map(n => packageRisk('install', n, client, { opts })).filter(r => r.ask && r.text).map(r => r.text!))];
 	const refused = names.length > UPGRADE_NAMES_MAX;
 	return {

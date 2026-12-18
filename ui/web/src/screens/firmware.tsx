@@ -13,14 +13,15 @@ import {
 	FIRMWARE_INTRO, FIRMWARE_READ_ONLY, FIRMWARE_WORDS, firmwareAccess, firmwareChoice, firmwareError, type FirmwareInfo, FirmwareUpgrade, type FlashAsked, flashAsked, flashQuestion, FORCE_OFFER, FORCE_ON, forceQuestion,
 	hashNote, imageHelp, imageNameHint, firmwareFacts, keepHelp, loadFirmwareBoard, loadFirmwareInfo, mmss, nameTyped, NO_SYSUPGRADE, noPageAccessText, OTHER_ROUTER_NOTE, otherConfigText, otherUploadText,
 	PACKAGES_HELP, pastedNote, sha256Hex, type Started, testText, toHex, UNCHANGED_HELP, upgradeBack, upgradeNotes, upgradeSeenText, UpgradeWatch, UPGRADING_TITLE, uploadButtonText, USE_CONFIG_HELP,
-	verdictText, waitingText, owutAccess, owutNeeds, OwutUpgrade, packagesAccess,
+	verdictText, waitingText, owutAccess, owutNeeds, OwutUpgrade, packagesAccess, firmwareLoadErrorText, firmwareRefreshErrorText,
+	pageTitle,
 } from '@sewr/core';
 import { Fragment } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { DownloadCard, FileList } from '../backup-download.tsx';
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { useController, useLoad, useStore } from '../hooks.ts';
 import { useAccess } from '../screen-hooks.ts';
 import { OwutCard, useOwutWatch } from './firmware-owut.tsx';
@@ -51,17 +52,17 @@ export default function FirmwareScreen(props: ScreenProps) {
 	if (known && !may(firmwareAccess.info)) {
 		return <main class="page"><section class="card"><h2>{t('sewr.core.pages.title.firmware', 'Firmware')}</h2><p>{noPageAccessText({ acl: 'sewr-firmware' })}</p></section></main>;
 	}
-	if (!known || (!info.data && !info.error)) return <main class="page"><Loading /></main>;
+	if (!known || (!info.data && !info.error)) return <PagePending title={pageTitle('/firmware')} />;
 	// a reload that failed keeps what was loaded (and what the page holds)
 	if (!info.data) {
-		return <main class="page"><section class="card"><p class="error" data-state="bad" role="alert">{`${t('sewr.web.screens.firmware.can_t_load_the_firmware', 'Can\'t load the firmware page:')} `}{info.error}{' '}
+		return <main class="page"><section class="card"><p class="error" data-state="bad" role="alert">{firmwareLoadErrorText(info.error ?? '')}{' '}
 			<button class="link" onClick={() => void info.reload()}>{t('sewr.core.common.retry', 'Retry')}</button></p></section></main>;
 	}
 	const i = info.data;
 	const mayUpgrade = may(firmwareAccess.upload, firmwareAccess.check, firmwareAccess.upgrade);
 	if (s.started || os.started || i.upgrading) {
 		// (the router's word first, where it can be had: what was kept, where it comes back)
-		if (!s.started && !os.started && !upgradeStatus.data && !upgradeStatus.error) return <main class="page"><Loading /></main>;
+		if (!s.started && !os.started && !upgradeStatus.data && !upgradeStatus.error) return <PagePending title={UPGRADING_TITLE()} />;
 		return <main class="page"><Upgrading {...props} started={s.started ?? os.started ?? startedFromStatus(upgradeStatus.data, version)} onFailed={why => (!s.started && os.started ? o.gaveUp(why) : f.upgradeFailed(why))} /></main>;
 	}
 	const mayOwut = may(owutAccess.status);
@@ -78,7 +79,7 @@ export default function FirmwareScreen(props: ScreenProps) {
 				</dl>
 				{FIRMWARE_INTRO() && <p class="muted">{FIRMWARE_INTRO()}</p>}
 				{!i.supported && <p class="error" data-state="bad" role="alert">{NO_SYSUPGRADE()}</p>}
-				{info.error && <p class="error" data-state="bad" role="alert">{`${t('sewr.web.screens.firmware.can_t_refresh_the_page', 'Can\'t refresh the page:')} `}{info.error}{' '}
+				{info.error && <p class="error" data-state="bad" role="alert">{firmwareRefreshErrorText(info.error)}{' '}
 					<button class="link" onClick={() => void info.reload()}>{t('sewr.core.common.retry', 'Retry')}</button></p>}
 			</section>
 			{s.failure && <section class="card"><p class="error" data-state="bad" role="alert">{t('sewr.core.common.upgrade_didnt_happen', 'The upgrade didn\'t happen: {failure}', { failure: s.failure })}</p></section>}

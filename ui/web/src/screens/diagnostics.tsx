@@ -10,7 +10,7 @@ import {
 } from '@sewr/core';
 import { useEffect } from 'preact/hooks';
 import type { ScreenProps } from '../pages.ts';
-import { Loading } from '../parts.tsx';
+import { PagePending } from '../parts.tsx';
 import { useController, useStore } from '../hooks.ts';
 import { useElapsed } from '../screen-hooks.ts';
 import { t } from '@sewr/core';
@@ -30,7 +30,7 @@ export default function DiagnosticsScreen({ ubus, onExpired, writable }: ScreenP
 	};
 
 	if (loadError) return <main class="page"><p class="error" data-state="bad" role="alert">{diagLoadErrorText(loadError)} <button class="link" onClick={() => void runner.load()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
-	if (!tools) return <main class="page"><Loading /></main>;
+	if (!tools) return <PagePending title={pageTitle('/diagnostics')} />;
 	if (!tools.tools.length) return <main class="page"><p class="muted" data-state="empty">{NO_DIAG_TOOLS()}</p></main>;
 
 	const head = result && diagResultHead(result);

@@ -18,7 +18,7 @@
 // which s saves and R resets with this one.
 
 import {
-	emptyText, errorsText, type FormDef, type FormValues, isRepeated, mustOpen, nestedSections, NOT_CONFIGURED, NOT_IN_DEMO_SETTINGS, READ_ONLY_ACCOUNT, REMOVED_ON_SAVE, type RepeatedSection, RISK,
+	emptyText, errorsText, type FormDef, type FormValues, isRepeated, mustOpen, nestedSections, NOT_CONFIGURED, NOT_IN_DEMO_SETTINGS, protect, READ_ONLY_ACCOUNT, REMOVED_ON_SAVE, type RepeatedSection, RISK,
 	fieldGroupOf, focusSection, panelText, parseFocus, rowFieldGroups, type RowView, type SettingsForm, settingsLoadErrorText, type ShownField, topSections, type UciValue, errorText,
 } from '@sewr/core';
 import { Text } from './ink-text.tsx';
@@ -27,9 +27,9 @@ import type { PageLine, RowAction } from './cursor.tsx';
 import { panelFile } from './files.ts';
 import { useReloadWhenLive, useSettingsForm } from './hooks.ts';
 import { type Cell, type Entry, type ItemCtx, ItemsView } from './items.tsx';
-import { LoadFailed, Status, type ViewProps } from './parts.tsx';
+import { LoadFailed, retryText, type ViewProps } from './parts.tsx';
 import { G, SEP } from './glyphs.ts';
-import { t } from '@sewr/core';
+import { LOADING, t } from '@sewr/core';
 import { keyHint, moveHint, useKeys, useTakeBack } from './keys.ts';
 
 export type { Note, PageLine, RowAction, TailLine } from './cursor.tsx';
@@ -112,9 +112,14 @@ const opens = (s: SettingsForm<any>, i: number, r: RowView, option?: string) => 
 function formEntries(s: SettingsForm<any>, writable: boolean, page: FormPage = {}, sections?: number[]): Entry[] {
 	const { form, settling } = s;
 	const st = form.state;
-	if (!st.loaded) return [];
-	const busy = settling || st.saving;
 	const p = prefix(s);
+	// laid out before the config's reply: the sections' headings, each
+	// loading (a failed load says so instead, ItemsView's status)
+	if (!st.loaded) return st.loadError ? [] : topSections(form.def, sections).flatMap(i => [
+		{ key: `${p}${i}/title`, heading: form.def.sections[i].title },
+		{ key: `${p}${i}/loading`, note: { text: LOADING(), dim: true } },
+	]);
+	const busy = settling || st.saving;
 	// a row's fields: those of no group, then each group a line of its
 	// own (Enter opens it; open while it has an error to show; its mark
 	// where the fields' labels start), its fields a level deeper (core's
@@ -189,7 +194,7 @@ function formEntries(s: SettingsForm<any>, writable: boolean, page: FormPage = {
 							<Text inverse={on} strikethrough={r.removed} bold>{r.title ?? ''}</Text>
 							{r.summary && <Text dimColor>{SEP}{r.summary}</Text>}
 							{parts?.after && <Text dimColor>{SEP}{parts.after}</Text>}
-							{r.name === undefined && <Text dimColor>{SEP}new</Text>}
+							{r.name === undefined && <Text dimColor>{SEP}{t('sewr.tui.form.new_row', 'new')}</Text>}
 							{r.removed && <Text color="yellow">{SEP}{REMOVED_ON_SAVE()}</Text>}
 							{errors && !opened && <Text color="red">{SEP}{errors}</Text>}
 						</Text>
@@ -259,7 +264,7 @@ function otherForm(l: FormLines): Entry[] {
 	if (l.hidden) return [];
 	const v = l.form.view;
 	if (v.loadError) return [{ key: `${l.key}-error`, note: { text: settingsLoadErrorText(v.loadError), color: 'red' } }];
-	if (!v.loaded) return [{ key: `${l.key}-loading`, note: { text: `Loading${G.ellipsis}`, dim: true } }];
+	if (!v.loaded) return [{ key: `${l.key}-loading`, note: { text: LOADING(), dim: true } }];
 	return [
 		...formEntries(l.form, l.writable, {}, l.sections),
 		...(v.notice ? [{ key: `${l.key}-notice`, note: { text: v.notice, color: 'yellow' } }] : []),
@@ -351,13 +356,16 @@ export function SettingsFormView<C>({ settings, writable, width, height, page = 
 		const done = await Promise.all(todo.map(x => x.s.form.save(tokens.get(x.s))));
 		const name = (x: (typeof todo)[number]) => x.s.form.def.sections[0]?.title ?? x.s.form.def.config;
 		if (done.some(Boolean) && !done.every(Boolean))
-			setSaved(t('sewr.tui.form.staged_not_saved_see_the', '{staged}: staged. {failed}: not saved, see the messages there.', { staged: todo.filter((_, k) => done[k]).map(name).join(', '), failed: todo.filter((_, k) => !done[k]).map(name).join(', ') }));
+			setSaved(protect('error', t('sewr.tui.form.staged_not_saved_see_the', '{staged}: staged. {failed}: not saved, see the messages there.', { staged: todo.filter((_, k) => done[k]).map(name).join(', '), failed: todo.filter((_, k) => !done[k]).map(name).join(', ') })));
 	};
 	const onKey = (input: string, _: unknown, at: ItemCtx): boolean => {
 		if (!f.loaded) {
-			if (input === 'r' && f.loadError) void form.load();
-			return true;
+			if (input === 'r' && f.loadError) return void form.load(), true;
+			// (laid out before its reply: the page's own lines, and their keys, are there)
+			return f.loadError ? true : !!page.onKey?.(input, at);
 		}
+		// (a cached copy whose own read failed)
+		if (f.stale && input === 'r' && f.loadError) return void form.load(), true;
 		if (input === 's' && dirty && !busy) return void save(), true;
 		if (input === 'R' && dirty && !saving) {
 			for (const x of forms) if (x.writable && x.s.view.dirty) x.s.form.reset();
@@ -405,24 +413,26 @@ export function SettingsFormView<C>({ settings, writable, width, height, page = 
 			<Text dimColor wrap="truncate">
 				{[
 					!writable ? moveHint() : [moveHint(), keyHint('enter', t('sewr.tui.keys.hint.change', 'change'))].join(SEP),
-					dirty ? (saving ? t('sewr.tui.form.saving', 'saving{ellipsis}', { ellipsis: G.ellipsis }) : [keyHint('s', t('sewr.tui.keys.hint.save', 'save')), keyHint('R', t('sewr.tui.keys.hint.reset', 'reset'))].join(SEP)) : '',
+					dirty ? (saving ? protect('state', t('sewr.tui.form.saving', 'saving{ellipsis}', { ellipsis: G.ellipsis })) : [keyHint('s', t('sewr.tui.keys.hint.save', 'save')), keyHint('R', t('sewr.tui.keys.hint.reset', 'reset'))].join(SEP)) : '',
 					repeated ? [keyHint('n', t('sewr.tui.keys.hint.new', 'new')), keyHint('d', t('sewr.tui.keys.hint.remove', 'remove'))].join(SEP) : '',
 					page.keys ?? '',
 				].filter(Boolean).join(SEP)}
-				{dirty && !saving ? <Text color="yellow">{SEP}{t('sewr.tui.form.unsaved_edits', 'unsaved edits')}</Text> : ''}
+				{dirty && !saving ? <Text color="yellow">{SEP}{protect('warning', t('sewr.tui.form.unsaved_edits', 'unsaved edits'))}</Text> : ''}
 			</Text>
 		);
 	};
 
 	return (
 		<ItemsView entries={entries} width={width} height={height} focus={goTo} onKey={(input, key, at) => onKey(key.return ? '\r' : input, key, at)} keys={keys}
-			status={!f.loaded && (f.loadError ? <LoadFailed text={settingsLoadErrorText(f.loadError)} /> : <Status data={undefined} />)}
+			status={!f.loaded && f.loadError && <LoadFailed text={settingsLoadErrorText(f.loadError)} />}
 			before={[
 				...(page.before ?? []),
 				!writable && { text: READ_ONLY_ACCOUNT(), dim: true },
 				f.notice && { text: f.notice, color: 'yellow' },
 				f.risk && { text: RISK[f.risk], color: 'yellow' },
-				settling && { text: t('sewr.tui.form.an_apply_is_under_way', 'An apply is under way: changes wait until it\'s done.'), dim: true },
+				// (a cached copy until the form's own read is in: core's page-cache.ts)
+				f.stale && (f.loadError ? { text: retryText(settingsLoadErrorText(f.loadError)), color: 'red' } : { text: LOADING(), dim: true, stale: true }),
+				settling && !f.stale && { text: protect('state', t('sewr.tui.form.an_apply_is_under_way', 'An apply is under way: changes wait until it\'s done.')), dim: true },
 			]}
 			after={[
 				...forms.map(x => x.s.view.saveError && { text: x.s.view.saveError, color: 'red' }),
@@ -444,5 +454,6 @@ export function formView<C>(def: FormDef<C>, usePage?: (props: ViewProps, settin
 }
 
 // a form's first load the session's end cut short: again once the shell lets pages load
+// (a cached copy's too)
 export const useFormReload = (s: SettingsForm<any>) =>
-	useReloadWhenLive(() => !s.form.state.loaded && !s.form.state.loadError, () => void s.form.load());
+	useReloadWhenLive(() => (!s.form.state.loaded || !!s.form.state.stale) && !s.form.state.loadError, () => void s.form.load());

@@ -24,18 +24,21 @@ import { around, type Client } from './common.ts';
 import { earlierText, otherText, UPLOAD_CANCELLED, uploadingText } from './earlier-upload.ts';
 import { DEFAULT_ADDRESS } from './restart.ts';
 import { t } from '../i18n.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 // --- words
 
 export const FIRMWARE_INTRO = () => sentences(aside('advice', t('sewr.core.views.firmware.advice.firmware_intro', 'Download the "sysupgrade" image for this device and target from the OpenWrt firmware selector or downloads page.')), aside('explain', t('sewr.core.views.firmware.explain.image_checked_first', 'The router checks it before anything is flashed.')));
-export const NO_SYSUPGRADE = () => t('sewr.core.views.firmware.no_sysupgrade', 'This router has no sysupgrade (or its image checker): it can\'t be upgraded from here.');
+// the page's info failed to load, or to load again over what it showed
+export const firmwareLoadErrorText = (error: string) => protect('error', t('sewr.core.views.firmware.cant_load_page', 'Can\'t load the firmware page: {error}', { error }));
+export const firmwareRefreshErrorText = (error: string) => protect('error', t('sewr.core.views.firmware.cant_refresh_page', 'Can\'t refresh the page: {error}', { error }));
+export const NO_SYSUPGRADE = () => protect('error', t('sewr.core.views.firmware.no_sysupgrade', 'This router has no sysupgrade (or its image checker): it can\'t be upgraded from here.'));
 // the session may see the firmware page's facts but not upload or flash (sewr-firmware's read grant only)
 export const FIRMWARE_READ_ONLY = () => t('sewr.core.views.firmware.firmware_read_only', 'Your account may see the firmware but not upload or flash an image (the sewr-firmware group\'s write grant).');
-export const RAM_NOTE = () => t('sewr.core.views.firmware.ram_note', 'an image is kept in RAM until the upgrade');
+export const RAM_NOTE = () => aside('explain', t('sewr.core.views.firmware.explain.ram_note', 'an image is kept in RAM until the upgrade'));
 export const imageHelp = (max: number) =>
-	t('sewr.core.views.firmware.a_sysupgrade_image_at_most', 'A sysupgrade image, at most {mib} MiB. It\'s uploaded to the router\'s RAM and checked; nothing is flashed until you confirm.', { mib: Math.floor(max / 1048576) });
+	aside('explain', t('sewr.core.views.firmware.explain.image_help', 'A sysupgrade image, at most {mib} MiB. It\'s uploaded to the router\'s RAM and checked; nothing is flashed until you confirm.', { mib: Math.floor(max / 1048576) }));
 // another session's image on the router (its size, where the plugin says it)
 export const otherUploadText = (size?: number) => otherText('image', size);
 export const earlierUploadText = (u: UploadState) => earlierText('image', u);
@@ -54,7 +57,7 @@ export const FIRMWARE_WORDS = {
 	get force() { return t('sewr.core.views.firmware.firmware_words.force', 'Force…'); },
 	get forceOff() { return t('sewr.core.views.firmware.firmware_words.force_off', 'Turn off force'); },
 	get expected() { return t('sewr.core.views.firmware.firmware_words.expected', 'Compare with the download page\'s SHA-256 (optional)'); },
-	get expectedPlaceholder() { return t('sewr.core.views.firmware.firmware_words.expected_placeholder', 'sha256sums line or hash'); },
+	get expectedPlaceholder() { return aside('hint', t('sewr.core.views.firmware.firmware_words.hint.expected_placeholder', 'sha256sums line or hash')); },
 	get upgrade() { return t('sewr.core.common.upgrade_ellipsis', 'Upgrade…'); },
 	get starting() { return t('sewr.core.common.starting', 'Starting…'); },
 	get failedPrinted() { return t('sewr.core.views.firmware.firmware_words.failed_printed', 'What the checks printed'); },
@@ -68,7 +71,7 @@ export const FIRMWARE_WORDS = {
 	get configFile() { return t('sewr.core.views.firmware.firmware_words.config_file', 'Settings backup'); },
 	get removeConfig() { return t('sewr.core.views.firmware.firmware_words.remove_config', 'Remove the settings backup'); },
 	// leaving the page while one uploads (the web's question)
-	get leave() { return t('sewr.core.views.firmware.firmware_words.leave', 'An upload to the router is under way: leaving stops it, and its part on the router is removed.'); },
+	get leave() { return protect('warning', t('sewr.core.views.firmware.firmware_words.leave', 'An upload to the router is under way: leaving stops it, and its part on the router is removed.')); },
 };
 
 export const PACKAGES_HELP = () => aside('explain', t('sewr.core.views.firmware.explain.packages_help', 'Kept with the settings as /etc/backup/installed_packages.txt (sysupgrade -k), as LuCI\'s "Include in backup a list of current installed packages". The new firmware doesn\'t install them: the Backup page then offers the ones it lacks.'));
@@ -76,7 +79,7 @@ export const UNCHANGED_HELP = () => aside('explain', t('sewr.core.views.firmware
 export const USE_CONFIG_HELP = () => aside('explain', t('sewr.core.views.firmware.explain.use_config_help', 'The new firmware starts with the settings in a backup instead of this router\'s (sysupgrade -f): one made on another router, to move its setup here, or an older one of this router\'s.'));
 // (the router's limit where its info says one, else CONFIG_MAX)
 export const configFileHelp = (info?: Pick<FirmwareInfo, 'config'>) => aside('explain', t('sewr.core.views.firmware.explain.config_file_help', 'A .tar.gz made by sewr, LuCI or sysupgrade -b; at most {size}. It\'s uploaded beside the image and checked; nothing is flashed until you confirm.', { size: sizeText(info?.config?.max || CONFIG_MAX) }));
-export const CONFIG_FIRST = () => t('sewr.core.views.firmware.config_first', 'Upload and check the settings backup first, or untick it.');
+export const CONFIG_FIRST = () => protect('warning', t('sewr.core.views.firmware.config_first', 'Upload and check the settings backup first, or untick it.'));
 export const earlierConfigText = (u: UploadState) => earlierText('file', u);
 export const otherConfigText = (size?: number) => otherText('file', size);
 // a settings backup that couldn't be uploaded or checked
@@ -100,7 +103,7 @@ export function configNotes(c: ConfigCheck, hostname: string): { text: string; w
 export const uploadImageErrorText = (why: string) => t('sewr.core.views.firmware.couldn_t_upload_the_image', 'Couldn\'t upload the image: {why}', { why });
 // without the backup grants: where to make one first (link: the Backup page's words, a link on the web)
 // the sentence around its link: before, the link's text, after
-export const BACKUP_ELSEWHERE = () => around(link => t('sewr.core.views.firmware.backup_elsewhere', 'Download a configuration backup first on the {link} (if this account may).', { link }), t('sewr.core.views.firmware.backup_page', 'Backup page'));
+export const BACKUP_ELSEWHERE = () => around(link => protect('warning', t('sewr.core.views.firmware.backup_elsewhere', 'Download a settings backup first on the {link} (if this account may).', { link })), t('sewr.core.views.firmware.backup_page', 'Backup page'));
 
 export { uploadingText };
 
@@ -141,28 +144,30 @@ export const startedFromStatus = (s: Pick<UpgradeStatus, 'keep' | 'config' | 'la
 } : { keep: true, answer: 'unknown', was, unread: true });
 
 export const keepHelp = (keep: boolean) => (keep
-	? t('sewr.core.views.firmware.the_configuration_and_the_files', 'The configuration (and the files listed under "Files kept" on the Backup page) carries over. Installed packages don\'t, sewr included: install them again after.')
-	: t('sewr.core.views.firmware.every_setting_is_erased_the', 'Every setting is erased: the router comes back as new, at its default address (usually 192.168.1.1), no root password, Wi-Fi off.'));
-export const CANT_KEEP = () => t('sewr.core.views.firmware.cant_keep', 'This image can\'t keep the settings (their format changed): the router comes back as new, at its default address (usually 192.168.1.1), no root password, Wi-Fi off. Download a backup first to look things up later.');
-export const FORCE_OFFER = () => t('sewr.core.views.firmware.force_offer', 'An image that failed the checks can be flashed anyway ("force"), at the risk of a router that doesn\'t start.');
-export const FORCE_ON = () => t('sewr.core.views.firmware.force_on', 'Force is on: the image will be flashed although it failed the checks.');
-export const PASTED_UNREADABLE = () => t('sewr.core.views.firmware.pasted_unreadable', 'Clear the SHA-256 field, or paste a whole hash: the upgrade waits for it.');
-export const NOT_A_HASH = () => t('sewr.core.views.firmware.not_a_hash', 'Not a SHA-256 (64 hex digits)');
+	? sentences(
+		aside('explain', t('sewr.core.views.firmware.explain.settings_carry_over', 'The configuration (and the files listed under "Files kept" on the Backup page) carries over.')),
+		protect('warning', t('sewr.core.views.firmware.packages_dont_carry_over', 'Installed packages don\'t carry over, sewr included: install them again after.')))
+	: protect('warning', t('sewr.core.views.firmware.every_setting_is_erased_the', 'Every setting is erased: the router comes back as new, at its default address (usually 192.168.1.1), no root password, Wi-Fi off.')));
+export const CANT_KEEP = () => protect('warning', t('sewr.core.views.firmware.cant_keep', 'This image can\'t keep the settings (their format changed): the router comes back as new, at its default address (usually 192.168.1.1), no root password, Wi-Fi off. Download a backup first to look things up later.'));
+export const FORCE_OFFER = () => protect('warning', t('sewr.core.views.firmware.force_offer', 'An image that failed the checks can be flashed anyway ("force"), at the risk of a router that doesn\'t start.'));
+export const FORCE_ON = () => protect('warning', t('sewr.core.views.firmware.force_on', 'Force is on: the image will be flashed although it failed the checks.'));
+export const PASTED_UNREADABLE = () => protect('warning', t('sewr.core.views.firmware.pasted_unreadable', 'Clear the SHA-256 field, or paste a whole hash: the upgrade waits for it.'));
+export const NOT_A_HASH = () => protect('error', t('sewr.core.views.firmware.not_a_hash', 'Not a SHA-256 (64 hex digits)'));
 
 // what a sysupgrade leaves behind, said before and after
-export const PACKAGES_GONE = () => t('sewr.core.views.firmware.packages_gone', 'A sysupgrade installs the image as it is: every package installed since (sewr itself included) is gone afterwards and has to be installed again (LuCI\'s Software page, or apk add over SSH).');
+export const PACKAGES_GONE = () => protect('warning', t('sewr.core.views.firmware.packages_gone', 'A sysupgrade installs the image as it is: every package installed since (sewr itself included) is gone afterwards and has to be installed again (LuCI\'s Software page, or apk add over SSH).'));
 
 // before flashing: a backup offered (keep: the settings are kept;
 // config: a settings backup's replace them, ticked whether or not it's
 // checked yet)
 export const backupFirstText = (keep: boolean, config = false) => (config ? {
 	title: t('sewr.core.views.firmware.download_a_backup_first', 'Download a backup first'),
-	intro: t('sewr.core.views.firmware.replaced_by_backup', 'The settings are replaced by the settings backup\'s, none of this router\'s kept: a backup of them keeps them, to restore or look things up later.'),
+	intro: protect('warning', t('sewr.core.views.firmware.replaced_by_backup', 'The settings are replaced by the settings backup\'s, none of this router\'s kept: a backup of them keeps them, to restore or look things up later.')),
 } : {
 	title: keep ? t('sewr.core.views.firmware.a_backup_first_recommended', 'A backup first (recommended)') : t('sewr.core.views.firmware.download_a_backup_first', 'Download a backup first'),
 	intro: keep
-		? t('sewr.core.views.firmware.if_the_upgrade_goes_wrong', 'If the upgrade goes wrong, a backup restores these settings (Backup page) after a reset or reinstall.')
-		: t('sewr.core.views.firmware.the_settings_are_erased_by', 'The settings are erased by this upgrade: a backup keeps them, to restore or look things up later.'),
+		? protect('warning', t('sewr.core.views.firmware.if_the_upgrade_goes_wrong', 'If the upgrade goes wrong, a backup restores these settings (Backup page) after a reset or reinstall.'))
+		: protect('warning', t('sewr.core.views.firmware.the_settings_are_erased_by', 'The settings are erased by this upgrade: a backup keeps them, to restore or look things up later.')),
 });
 
 // the router's verdict on the image, in a sentence (name: the file's, '' for one uploaded earlier)
@@ -178,7 +183,7 @@ export function verdictText(name: string, c: FirmwareCheck): { text: string; bad
 	};
 }
 
-export const testText = (tv: FirmwareTest) => `${tv.passed ? 'passed' : 'failed'}: ${tv.label}`;
+export const testText = (tv: FirmwareTest) => (tv.passed ? t('sewr.core.views.firmware.test_passed', 'passed: {check}', { check: tv.label }) : t('sewr.core.views.firmware.test_failed', 'failed: {check}', { check: tv.label }));
 
 export function forceQuestion(failed: FirmwareTest[]) {
 	return {
@@ -199,7 +204,7 @@ export function upgradeQuestion(o: { name: string; choice: UpgradeChoice; staged
 	const notes = o.config ? configNotes(o.config.check, o.config.hostname) : [];
 	const settings = o.choice.config && o.config
 		? [
-			t('sewr.core.views.firmware.settings_from_backup', 'The router\'s settings are replaced by those in {name} (sysupgrade -f): none of its own are kept.', { name: o.config.name || t('sewr.core.views.firmware.the_settings_backup', 'the settings backup') }),
+			protect('warning', t('sewr.core.views.firmware.settings_from_backup', 'The router\'s settings are replaced by those in {name} (sysupgrade -f): none of its own are kept.', { name: o.config.name || t('sewr.core.views.firmware.the_settings_backup', 'the settings backup') })),
 			o.config.check.kept.length ? ` ${keptText(o.config.check.kept)}` : '',
 			o.config.check.outside.length ? ` ${t('sewr.core.views.firmware.flash_outside', '{count, plural, one {Outside /etc, not in Files kept: {paths}. The new firmware writes it too when it first starts.} other {Outside /etc, not in Files kept: {paths}. The new firmware writes them too when it first starts.}}', { count: o.config.check.outside.length, paths: pathsText(o.config.check.outside.map(f => f.path)) })}` : '',
 			...notes.filter(n => !n.warn).map(n => ` ${n.text}`),
@@ -210,7 +215,7 @@ export function upgradeQuestion(o: { name: string; choice: UpgradeChoice; staged
 				o.choice.packages ? ` ${t('sewr.core.views.firmware.with_package_list', 'The list of installed packages goes with them (sysupgrade -k).')}` : '',
 				o.choice.unchanged ? ` ${t('sewr.core.views.firmware.without_unchanged', 'Kept files that are the same as in /rom are left out (sysupgrade -u).')}` : '',
 			].join('')
-			: t('sewr.core.views.firmware.every_setting_is_erased', 'Every setting is erased; the router comes back at its default address (usually 192.168.1.1).');
+			: protect('warning', t('sewr.core.views.firmware.every_setting_is_erased', 'Every setting is erased; the router comes back at its default address (usually 192.168.1.1).'));
 	return {
 		ask: t('sewr.core.views.firmware.flash_and_restart_the_router', 'Flash {image} and restart the router now?', { image: o.name || t('sewr.core.views.firmware.the_uploaded_image', 'the uploaded image') }),
 		...(o.choice.config && o.config ? { warn: [...notes.filter(n => n.warn).map(n => n.text), OTHER_ROUTER_NOTE()] } : {}),
@@ -220,7 +225,7 @@ export function upgradeQuestion(o: { name: string; choice: UpgradeChoice; staged
 			` ${t('sewr.core.views.firmware.the_router_stops_everything_writes', 'The router stops everything, writes the image and restarts: it\'s unreachable for a few minutes. Don\'t power it off meanwhile.')}`,
 			o.staged ? ` ${t('sewr.core.common.unapplied_lost', 'Your unapplied changes are lost.')}` : '',
 			` ${PACKAGES_GONE()}`,
-			` (SHA-256 ${o.sha256}; now ${o.version || 'unknown'}.)`,
+			` ${protect('confirm', t('sewr.core.views.firmware.image_now', '(SHA-256 {hash}; now {version}.)', { hash: o.sha256, version: o.version || t('sewr.core.views.firmware.version_unknown', 'unknown') }))}`,
 		].join(''),
 		label: t('sewr.core.views.firmware.flash_and_restart', 'Flash and restart'),
 		strong: true,
@@ -231,7 +236,7 @@ export function upgradeQuestion(o: { name: string; choice: UpgradeChoice; staged
 
 export interface FirmwareBoard {
 	version: string;    // the release's description ('' unknown)
-	device: string;     // the model ('unknown' when it says none)
+	device: string;     // the model ('' when it says none)
 	boardName?: string; // the board's name, as the firmware selector has it
 	target?: string;
 }
@@ -240,7 +245,7 @@ export async function loadFirmwareBoard(ubus: Ubus): Promise<FirmwareBoard> {
 	const b = await ubus.call<any>('system', 'board');
 	return {
 		version: String(b?.release?.description ?? ''),
-		device: String(b?.model || b?.system || 'unknown'),
+		device: String(b?.model || b?.system || ''),
 		...(b?.board_name ? { boardName: String(b.board_name) } : {}),
 		...(b?.release?.target ? { target: String(b.release.target) } : {}),
 	};
@@ -251,7 +256,7 @@ export async function loadFirmwareBoard(ubus: Ubus): Promise<FirmwareBoard> {
 export function firmwareFacts(board: FirmwareBoard | undefined, info: FirmwareInfo): { label: string; value: string; mono?: true; note?: string; noteMono?: true }[] {
 	return [
 		{ label: t('sewr.core.views.firmware.running', 'Running'), value: board?.version || '…' },
-		{ label: t('sewr.core.views.firmware.board_device', 'Device'), value: board ? board.device : '…', ...(board?.boardName ? { note: board.boardName, noteMono: true as const } : {}) },
+		{ label: t('sewr.core.views.firmware.board_device', 'Device'), value: board ? board.device || t('sewr.core.views.firmware.device_unknown', 'unknown') : '…', ...(board?.boardName ? { note: board.boardName, noteMono: true as const } : {}) },
 		...(board?.target ? [{ label: t('sewr.core.views.firmware.board_target', 'Target'), value: board.target, mono: true as const }] : []),
 		...(info.memAvailable !== undefined ? [{ label: t('sewr.core.views.firmware.ram_free', 'RAM free'), value: sizeText(info.memAvailable), note: RAM_NOTE() }] : []),
 	];
@@ -418,7 +423,7 @@ export const hashNote = (u: Uploaded, transferBad: boolean): { text: string; ton
 export function pastedNote(expected: string, c: ReturnType<typeof firmwareChoice>): { text: string; bad: boolean } | undefined {
 	if (!expected) return undefined;
 	if (!c.pasted) return { text: NOT_A_HASH(), bad: true };
-	return c.pastedBad ? { text: t('sewr.core.views.firmware.doesn_t_match_this_isn', 'Doesn\'t match: this isn\'t that image.'), bad: true } : { text: 'Matches.', bad: false };
+	return c.pastedBad ? { text: t('sewr.core.views.firmware.doesn_t_match_this_isn', 'Doesn\'t match: this isn\'t that image.'), bad: true } : { text: t('sewr.core.views.firmware.pasted_matches', 'Matches.'), bad: false };
 }
 
 // what waits before Upgrade can be pressed, said (undefined: nothing, or
@@ -732,7 +737,7 @@ const NO_START_MS = 15_000;
 // 180 s (a slow device's backup and handover take a while)
 const OWUT_NO_START_MS = 90_000;
 const OWUT_GIVE_UP_MS = 180_000;
-export const OWUT_NOT_RESTARTED = () => t('sewr.core.views.firmware.owut_not_restarted', 'owut handed the image to sysupgrade, but the router still answers 3 minutes later without restarting: the upgrade may not have happened (the router\'s log says, logread). The Overview shows the version it runs.');
+export const OWUT_NOT_RESTARTED = () => protect('error', t('sewr.core.views.firmware.owut_not_restarted', 'owut handed the image to sysupgrade, but the router still answers 3 minutes later without restarting: the upgrade may not have happened (the router\'s log says, logread). The Overview shows the version it runs.'));
 // a settings backup's address down this many probes in a row (while /ubus
 // here is gone) before an answer there counts
 const THERE_MISSES = 3;
@@ -929,17 +934,17 @@ export class UpgradeWatch extends Store<UpgradeWatchState> {
 }
 
 export const UPGRADING_TITLE = () => t('sewr.core.views.firmware.upgrading_title', 'Upgrading the firmware');
-export const DONT_POWER_OFF = () => t('sewr.core.views.firmware.dont_power_off', 'Don\'t power off or unplug the router.');
+export const DONT_POWER_OFF = () => protect('warning', t('sewr.core.views.firmware.dont_power_off', 'Don\'t power off or unplug the router.'));
 
 // the router's state while it upgrades, in a sentence
 // (at: the settings backup's address it came back at, backAt's)
 export const upgradeSeenText = (seen: UpgradeSeen, { kind }: Client, at?: string) => ({
-	gone: t('sewr.core.views.firmware.it_s_writing_the_image', 'It\'s writing the image and restarting; {client, select, web {this page} other {sewr}} waits for it to come back.', { client: kind }),
-	answering: t('sewr.core.views.firmware.the_router_is_preparing_the', 'The router is preparing the upgrade; it stops answering in a moment.'),
-	'no-ubus': t('sewr.core.views.firmware.the_router_is_back_but', 'The router is back, but without sewr: its web server answers, /ubus doesn\'t (the new firmware has no uhttpd-mod-ubus, or the web server is still starting).'),
-	'no-plugin': t('sewr.core.views.firmware.the_router_is_back', 'The router is back, but without sewr (the upgrade removed it).'),
+	gone: protect('state', t('sewr.core.views.firmware.it_s_writing_the_image', 'It\'s writing the image and restarting; {client, select, web {this page} other {sewr}} waits for it to come back.', { client: kind })),
+	answering: protect('state', t('sewr.core.views.firmware.the_router_is_preparing_the', 'The router is preparing the upgrade; it stops answering in a moment.')),
+	'no-ubus': protect('state', t('sewr.core.views.firmware.the_router_is_back_but', 'The router is back, but without sewr: its web server answers, /ubus doesn\'t (the new firmware has no uhttpd-mod-ubus, or the web server is still starting).')),
+	'no-plugin': protect('state', t('sewr.core.views.firmware.the_router_is_back', 'The router is back, but without sewr (the upgrade removed it).')),
 	idle: '',
-	elsewhere: t('sewr.core.views.firmware.answers_at_lan', 'Something answers at {url}, the settings backup\'s LAN address, which didn\'t before: most likely the router, starting with the backup\'s settings.', { url: at ?? '' }),
+	elsewhere: protect('state', t('sewr.core.views.firmware.answers_at_lan', 'Something answers at {url}, the settings backup\'s LAN address, which didn\'t before: most likely the router, starting with the backup\'s settings.', { url: at ?? '' })),
 })[seen];
 
 // back without sewr: the upgrade is over, nothing to wait for (elsewhere:

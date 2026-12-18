@@ -30,7 +30,7 @@ import { FLOW_TOP, FLOW_TOP_MAX } from './flow.ts';
 import { BAR_FORMATS, BAR_ORDERS, BAR_SHAPES, type BarOrder, type BarShape, BARS_TOP, BARS_TOP_MAX } from './bars.ts';
 import { type AccessCheck, accessKey, type Json, uciList, ubusAccess, type UciValue } from './client.ts';
 import {
-	bool, CONFIG, DefError, FIELD, FILE_NAME, ID, int, isObj, keys, list, METHOD, name, noting, OBJECT, oneOf, OPTION, optText, own, RESERVED, SECTION, text, textKey, textValue, TYPE,
+	bool, CONFIG, DefError, FIELD, FILE_NAME, ID, int, isObj, keys, list, METHOD, name, noting, OBJECT, oneOf, OPTION, optText, own, type Place, PLACE, RESERVED, SECTION, text, textKey, textValue, TYPE,
 	BAD_TEXT, unknown,
 } from './ext-check.ts';
 import {
@@ -39,7 +39,7 @@ import {
 import { PAGE_GROUPS, type PageGroup } from './pages.ts';
 import { pluginTabId } from './page-tabs.ts';
 import { logJob } from './job-log.ts';
-import { bareHost, callWith, fileName, formValuesInCall, notSent, PARAM_TYPES, type ParamTypes, readFill, typedParams } from './reply.ts';
+import { bareHost, callWith, closed, fileName, formValuesInCall, notSent, PARAM_TYPES, type ParamTypes, readFill, typedParams } from './reply.ts';
 import type { PanelAction } from './views/panels.ts';
 
 // --- limits
@@ -64,6 +64,8 @@ import { type Format, int32, INT32_TEXT, NOT_PLAIN, shownLine, shownText, stampR
 import { type Severity, SEVERITIES, severityRank } from './syslog.ts';
 import { RATE_BY_MAX, type RateDef } from './rates.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
+import { sentences } from './sentences.ts';
 export type { Format } from './format-value.ts';
 export const FORMATS: Format[] = ['text', 'number', 'bps', 'bytes-rate', 'ms', 'bytes', 'time', 'time-ms', 'ago', 'seconds', 'percent', 'url', 'state', 'signal', 'priority', 'message'];
 
@@ -502,8 +504,8 @@ export function fieldCalls(given: FormJsonField[], at: string, actions: Map<stri
 		if (f.computed && !stored.includes(f.computed.from)) throw new DefError(t('sewr.core.plugin-page.is_worked_out_from_which', '{at}: {option} is worked out from {from}, which isn\'t a field here', { at, option: f.option.slice(1), from: f.computed.from }));
 		const a = f.generate ? actions.get(f.generate) : undefined;
 		for (const r of a ? formValuesIn(a.call.params) : []) {
-			if (!('row' in r)) throw new DefError(`actions.${f.generate}: a generate's call takes only the row's values`);
-			if (!stored.includes(r.row)) throw new DefError(`actions.${f.generate}: no field “${r.row}” in the row`);
+			if (!('row' in r)) throw new DefError(t('sewr.core.plugin-page.generate_takes_row_values', '{at}: a generate\'s call takes only the row\'s values', { at: `actions.${f.generate}` }));
+			if (!stored.includes(r.row)) throw new DefError(t('sewr.core.plugin-page.no_field_in_the_row', '{at}: no field “{field}” in the row', { at: `actions.${f.generate}`, field: r.row }));
 		}
 	}
 }
@@ -574,14 +576,14 @@ export function choice(v: unknown, at: string): Choice {
 	return [v[0], text(v[1], `${at}[1]`, MAX.label)];
 }
 
-function strMap(v: unknown, at: string): Record<string, string> {
+function strMap(v: unknown, at: string, place: Place = PLACE.label): Record<string, string> {
 	if (!isObj(v)) throw new DefError(t('sewr.core.check.not_an_object', '{at}: not an object', { at }));
 	const entries = Object.entries(v);
 	if (entries.length > MAX.map) throw new DefError(t('sewr.core.check.more_than_entries', '{at}: more than {max} entries', { at, max: MAX.map }));
 	const out: Record<string, string> = Object.create(null);
 	for (const [k, x] of entries) {
 		if (k.length > 64 || BAD_TEXT.test(k) || RESERVED.has(k)) throw new DefError(t('sewr.core.plugin-page.not_a_valid_key', '{at}: not a valid key', { at }));
-		out[k] = text(x, `${at}.${k}`, MAX.label);
+		out[k] = text(x, `${at}.${k}`, MAX.label, false, place);
 	}
 	return out;
 }
@@ -700,7 +702,7 @@ function readsArgs(command: string, args: Json[], inputs: Map<string, Input>, at
 	if (opt) rest = args.slice(opt.length);
 	else if (typeof args[0] === 'string' && isReadMethod(args[0])) rest = args.slice(1);
 	else if (typeof args[0] === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(args[0]) && !namesEffect(args[0])) {
-		unknown(at, `“${args[0]}” isn't a subcommand this client knows to only read: only a button may run it`);
+		unknown(at, t('sewr.core.plugin-page.not_a_read_subcommand', '“{subcommand}” isn\'t a subcommand this client knows to only read: only a button may run it', { subcommand: args[0] }));
 		rest = args.slice(1);
 	} else return refuse();
 	const nlbw = opt?.[0] === '-c';
@@ -872,7 +874,7 @@ function callTypes(v: unknown, at: string, p: Json | undefined, inputs: Map<stri
 		out[k] = tv as ParamTypes[string];
 		const i = typeof x.input === 'string' ? inputs.get(x.input) : undefined;
 		const bad = i && !i.text ? i.choices.find(([c]) => int32(c) === undefined) : undefined;
-		if (bad) throw new DefError(`${at}.${k}: input ${String(x.input)}'s choice “${bad[0].slice(0, 40)}” isn't ${INT32_TEXT()}`);
+		if (bad) throw new DefError(t('sewr.core.plugin-page.input_choice_not_int32', '{at}: input {input}\'s choice “{choice}” isn\'t {int32_text}', { at: `${at}.${k}`, input: String(x.input), choice: bad[0].slice(0, 40), int32_text: INT32_TEXT() }));
 	}
 	return out;
 }
@@ -1041,8 +1043,8 @@ export function formField(v: unknown, at: string, sources: Map<string, Source>, 
 		if (a.reply !== 'fill' || a.fields?.length) throw new DefError(`${at}.generate: ${id} isn't a button that fills the form without a panel`);
 		if (known && type !== 'text') throw new DefError(`${at}.generate: only for text fields`);
 		pageKeys(a, `actions.${id}`, 'a form\'s Generate');
-		if (takesHost(a.call.params)) unknown(`actions.${id}`, 'a form\'s Generate with the router\'s address');
-		if (takesUpload(a.call.params)) unknown(`actions.${id}`, 'a form\'s Generate with an upload\'s id');
+		if (takesHost(a.call.params)) unknown(`actions.${id}`, t('sewr.core.plugin-page.generate_with_host', 'a form\'s Generate with the router\'s address'));
+		if (takesUpload(a.call.params)) unknown(`actions.${id}`, t('sewr.core.plugin-page.generate_with_upload', 'a form\'s Generate with an upload\'s id'));
 		f.generate = id;
 	}
 	if (place.in !== 'page' && own(o, 'unique')) f.unique = bool(o.unique, `${at}.unique`);
@@ -1050,7 +1052,7 @@ export function formField(v: unknown, at: string, sources: Map<string, Source>, 
 		const other = name(keys(o.differsFrom, `${at}.differsFrom`, [differs], [differs])[differs], `${at}.differsFrom.${differs}`, OPTION);
 		f.differsFrom = differs === 'parent' ? { parent: other } : { field: other };
 	}
-	const help = optText(o, 'help', at, 400);
+	const help = optText(o, 'help', at, 400, false, PLACE.help);
 	if (help) f.help = help;
 	if (own(o, 'required')) f.required = bool(o.required, `${at}.required`);
 	if (own(o, 'validate')) {
@@ -1078,7 +1080,12 @@ export function formField(v: unknown, at: string, sources: Map<string, Source>, 
 		if (known && type !== 'select') throw new DefError(`${at}.within: only for a select`);
 	}
 	if (known && type === 'select' && !f.choices && !f.choicesFrom && !own(o, 'within')) throw new DefError(t('sewr.core.plugin-page.a_select_needs_choices', '{at}: a select needs choices', { at }));
-	for (const k of ['default', 'placeholder'] as const) if (own(o, k)) {
+	// a placeholder as words: a text ({ text, key }), an example unless it says
+	if (isObj(o.placeholder)) {
+		const tv = text(o.placeholder, `${at}.placeholder`, MAX.label, false, PLACE.example);
+		if (tv) f.placeholder = tv;
+	}
+	for (const k of ['default', 'placeholder'] as const) if (own(o, k) && !(k === 'placeholder' && isObj(o[k]))) {
 		const s = o[k];
 		if (typeof s !== 'string' || s.length > MAX.value || BAD_TEXT.test(s) || s.includes('\n')) throw new DefError(`${at}.${k}: not a valid value`);
 		f[k] = s;
@@ -1160,7 +1167,7 @@ function computedField(v: Record<string, unknown>, at: string, sources: Map<stri
 		option: `.${name(o.name, `${at}.name`, OPTION)}`, label: text(o.label, `${at}.label`, MAX.label), type: 'computed',
 		computed: { source: id, value: name(o.value, `${at}.value`, FIELD), from: from[0].row },
 	};
-	const help = optText(o, 'help', at, 400);
+	const help = optText(o, 'help', at, 400, false, PLACE.help);
 	if (help) f.help = help;
 	// (its label not a text of the definition's: not noted)
 	if (own(o, 'depends')) f.depends = noting(() => formField({ option: 'x', label: 'x', type: 'text', depends: o.depends }, at, sources, { in: 'page', actions: new Map() })).value.depends;
@@ -1191,7 +1198,7 @@ function form(v: unknown, at: string, d: Shared): PluginPage['form'] {
 			sec = { title, ...l, fields };
 		}
 		if (own(x, 'checks')) sec.checks = fieldChecks(x.checks, `${a}.checks`, fields);
-		const help = optText(x, 'help', a, 400);
+		const help = optText(x, 'help', a, 400, false, PLACE.help);
 		if (help) sec.help = help;
 		if (own(x, 'readOnlyUnless')) {
 			const id = name(x.readOnlyUnless, `${a}.readOnlyUnless`, ID);
@@ -1199,7 +1206,7 @@ function form(v: unknown, at: string, d: Shared): PluginPage['form'] {
 			hasRows(sources.get(id)!, id, `${a}.readOnlyUnless`);
 			sec.readOnlyUnless = id;
 		}
-		const note = optText(x, 'readOnlyNote', a, 400);
+		const note = optText(x, 'readOnlyNote', a, 400, false, PLACE.empty);
 		if (note) sec.readOnlyNote = note;
 		const options = sec.fields.map(f => f.option);
 		if (new Set(options).size !== options.length) throw new DefError(`${a}.fields: an option twice`);
@@ -1259,7 +1266,7 @@ function rowValues(v: unknown, at: string, d: Shared, inRow: (ref: string) => bo
 		if (s.parse.as === 'job' || s.parse.as === 'file') throw new DefError(t('sewr.core.check.source_reads_not_rows', '{at}: source {id} reads a {as}, not rows', { at: a, id, as: s.parse.as }));
 		rowCall(s.params, a, `source ${id}`, inRow);
 		// (one call a row: an input's choice would make it one a row and a choice)
-		if (callInput(s)) unknown(a, 'a row\'s source with an input');
+		if (callInput(s)) unknown(a, t('sewr.core.plugin-page.row_source_with_input', 'a row\'s source with an input'));
 		return { source: id, ...item(rest, a) };
 	}, 1);
 }
@@ -1273,10 +1280,10 @@ function rowActions(v: unknown, at: string, d: Shared, inRow: (ref: string) => b
 		if (act.open !== undefined) throw new DefError(t('sewr.core.plugin-page.opens_a_page_a_row', '{at}: {id} opens a page: a row\'s button makes a call', { at: a, id }));
 		if (act.call !== NO_CALL) rowCall(act.call.params, `actions.${id}.call.params`, `button ${id}`, inRow);
 		// no first user: a reply or a panel on a page's row, the router's address
-		if (act.reply || act.fields || act.secret) unknown(`actions.${id}`, 'a reply or a panel on a button of a page\'s rows');
+		if (act.reply || act.fields || act.secret) unknown(`actions.${id}`, t('sewr.core.plugin-page.row_button_reply_or_panel', 'a reply or a panel on a button of a page\'s rows'));
 		if (takesHost(act.call.params)) unknown(`actions.${id}`, t('sewr.core.plugin-page.the_routers_address_in', 'the router\'s address in a button of a page\'s rows'));
 		// no first user: a list row's saved values have no column to draw one as
-		if (onList && act.confirmField) unknown(`actions.${id}.confirm`, 'a confirm naming a field on a list\'s row');
+		if (onList && act.confirmField) unknown(`actions.${id}.confirm`, t('sewr.core.plugin-page.list_row_confirm_field', 'a confirm naming a field on a list\'s row'));
 		return id;
 	}, 1);
 	if (new Set(ids).size !== ids.length) throw new DefError(t('sewr.core.plugin-page.a_button_twice', '{at}: a button twice', { at }));
@@ -1338,11 +1345,12 @@ function fieldChecks(v: unknown, at: string, fields: FormJsonField[]): FieldChec
 		};
 		const left = operand(o.left, `${a}.left`), right = operand(o.right, `${a}.right`);
 		if ('value' in left && 'value' in right) throw new DefError(t('sewr.core.plugin-page.compares_no_option', '{at}: compares no option', { at: a }));
+		const level = own(o, 'level') ? oneOf(o.level, `${a}.level`, ['error', 'hint'] as const, t('sewr.core.plugin-page.check_level', 'check level'), 'hint') : 'error';
 		const c: FieldCheck = {
 			at: field(o.at, `${a}.at`).option, left, right,
 			op: oneOf(o.op, `${a}.op`, COMPARE_OPS, 'comparison', '>='),
-			level: own(o, 'level') ? oneOf(o.level, `${a}.level`, ['error', 'hint'] as const, t('sewr.core.plugin-page.check_level', 'check level'), 'hint') : 'error',
-			message: text(o.message, `${a}.message`, 200),
+			// (a hint is said in the warning's place)
+			level, message: text(o.message, `${a}.message`, 200, false, level === 'hint' ? PLACE.warning : PLACE.error),
 			...(units ? { units } : {}),
 		};
 		if (own(o, 'when')) {
@@ -1411,11 +1419,11 @@ export function formList(x: Record<string, unknown>, a: string, fields: FormJson
 	}
 	if (own(x, 'named')) {
 		const o = keys(x.named, `${a}.named`, ['label', 'help', 'placeholder'], ['label']);
-		const help = optText(o, 'help', `${a}.named`, 400);
-		const placeholder = optText(o, 'placeholder', `${a}.named`, MAX.label);
+		const help = optText(o, 'help', `${a}.named`, 400, false, PLACE.help);
+		const placeholder = optText(o, 'placeholder', `${a}.named`, MAX.label, false, PLACE.example);
 		out.named = { label: text(o.label, `${a}.named.label`, MAX.label), ...(help ? { help } : {}), ...(placeholder ? { placeholder } : {}) };
 	}
-	const empty = optText(x, 'empty', a, 200);
+	const empty = optText(x, 'empty', a, 200, false, PLACE.empty);
 	if (empty) out.empty = empty;
 	return out;
 }
@@ -1517,7 +1525,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 	switch (v.type as Block['type']) {
 		case 'text': {
 			const o = keys(v, at, ['type', 'title', 'text'], ['text']);
-			return { type: 'text', ...title(o), text: text(o.text, `${at}.text`, MAX.text, true) };
+			return { type: 'text', ...title(o), text: text(o.text, `${at}.text`, MAX.text, true, PLACE.paragraph) };
 		}
 		case 'input': {
 			const o = keys(v, at, ['type', 'input'], ['input']);
@@ -1529,7 +1537,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 			const o = keys(v, at, ['type', 'title', 'source', 'row', 'where', 'items', 'empty'], ['source', 'items']);
 			const row = own(o, 'row') ? oneOf(o.row, `${at}.row`, ['first', 'last'] as const, 'row', 'last') : 'last';
 			const w = where(o.where, `${at}.where`);
-			const empty = optText(o, 'empty', at, 200);
+			const empty = optText(o, 'empty', at, 200, false, PLACE.empty);
 			return {
 				type: 'values', ...title(o), source: source(o), row, ...(w ? { where: w } : {}),
 				items: list(o.items, `${at}.items`, MAX.items, (x, a) => item(x, a, false, d.sources), 1), ...(empty ? { empty } : {}),
@@ -1538,7 +1546,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 		case 'table': {
 			const o = keys(v, at, ['type', 'title', 'source', 'where', 'latestBy', 'newestFirst', 'limit', 'columns', 'empty', 'state', 'rateBy', 'slot', ...ROW_KEYS, ...TABLE_CHOICES], ['source', 'columns']);
 			const w = where(o.where, `${at}.where`);
-			const empty = optText(o, 'empty', at, 200);
+			const empty = optText(o, 'empty', at, 200, false, PLACE.empty);
 			// a row's value in a call: one of its fields (never .name: a source's row has none)
 			const inRow = (r: string) => FIELD.test(r);
 			const columns = list(o.columns, `${at}.columns`, MAX.items, (x, a) => item(x, a, false, d.sources, true), 1);
@@ -1570,7 +1578,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 			const o = keys(v, at, ['type', 'title', 'source', 'x', 'where', 'series', 'splitBy', 'splitLabels', 'format', 'span', 'keep', 'measure', 'shape', 'forms', 'note'], ['source', 'x', 'series']);
 			const w = where(o.where, `${at}.where`);
 			const span = spanOf(o, at);
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			const src = source(o);
 			return {
 				type: 'chart', ...title(o), source: src, x: name(o.x, `${at}.x`, FIELD), ...(w ? { where: w } : {}),
@@ -1586,7 +1594,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 		case 'flow': {
 			const o = keys(v, at, ['type', 'title', 'source', 'where', 'value', 'format', 'views', 'top', 'note', 'rate', 'rateBy'], ['source', 'value', 'views']);
 			const w = where(o.where, `${at}.where`);
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			const src = source(o);
 			const value = name(o.value, `${at}.value`, FIELD), fmt = rowlessFormat(o.format, `${at}.format`, 'a flow\'s sum');
 			const rate = own(o, 'rate') ? rateDef(o.rate, `${at}.rate`, value, { format: fmt }, knownFormat(o.format)) : undefined;
@@ -1615,7 +1623,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 		case 'bars': {
 			const o = keys(v, at, ['type', 'title', 'source', 'where', 'category', 'labels', 'series', 'format', 'shape', 'order', 'top', 'note'], ['source', 'category', 'series']);
 			const w = where(o.where, `${at}.where`);
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			const series = seriesOf(o, at);
 			if (new Set(series.map(s => s.field)).size < series.length) throw new DefError(`${at}.series: a field twice`);
 			const category = name(o.category, `${at}.category`, FIELD);
@@ -1666,7 +1674,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 		}
 		case 'actions': {
 			const o = keys(v, at, ['type', 'title', 'actions', 'note'], ['actions']);
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			return {
 				type: 'actions', ...title(o), actions: list(o.actions, `${at}.actions`, MAX.actions, (x, a) => {
 					const id = name(x, a, ID);
@@ -1699,7 +1707,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 		}
 		case 'log': {
 			const o = keys(v, at, ['type', 'title', 'source', 'empty'], ['source']);
-			const empty = optText(o, 'empty', at, 200);
+			const empty = optText(o, 'empty', at, 200, false, PLACE.empty);
 			return { type: 'log', ...title(o), source: source(o, 'job'), ...(empty ? { empty } : {}) };
 		}
 		case 'download': {
@@ -1708,7 +1716,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 			const made = own(o, 'action') ? button(o, 'action') : undefined;
 			if (made && made.a.reply !== 'file') throw new DefError(t('sewr.core.plugin-page.doesn_t_reply_with_a', '{at}: {id} doesn\'t reply with a file (reply: file)', { at, id: made.id }));
 			const label = optText(o, 'label', at, MAX.label) ?? made?.a.label ?? t('sewr.core.plugin-page.download', 'Download');
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			if (own(o, 'name') && !fileName(o.name)) throw new DefError(`${at}.name: not a file name`);
 			return {
 				type: 'download', ...title(o), label, ...(made ? { action: made.id } : { source: source(o, 'file') }),
@@ -1718,8 +1726,8 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 		case 'qr': {
 			const o = keys(v, at, ['type', 'title', 'source', 'field', 'row', 'where', 'empty', 'note'], ['source', 'field']);
 			const w = where(o.where, `${at}.where`);
-			const empty = optText(o, 'empty', at, 200);
-			const note = optText(o, 'note', at, 600, true);
+			const empty = optText(o, 'empty', at, 200, false, PLACE.empty);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			return {
 				type: 'qr', ...title(o), source: source(o), field: name(o.field, `${at}.field`, FIELD), row: own(o, 'row') ? oneOf(o.row, `${at}.row`, ['first', 'last'] as const, 'row', 'last') : 'last',
 				...(w ? { where: w } : {}), ...(empty ? { empty } : {}), ...(note ? { note } : {}),
@@ -1732,7 +1740,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 			// the text and its version are the client's to send, never rpcd's file write
 			if (a.open !== undefined || (a.call !== NO_CALL && a.call.object !== own_)) throw new DefError(`${at}.write: ${id} goes only to the definition's own object, ${own_}`);
 			if (isObj(a.call.params) && ['text', 'version'].some(k => own(a.call.params as object, k))) throw new DefError(`${at}.write: ${id}'s text and version are the client's to send`);
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			const read = source(o, 'file', 'read');
 			// edits held across another choice would go to a file they didn't come from
 			if (callInput(d.sources.get(read)!)) throw new DefError(`${at}.read: a file block's source takes no input`);
@@ -1743,7 +1751,7 @@ export function block(v: unknown, at: string, d: Shared, hasForm: boolean, inTab
 			if (d.builtIn) throw new DefError(t('sewr.core.plugin-page.a_built_in_definition', '{at}: a built-in definition has no object of its own for an upload block', { at }));
 			// (the block calls the definition's own object, which a page may not call if it's one of sewr's)
 			if (DENIED_OBJECT(`${d.id}-sewr`)) throw new DefError(t('sewr.core.plugin-page.a_page_may_not', '{at}: a page may not call {id}-sewr, which an upload block does', { at, id: d.id }));
-			const note = optText(o, 'note', at, 600, true);
+			const note = optText(o, 'note', at, 600, true, PLACE.help);
 			const accept = own(o, 'accept') ? list(o.accept, `${at}.accept`, UPLOAD_ACCEPT, (x, a) => {
 				if (typeof x !== 'string' || !SUFFIX.test(x)) throw new DefError(t('sewr.core.plugin-page.not_a_file_name_s', '{at}: not a file name\'s ending (.db, .tar.gz)', { at: a }));
 				return x;
@@ -1786,7 +1794,7 @@ function textInput(o: Record<string, unknown>, at: string, label: string): Input
 	if (!own(o, 'validate')) throw new DefError(t('sewr.core.plugin-page.validate_is_missing_a_text', '{at}: “validate” is missing (a text input is checked by one of the validators)', { at }));
 	const validate = oneOf(o.validate, `${at}.validate`, VALIDATORS, 'validator', VALIDATORS[0]);
 	const maxLength = own(o, 'maxLength') ? int(o.maxLength, `${at}.maxLength`, 1, MAX.inputText) : MAX.inputText;
-	const placeholder = optText(o, 'placeholder', at, MAX.label);
+	const placeholder = optText(o, 'placeholder', at, MAX.label, false, PLACE.example);
 	let def = '';
 	if (own(o, 'default')) {
 		const d = o.default;
@@ -1828,14 +1836,14 @@ export function inputChoices(d: Shared, id: string): void {
 			const x = isObj(s.params) ? s.params[p] : undefined;
 			const input = tv === 'int' && isObj(x) && typeof x.input === 'string' ? x.input : undefined, i = input && d.inputs.get(input);
 			if (!i) continue;
-			if (i.default && int32(i.default) === undefined) throw new DefError(`inputs.${input}.default: isn't ${INT32_TEXT()}, as sources.${k} sends it`);
+			if (i.default && int32(i.default) === undefined) throw new DefError(t('sewr.core.plugin-page.input_default_not_int32', '{at}: isn\'t {int32_text}, as {source} sends it', { at: `inputs.${input}.default`, int32_text: INT32_TEXT(), source: `sources.${k}` }));
 			i.int = true;
 		}
 	}
 	for (const [k, s] of d.sources) {
 		const i = callInput(s);
 		if (i && d.inputs.get(i)?.choicesFrom && s.object !== `${id}-sewr`)
-			throw new DefError(`sources.${k}: input ${i}'s choices come from the router: a call with one goes only to the definition's own object, ${id}-sewr`);
+			throw new DefError(t('sewr.core.plugin-page.router_choices_own_object', '{at}: input {input}\'s choices come from the router: a call with one goes only to the definition\'s own object, {object}', { at: `sources.${k}`, input: i, object: `${id}-sewr` }));
 	}
 }
 
@@ -1895,7 +1903,7 @@ export function thenCycle(sources: Map<string, Source>) {
 	const state = new Map<string, 'open' | 'done'>();
 	const visit = (id: string, path: string[]) => {
 		if (state.get(id) === 'done') return;
-		if (state.get(id) === 'open') throw new DefError(`sources: then goes round in a cycle (${[...path, id].join(' → ')})`);
+		if (state.get(id) === 'open') throw new DefError(t('sewr.core.plugin-page.then_cycle', '{at}: then goes round in a cycle ({path})', { at: 'sources', path: [...path, id].join(' → ') }));
 		state.set(id, 'open');
 		for (const tv of sources.get(id)!.then) visit(tv, [...path, id]);
 		state.set(id, 'done');
@@ -1913,7 +1921,7 @@ export function pageKeys(a: Action, at: string, what: string): void {
 
 // a protocol has no inputs: a source of one that takes one, unknown
 export const inputInProtocol = (s: CallSpec, at: string) => {
-	if (inputsIn(s.params).length) unknown(at, 'a source with an input in a protocol');
+	if (inputsIn(s.params).length) unknown(at, t('sewr.core.plugin-page.protocol_source_with_input', 'a source with an input in a protocol'));
 };
 
 // a button's panel field
@@ -1921,9 +1929,9 @@ function panelField(v: unknown, at: string): PanelField {
 	const o = keys(v, at, ['name', 'label', 'type', 'help', 'placeholder', 'required', 'validate', 'file', 'binary', 'default'], ['name', 'label', 'type']);
 	const type = oneOf(o.type, `${at}.type`, ['text', 'list', 'textarea'] as const, t('sewr.core.plugin-page.field_type', 'field type'), 'text');
 	const f: PanelField = { name: name(o.name, `${at}.name`, FIELD), label: text(o.label, `${at}.label`, MAX.label), type };
-	const help = optText(o, 'help', at, 400);
+	const help = optText(o, 'help', at, 400, false, PLACE.help);
 	if (help) f.help = help;
-	const placeholder = optText(o, 'placeholder', at, MAX.label);
+	const placeholder = optText(o, 'placeholder', at, MAX.label, false, PLACE.example);
 	if (placeholder) f.placeholder = placeholder;
 	if (own(o, 'required')) f.required = bool(o.required, `${at}.required`);
 	if (own(o, 'validate')) {
@@ -1964,7 +1972,7 @@ export function checkAction(x: unknown, at: string, inputs: Map<string, Input>, 
 	const o = keys(x, at, ['label', 'call', 'open', 'confirm', 'needs', 'unavailable', 'busyWhile', 'exit', 'done', 'refresh', 'reply', 'fields', 'secret'], ['label']);
 	if (own(o, 'call') && own(o, 'open')) throw new DefError(t('sewr.core.plugin-page.a_call_or_a_page', '{at}: a call or a page to open, not both', { at }));
 	// neither: a form of button a newer client may know
-	if (!own(o, 'call') && !own(o, 'open')) unknown(at, 'a button with no call this client knows');
+	if (!own(o, 'call') && !own(o, 'open')) unknown(at, t('sewr.core.plugin-page.button_no_known_call', 'a button with no call this client knows'));
 	if (own(o, 'open')) for (const k of ['reply', 'fields', 'secret', 'exit']) if (own(o, k)) throw new DefError(`${at}.${k}: a button that opens a page makes no call`);
 	// (the whole page, without a sub: "")
 	const opens = own(o, 'open') ? (o.open === '' ? '' : name(o.open, `${at}.open`, FILE_NAME)) : undefined;
@@ -1977,7 +1985,7 @@ export function checkAction(x: unknown, at: string, inputs: Map<string, Input>, 
 		label: text(o.label, `${at}.label`, MAX.label), call: c ? callSpec(c, `${at}.call`, inputs, 'action', id, builtIn) : NO_CALL,
 		...(opens !== undefined ? { open: pagePath(id, opens) } : {}),
 		needs: own(o, 'needs') ? rowsOf(reloads(o.needs, `${at}.needs`, sources, MAX.refresh), `${at}.needs`) : [],
-		exit: own(o, 'exit') ? strMap(o.exit, `${at}.exit`) : Object.create(null),
+		exit: own(o, 'exit') ? strMap(o.exit, `${at}.exit`, PLACE.error) : Object.create(null),
 		refresh: own(o, 'refresh') ? reloads(o.refresh, `${at}.refresh`, sources, MAX.refresh) : [],
 	};
 	if (own(o, 'reply')) a.reply = oneOf(o.reply, `${at}.reply`, ['fill', 'show', 'file'] as const, t('sewr.core.plugin-page.reply_kind', 'reply kind'), 'fill');
@@ -1994,20 +2002,20 @@ export function checkAction(x: unknown, at: string, inputs: Map<string, Input>, 
 		throw new DefError(`${at}.call.params: no field “${f.field}” in its panel`);
 	for (const code of Object.keys(a.exit)) if (!/^[1-9]\d{0,2}$/.test(code)) throw new DefError(`${at}.exit: “${code.slice(0, 20)}” isn't an exit status`);
 	for (const k of ['unavailable', 'done'] as const) {
-		const tv = optText(o, k, at, 400);
+		const tv = optText(o, k, at, 400, false, PLACE.outcome);
 		if (tv) a[k] = tv;
 	}
 	if (isObj(o.confirm) && own(o.confirm, 'field')) {
 		// { text, key, field }: the question, its translation key (required, so an older checker reads
 		// it as { text, key } with an unknown key: it leaves out the pages using it, not the definition),
 		// and the row's field its confirming button names
-		const q = keys(o.confirm, `${at}.confirm`, ['text', 'key', 'field'], ['text', 'key', 'field']);
+		const q = keys(o.confirm, `${at}.confirm`, ['text', 'key', 'kind', 'field'], ['text', 'key', 'field']);
 		if (typeof q.text !== 'string') throw new DefError(`${at}.confirm.text: not a string`);
-		a.confirm = text({ text: q.text, key: q.key }, `${at}.confirm`, 400);
+		a.confirm = text({ text: q.text, key: q.key, ...(own(q, 'kind') ? { kind: q.kind } : {}) }, `${at}.confirm`, 400, false, PLACE.confirm);
 		a.confirmField = name(q.field, `${at}.confirm.field`, FIELD);
 		// (where the button is used decides: a row's has one to name, any other is a fault there)
 	} else {
-		const tv = optText(o, 'confirm', at, 400);
+		const tv = optText(o, 'confirm', at, 400, false, PLACE.confirm);
 		if (tv) a.confirm = tv;
 	}
 	if (own(o, 'busyWhile')) {
@@ -2045,7 +2053,7 @@ export function checkPage(o: Record<string, unknown>, at: string, id: string, d:
 	if (english !== page.title) page.english = english;
 	if (own(o, 'group')) page.group = oneOf(o.group, `${at}.group`, PAGE_GROUPS, 'group', 'Plugins');
 	if (own(o, 'order')) page.order = int(o.order, `${at}.order`, 0, 99);
-	const intro = optText(o, 'intro', at, MAX.text, true);
+	const intro = optText(o, 'intro', at, MAX.text, true, PLACE.help);
 	if (intro) page.intro = intro;
 	if (own(o, 'form')) page.form = form(o.form, `${at}.form`, { ...d, id });
 	page.blocks = list(o.blocks, `${at}.blocks`, MAX.blocks, (b, a) => block(b, a, { ...d, id }, !!page.form), 1).flatMap(b => (b ? [b] : []));
@@ -2091,11 +2099,11 @@ export function checkPage(o: Record<string, unknown>, at: string, id: string, d:
 		if (a.confirmField && !formValuesIn(a.call.params).some(v => 'row' in v) && (pressed.has(id) || writes.has(id) || flat.some(b => b.type === 'download' && b.action === id)))
 			throw new DefError(`${at}: button ${id}'s confirm.field: only a row's button names its row (it takes no { "row": … })`);
 		if (writes.has(id) && pressed.has(id)) throw new DefError(t('sewr.core.plugin-page.button_writes_a_file_block', '{at}: button {id} writes a file block\'s text: only that block\'s Save makes it', { at, id }));
-		if ((a.fields || a.secret) && !pressed.has(id)) unknown(`actions.${id}`, 'a panel on a button outside an actions block');
-		if (pressed.has(id) && a.reply === 'file') unknown(`actions.${id}`, 'a button that makes a file outside a download block');
-		if (writes.has(id) && a.reply) unknown(`actions.${id}`, 'a file block\'s Save that uses a reply');
+		if ((a.fields || a.secret) && !pressed.has(id)) unknown(`actions.${id}`, t('sewr.core.plugin-page.panel_outside_actions', 'a panel on a button outside an actions block'));
+		if (pressed.has(id) && a.reply === 'file') unknown(`actions.${id}`, t('sewr.core.plugin-page.file_outside_download', 'a button that makes a file outside a download block'));
+		if (writes.has(id) && a.reply) unknown(`actions.${id}`, t('sewr.core.plugin-page.file_save_with_reply', 'a file block\'s Save that uses a reply'));
 		if (pressed.has(id) && a.reply === 'fill' && !page.form?.sections.some(s => 'section' in s)) throw new DefError(t('sewr.core.plugin-page.button_fills_a_form_and', '{at}: button {id} fills a form, and the page\'s has no named section', { at, id }));
-		for (const f of a.fields ?? []) if (isObj(f.default) && 'row' in f.default) throw new DefError(`actions.${id}.fields: ${f.name}'s default: a page has no rows`);
+		for (const f of a.fields ?? []) if (isObj(f.default) && 'row' in f.default) throw new DefError(t('sewr.core.plugin-page.field_default_no_rows', '{at}: {field}\'s default: a page has no rows', { at: `actions.${id}.fields`, field: f.name }));
 	}
 	page.inputs = new Map([...d.inputs].filter(([k]) => used.inputs.has(k)));
 	page.sources = new Map([...d.sources].filter(([k]) => used.sources.has(k)));
@@ -2416,11 +2424,11 @@ export function parseSource(parse: Parse, reply: unknown): Row[] {
 	if (parse.as === 'json') {
 		if (parse.from) {
 			const tv = isObj(reply) ? reply[parse.from] : undefined;
-			if (typeof tv !== 'string') throw new Error(`the reply has no ${parse.from}`);
+			if (typeof tv !== 'string') throw new Error(t('sewr.core.plugin-page.reply_has_no', 'the reply has no {key}', { key: parse.from }));
 			try {
 				reply = JSON.parse(tv);
 			} catch {
-				throw new Error(`the reply's ${parse.from} isn't JSON`);
+				throw new Error(t('sewr.core.plugin-page.reply_key_not_json', 'the reply\'s {key} isn\'t JSON', { key: parse.from }));
 			}
 		}
 		// column names for rows that are arrays (nlbw's { columns, data })
@@ -2504,7 +2512,7 @@ function tableChoices(o: Record<string, unknown>, at: string, columns: Item[]): 
 	if (own(o, 'filter')) {
 		const f = onOrKeys('filter', ['placeholder', 'fields']);
 		if (f) {
-			const placeholder = optText(f, 'placeholder', `${at}.filter`, MAX.label);
+			const placeholder = optText(f, 'placeholder', `${at}.filter`, MAX.label, false, PLACE.example);
 			// (a field a column draws, as its value or its second line; a
 			// package's slot columns are never filtered by, so not theirs)
 			const fields = own(f, 'fields') ? list(f.fields, `${at}.filter.fields`, MAX.items, (x, a) => {
@@ -2573,7 +2581,7 @@ function chartKind(o: Record<string, unknown>, at: string): ChartKind {
 	const fit = measureForms(measure, shape);
 	const forms = own(o, 'forms') ? [...new Set(list(o.forms, `${at}.forms`, FORMS.length, (f, a) => {
 		const form = oneOf(f, a, FORMS, 'form', fit[0]);
-		if (!fit.includes(form)) unknown(a, `“${form}” doesn't fit its measure and shape (${fit.join(', ')} do)`);
+		if (!fit.includes(form)) unknown(a, t('sewr.core.plugin-page.form_doesnt_fit', '“{form}” doesn\'t fit its measure and shape ({forms} do)', { form, forms: fit.join(', ') }));
 		return form;
 	}, 1))] : undefined;
 	if (shape === 'pair' && Array.isArray(o.series) && o.series.length !== 2) throw new DefError(`${at}.shape: a pair has two series, in and out`);
@@ -2646,7 +2654,8 @@ export function pluginFormDef(f: NonNullable<PluginPage['form']>, rows: SourceRo
 			// a list leaves out a section the form has on its own (by name)
 			const singles = new Set(f.sections.flatMap(x => ('section' in x ? [x.section] : [])));
 			const fixed = !!s.readOnlyUnless && readOnly(s.readOnlyUnless);
-			const help = [s.help, fixed ? s.readOnlyNote : undefined].filter(Boolean).join(' ');
+			// (its help may be hidden, never that it's read-only: a state)
+			const help = sentences(fixed ? closed(s.help ?? '') : s.help ?? '', fixed ? s.readOnlyNote ?? '' : '');
 			const fields: Field[] = [];
 			fields.push(...s.fields.map(j => withCalls(formFieldDef(j, rows, fixed), j, calls, () => fields)));
 			const across = acrossFields(s, fields);
@@ -2829,11 +2838,11 @@ export function withCalls(f: Field, j: FormJsonField, calls: FieldCalls | undefi
 				const why = notSent(s, c);
 				if (why) throw new Error(why);
 				const x = replyRows(s, await ubus.call(c.object, c.method, c.params))[0]?.[value];
-				if (!x) throw new Error('the router\'s answer has no value');
+				if (!x) throw new Error(t('sewr.core.plugin-page.answer_has_no_value', 'the router\'s answer has no value'));
 				// a value of the kind it's worked out from (a key's: a key), one line of plain text
 				const of = rowFields().find(y => y.option === from);
-				const bad = !shownLine(x) ? t('sewr.core.plugin-page.not_plain_text', 'not plain text') : of?.validate && validateField({ option: of.option, label: of.label, type: 'text', validate: of.validate }, x);
-				if (bad) throw new Error(`the router's answer: ${bad}`);
+				const bad = !shownLine(x) ? protect('error', t('sewr.core.plugin-page.not_plain_text', 'not plain text')) : of?.validate && validateField({ option: of.option, label: of.label, type: 'text', validate: of.validate }, x);
+				if (bad) throw new Error(t('sewr.core.plugin-page.answer_refused', 'the router\'s answer: {problem}', { problem: bad }));
 				return x;
 			},
 			offered: ctx => calls.may('source', source, ctx),

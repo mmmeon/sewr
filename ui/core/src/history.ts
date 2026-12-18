@@ -34,6 +34,7 @@ import { isSecretOption, valueText } from './change-text.ts';
 import { isList } from './format-value.ts';
 import { errorText } from './errors.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 /** an option's value in a record: a string, a list's strings, null for none */
 export type HistoryValue = string | string[] | null;
@@ -131,7 +132,7 @@ export const MASK_ALL: SecretRule = () => true;
 
 const SECRET = '••••';
 function shownValue(config: string, option: string, v: HistoryValue, secret: SecretRule = isSecretOption): string {
-	if (v === null) return 'none';
+	if (v === null) return t('sewr.core.history.no_value', 'none');
 	if (secret(config, option)) return SECRET;
 	return Array.isArray(v) ? `[${v.map(valueText).join(', ')}]` : valueText(v);
 }
@@ -199,7 +200,7 @@ function optionsBefore(c: HistoryChange): Record<string, HistoryValue> | null {
 }
 
 
-const TOO_BIG = () => t('sewr.core.history.too_big', 'Its changes were too many to keep, only which configs it changed.');
+const TOO_BIG = () => protect('state', t('sewr.core.history.too_big', 'Its changes were too many to keep, only which configs it changed.'));
 
 /**
  * Why a record can't be undone whatever the router has now (none: it may
@@ -272,7 +273,7 @@ export function planUndo(record: HistoryRecord, committed: Record<string, Commit
 		const now = optionsOf(s);
 		const whole = c.anonymous || c.op === 'added' ? optionsAfter(c) : null;
 		if ((c.anonymous || c.op === 'added') && !whole) {
-			conflicts.push(t('sewr.core.history.the_record_lacks_its_options', '{at}: the record lacks its options, so it can\'t be found for certain.', { at }));
+			conflicts.push(t('sewr.core.history.the_record_lacks_its_options_conflict', '{at}: the record lacks its options, so it can\'t be found for certain.', { at }));
 			continue;
 		}
 		const differ = whole

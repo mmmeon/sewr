@@ -5,9 +5,9 @@
 import type { Section } from '../load.ts';
 import type { KernelRoute, Neighbour, NeighbourState, PolicyRoute, PolicyRule, Routing } from '../netstate.ts';
 import type { LiveRoute } from '../routes.ts';
-import { type Column, mapSection, NONE, statsText, type Tone, type ViewRow } from './common.ts';
-import { perLocale, t } from '../i18n.ts';
-import { aside } from '../locale.ts';
+import { around, type Column, mapSection, NONE, statsText, type Tone, type ViewRow } from './common.ts';
+import { perLocaleList, t } from '../i18n.ts';
+import { aside, protect } from '../locale.ts';
 
 export const ROUTING_POLL_MS = 10_000;
 export const LIVE_ROUTES_POLL_MS = 10_000;
@@ -17,7 +17,7 @@ export const DEFAULT_NOTE = () => t('sewr.core.views.routing.default_note', '(de
 
 export type RouteColumn = 'target' | 'via' | 'device' | 'metric';
 
-export const routeColumns: Column<RouteColumn>[] = perLocale((): Column<RouteColumn>[] => ([
+export const routeColumns: Column<RouteColumn>[] = perLocaleList((): Column<RouteColumn>[] => ([
 	{ key: 'target', header: t('sewr.core.views.routing.route_target', 'Target') },
 	{ key: 'via', header: t('sewr.core.views.routing.via', 'Via') },
 	{ key: 'device', header: t('sewr.core.common.device', 'Device') },
@@ -44,7 +44,7 @@ export const routeRows = (items: KernelRoute[]): RouteRow[] => items.map((r, i) 
 
 export type RuleColumn = 'priority' | 'rule';
 
-export const ruleColumns: Column<RuleColumn>[] = perLocale((): Column<RuleColumn>[] => ([
+export const ruleColumns: Column<RuleColumn>[] = perLocaleList((): Column<RuleColumn>[] => ([
 	{ key: 'priority', header: t('sewr.core.routes.priority', 'Priority') },
 	{ key: 'rule', header: t('sewr.core.views.routing.rule', 'Rule') },
 ]));
@@ -61,7 +61,7 @@ export const ruleRows = (items: PolicyRule[]): RuleRow[] => items.map((r, i) => 
 
 export type TableRouteColumn = 'table' | RouteColumn;
 
-export const tableRouteColumns: Column<TableRouteColumn>[] = perLocale((): Column<TableRouteColumn>[] => ([{ key: 'table', header: t('sewr.core.routes.table', 'Table') }, ...routeColumns]));
+export const tableRouteColumns: Column<TableRouteColumn>[] = perLocaleList((): Column<TableRouteColumn>[] => ([{ key: 'table', header: t('sewr.core.routes.table', 'Table') }, ...routeColumns]));
 
 export interface TableRouteRow extends ViewRow<TableRouteColumn> {
 	route: PolicyRoute;
@@ -81,7 +81,7 @@ export const tableRouteRows = (items: PolicyRoute[]): TableRouteRow[] => items.m
 
 export type NeighbourColumn = 'address' | 'host' | 'mac' | 'device' | 'state';
 
-export const neighbourColumns: Column<NeighbourColumn>[] = perLocale((): Column<NeighbourColumn>[] => ([
+export const neighbourColumns: Column<NeighbourColumn>[] = perLocaleList((): Column<NeighbourColumn>[] => ([
 	{ key: 'address', header: t('sewr.core.common.address', 'Address') },
 	{ key: 'host', header: t('sewr.core.common.host', 'Host') },
 	{ key: 'mac', header: 'MAC' },
@@ -116,8 +116,8 @@ export interface RoutingView {
 	policy: Section<{ rules: RuleRow[]; tables: TableRouteRow[]; note: string; tablesNote: string; errors: string[]; truncated?: string }>;
 	// undefined: not loaded, without the grant (noNeighbours says why)
 	neighbours?: Section<{ rows: NeighbourRow[]; note: string; source?: string; truncated?: string }>;
-	noNeighbours: [before: string, group: string, after: string]; // the ACL group as code
-	staticHint: [before: string, link: string, after: string]; // where static routes are set: a link to the Routes page
+	noNeighbours: readonly [before: string, group: string, after: string]; // the ACL group as code
+	staticHint: readonly [before: string, link: string, after: string]; // where static routes are set: a link to the Routes page ('' while explanations are hidden)
 	footer: string;
 }
 
@@ -128,24 +128,24 @@ export const routingView = (data: Routing): RoutingView => ({
 		note: aside('explain', r.hidden6
 			? t('sewr.core.views.routing.explain.what_the_kernel_routes_hidden', 'What the kernel routes by now: IPv4\'s main table (its other tables below), and IPv6\'s from every table, policy routing\'s included (the router\'s own addresses, multicast and cached routes left out: {hidden}).', { hidden: r.hidden6 })
 			: t('sewr.core.views.routing.explain.what_the_kernel_routes_by', 'What the kernel routes by now: IPv4\'s main table (its other tables below), and IPv6\'s from every table, policy routing\'s included (the router\'s own addresses, multicast and cached routes left out).')),
-		truncated: r.truncated ? t('sewr.core.views.routing.the_tables_are_longer_than', 'The tables are longer than the router hands over; only the start is shown.') : undefined,
+		truncated: r.truncated ? protect('warning', t('sewr.core.views.routing.the_tables_are_longer_than', 'The tables are longer than the router hands over; only the start is shown.')) : undefined,
 	})),
 	policy: mapSection(data.policy, p => ({
 		rules: ruleRows(p.rules),
 		tables: tableRouteRows(p.routes),
 		note: aside('explain', t('sewr.core.views.routing.explain.which_table_a_packet_looks', 'Which table a packet looks up (IPv4): the rules in priority order, the first that matches and finds a route wins.')),
-		tablesNote: t('sewr.core.views.routing.ipv4_s_tables_besides_main', 'IPv4\'s tables besides main and local (the router\'s own addresses).'),
+		tablesNote: aside('explain', t('sewr.core.views.routing.explain.ipv4_s_tables_besides_main', 'IPv4\'s tables besides main and local (the router\'s own addresses).')),
 		errors: p.errors,
-		truncated: p.truncated ? t('sewr.core.views.routing.more_than_the_router_hands', 'More than the router hands over; only the start is shown.') : undefined,
+		truncated: p.truncated ? protect('warning', t('sewr.core.views.routing.more_than_the_router_hands', 'More than the router hands over; only the start is shown.')) : undefined,
 	})),
 	neighbours: data.neighbours && mapSection(data.neighbours, n => ({
 		rows: neighbourRows(n.list),
-		note: aside('explain', `${t('sewr.core.views.routing.explain.the_devices_the_router_has', 'The devices the router has talked to directly lately, with what it knows of each (ARP for IPv4, neighbour discovery for IPv6);')} ${t('sewr.core.views.routing.explain.names_from_the_dhcp_leases', 'names from the DHCP leases.')}`),
+		note: aside('explain', t('sewr.core.views.routing.explain.neighbours_note', 'The devices the router has talked to directly lately, with what it knows of each (ARP for IPv4, neighbour discovery for IPv6); names from the DHCP leases.')),
 		source: n.note,
-		truncated: n.truncated ? t('sewr.core.views.routing.more_neighbours_than_the_router', 'More neighbours than the router hands over; only the start is shown.') : undefined,
+		truncated: n.truncated ? protect('warning', t('sewr.core.views.routing.more_neighbours_than_the_router', 'More neighbours than the router hands over; only the start is shown.')) : undefined,
 	})),
-	noNeighbours: [`${t('sewr.core.views.routing.not_shown_the_neighbour_table', 'Not shown: the neighbour table lists every device on the LAN, which needs the')} `, 'private-sewr-watch-hosts', ' grant.'],
-	staticHint: [`${t('sewr.core.views.routing.static_routes_are_set_on', 'Static routes are set on the')} `, t('sewr.core.pages.title.routes', 'Routes'), ' page.'],
+	noNeighbours: around(group => protect('state', t('sewr.core.views.routing.neighbours_need_grant', 'Not shown: the neighbour table lists every device on the LAN, which needs the {group} grant.', { group })), 'private-sewr-watch-hosts'),
+	staticHint: around(page => aside('explain', t('sewr.core.views.routing.explain.static_routes_are_set_on', 'Static routes are set on the {page} page.', { page })), t('sewr.core.pages.title.routes', 'Routes')),
 	footer: statsText(data),
 });
 
@@ -153,7 +153,7 @@ export const routingView = (data: Routing): RoutingView => ({
 
 export type LiveRouteColumn = 'target' | 'gateway' | 'interface' | 'metric';
 
-export const liveRouteColumns: Column<LiveRouteColumn>[] = perLocale((): Column<LiveRouteColumn>[] => ([
+export const liveRouteColumns: Column<LiveRouteColumn>[] = perLocaleList((): Column<LiveRouteColumn>[] => ([
 	{ key: 'target', header: t('sewr.core.views.routing.route_target', 'Target') },
 	{ key: 'gateway', header: t('sewr.core.common.gateway', 'Gateway') },
 	{ key: 'interface', header: t('sewr.core.common.interface', 'Interface') },
@@ -173,7 +173,7 @@ export interface LiveRouteRow extends ViewRow<LiveRouteColumn> {
 
 export const liveRouteRows = (routes: LiveRoute[]): LiveRouteRow[] => routes.map(r => {
 	const d = isDefault(r.target), gateway = r.gateway ?? t('sewr.core.views.routing.on_the_link', 'on the link');
-	const deviceNote = r.device ? `(${r.device})` : undefined, tableNote = r.table ? `· table ${r.table}` : undefined;
+	const deviceNote = r.device ? `(${r.device})` : undefined, tableNote = r.table ? `· ${t('sewr.core.routes.action_table', 'table {table}', { table: r.table })}` : undefined;
 	const metric = String(r.metric ?? 0), mtuNote = r.mtu ? `· MTU ${r.mtu}` : undefined;
 	return {
 		key: `${r.interface}${r.target}${r.gateway}${r.metric}${r.table}`, route: r, isDefault: d, gateway, onLink: !r.gateway,

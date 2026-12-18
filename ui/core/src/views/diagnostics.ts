@@ -8,7 +8,7 @@ import { type Ubus } from '../client.ts';
 import { errorText } from '../errors.ts';
 import { t } from '../i18n.ts';
 import { fixed } from '../intl.ts';
-import { aside } from '../locale.ts';
+import { aside, protect } from '../locale.ts';
 
 export const DIAG_NOTE = () => aside('explain', t('sewr.core.views.diagnostics.explain.diag_note', 'Each tool runs on the router with fixed settings and a time limit; only one runs at a time.'));
 export const NO_DIAG_TOOLS = () => t('sewr.core.views.diagnostics.no_diag_tools', 'This router has none of the tools (ping, traceroute, nslookup).');
@@ -19,23 +19,23 @@ export const diagLoadErrorText = (error: string) => t('sewr.core.views.diagnosti
 export const diagToolLabel = (tv: DiagTool) => DIAG_TOOLS.find(x => x.id === tv)?.label ?? tv;
 
 // what a tool does, with the router's settings
-export const diagToolHelp = (tools: DiagTools, tv: DiagTool) => (tv.startsWith('ping') ? t('sewr.core.views.diagnostics.echo_requests_1_s_apart', '{count} echo requests, 1 s apart', { count: tools.count })
-	: tv.startsWith('traceroute') ? t('sewr.core.views.diagnostics.up_to_hops_numeric', 'up to {hops} hops, numeric', { hops: tools.hops }) : t('sewr.core.views.diagnostics.through_the_router_s_resolver', 'through the router\'s resolver'));
+export const diagToolHelp = (tools: DiagTools, tv: DiagTool) => (tv.startsWith('ping') ? aside('explain', t('sewr.core.views.diagnostics.explain.echo_requests_1_s_apart', '{count} echo requests, 1 s apart', { count: tools.count }))
+	: tv.startsWith('traceroute') ? aside('explain', t('sewr.core.views.diagnostics.explain.up_to_hops_numeric', 'up to {hops} hops, numeric', { hops: tools.hops })) : aside('explain', t('sewr.core.views.diagnostics.explain.through_the_router_s_resolver', 'through the router\'s resolver')));
 
 export const diagPlaceholder = (tv: DiagTool) =>
-	(tv === 'nslookup' ? t('sewr.core.views.diagnostics.target_example', 'e.g. {name}', { name: 'openwrt.org' })
-		: t('sewr.core.views.diagnostics.target_example_or', 'e.g. {name} or {address}', { name: 'openwrt.org', address: tv.endsWith('6') ? '2001:db8::1' : '192.168.1.10' }));
+	(tv === 'nslookup' ? aside('example', t('sewr.core.views.diagnostics.example.target_example', 'e.g. {name}', { name: 'openwrt.org' }))
+		: aside('example', t('sewr.core.views.diagnostics.example.target_example_or', 'e.g. {name} or {address}', { name: 'openwrt.org', address: tv.endsWith('6') ? '2001:db8::1' : '192.168.1.10' })));
 
 // a target's error once it's shown (touched: left, or Run pressed)
 export const diagTargetShown = (tool: DiagTool, target: string, touched: boolean) => (touched && target.trim() !== '' ? targetError(tool, target.trim()) : undefined);
 
 // a run under way, and one done
-export const diagRunningText = (r: { tool: DiagTool; target: string }, seconds: number) => t('sewr.core.views.diagnostics.to_s', '{tool} to {target}… {seconds} s', { tool: diagToolLabel(r.tool), target: r.target, seconds: fixed(seconds, 0) });
+export const diagRunningText = (r: { tool: DiagTool; target: string }, seconds: number) => protect('state', t('sewr.core.views.diagnostics.to_s', '{tool} to {target}… {seconds} s', { tool: diagToolLabel(r.tool), target: r.target, seconds: fixed(seconds, 0) }));
 export const diagResultHead = (r: DiagResult) => ({
 	title: t('sewr.core.views.diagnostics.to', '{tool} to {target}', { tool: diagToolLabel(r.tool), target: r.target }),
 	detail: (r.code === 0 ? t('sewr.core.views.diagnostics.done_in', 'done in {seconds} s', { seconds: fixed(r.ms / 1000, 1) }) : t('sewr.core.views.diagnostics.ended_with_code_in', 'ended with code {code} in {seconds} s', { code: r.code, seconds: fixed(r.ms / 1000, 1) })),
 });
-export const OUTPUT_CUT = () => t('sewr.core.views.diagnostics.output_cut', 'The output was cut short.');
+export const OUTPUT_CUT = () => protect('state', t('sewr.core.views.diagnostics.output_cut', 'The output was cut short.'));
 
 interface State {
 	tools?: DiagTools;

@@ -162,6 +162,10 @@
 				"enum": [ "__proto__", "constructor", "prototype", "hasOwnProperty", "toString", "valueOf", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__" ]
 			}
 		},
+		"textKind": {
+			"description": "What a text is (docs/extensions.md, Kinds of text): explain, hint, example and advice a user may hide, each behind its own switch; warning, error, state and confirm never hidden; text anything else. Without one, its place's: help, intro and a block's note explain; a block's or a list's empty and readOnlyNote state; a text block's text, a label, a title, a choice, a map's value text; confirm confirm; done and unavailable state; exit error; a check's message error, or (level hint, said where a warning is) warning; a placeholder example. A label, a title, a choice, a value and a check's message are shown whatever their kind. Needs the sewr-web that knows kinds (docs/versioning.md)",
+			"enum": [ "explain", "hint", "example", "advice", "warning", "error", "state", "confirm", "text" ]
+		},
 		"value": {
 			"description": "A value as written: one line, at most 256 characters, may be empty",
 			"type": "string",
@@ -169,7 +173,7 @@
 			"pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
 		},
 		"text64": {
-			"description": "One line of text, at most 64 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 64 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -178,7 +182,11 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text64" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text64" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
 				}
@@ -230,7 +238,7 @@
 			}
 		},
 		"text8": {
-			"description": "One line of text, at most 8 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 8 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -239,7 +247,11 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text8" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text8" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
 				}
@@ -1118,7 +1130,7 @@
 			]
 		},
 		"text400": {
-			"description": "One line of text, at most 400 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 400 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -1127,9 +1139,38 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text400" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text400" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
+				}
+			]
+		},
+		"textParts400": {
+			"description": "A text (one line, at most 400 characters), or its parts of different kinds, said one after another (the hidden ones left out): 1 to 4 { text, key, kind }, at most 400 characters in all with a space between (checker)",
+			"anyOf": [
+				{ "$ref": "#/$defs/text400" },
+				{
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string",
+								"maxLength": 400,
+								"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+							},
+							"key": { "$ref": "#/$defs/labelKey" },
+							"kind": { "$ref": "#/$defs/textKind" }
+						},
+						"required": [ "text", "key" ],
+						"additionalProperties": false
+					},
+					"minItems": 1,
+					"maxItems": 4
 				}
 			]
 		},
@@ -1139,7 +1180,7 @@
 				"name": { "$ref": "#/$defs/field" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "list", "textarea" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"placeholder": { "$ref": "#/$defs/text64" },
 				"required": { "type": "boolean" },
 				"validate": {
@@ -1241,9 +1282,9 @@
 					"description": "A page of the definition: its sub, or \"\" for the one without"
 				},
 				"confirm": {
-					"description": "Asked first: a text, or { text, key, field } on a table row's button, its confirming button saying the row's field after its label",
+					"description": "Asked first: a text (or its parts), or { text, key, kind, field } on a table row's button, its confirming button saying the row's field after its label",
 					"anyOf": [
-						{ "$ref": "#/$defs/text400" },
+						{ "$ref": "#/$defs/textParts400" },
 						{
 							"type": "object",
 							"properties": {
@@ -1253,6 +1294,7 @@
 									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
 								},
 								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" },
 								"field": { "$ref": "#/$defs/field" }
 							},
 							"required": [ "text", "key", "field" ],
@@ -1334,7 +1376,7 @@
 				"type": { "const": "computed" },
 				"name": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"source": { "$ref": "#/$defs/id" },
 				"value": { "$ref": "#/$defs/field" },
 				"depends": { "$ref": "#/$defs/depends" }
@@ -1349,7 +1391,7 @@
 				"option": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "number", "select", "flag", "list", "textarea" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"required": { "type": "boolean" },
 				"validate": {
 					"enum": [ "ipv4", "ipv6", "ipaddr", "cidr4", "cidr6", "cidr", "netmask", "netdev", "mac", "port", "portrange", "hostname", "host", "uciname", "url", "abspath", "ipprefix", "mark", "key32" ]
@@ -1371,7 +1413,26 @@
 				},
 				"generate": { "$ref": "#/$defs/id" },
 				"default": { "$ref": "#/$defs/value" },
-				"placeholder": { "$ref": "#/$defs/value" },
+				"placeholder": {
+					"anyOf": [
+						{ "$ref": "#/$defs/value" },
+						{
+							"type": "object",
+							"properties": {
+								"text": {
+									"type": "string",
+									"maxLength": 64,
+									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+								},
+								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" }
+							},
+							"required": [ "text", "key" ],
+							"additionalProperties": false
+						}
+					],
+					"description": "A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)"
+				},
 				"depends": { "$ref": "#/$defs/depends" },
 				"clearWhenHidden": { "type": "boolean" },
 				"secret": { "type": "boolean" },
@@ -1460,7 +1521,7 @@
 				"option": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "number", "select", "flag", "list", "textarea" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"required": { "type": "boolean" },
 				"validate": {
 					"enum": [ "ipv4", "ipv6", "ipaddr", "cidr4", "cidr6", "cidr", "netmask", "netdev", "mac", "port", "portrange", "hostname", "host", "uciname", "url", "abspath", "ipprefix", "mark", "key32" ]
@@ -1482,7 +1543,26 @@
 				},
 				"generate": { "$ref": "#/$defs/id" },
 				"default": { "$ref": "#/$defs/value" },
-				"placeholder": { "$ref": "#/$defs/value" },
+				"placeholder": {
+					"anyOf": [
+						{ "$ref": "#/$defs/value" },
+						{
+							"type": "object",
+							"properties": {
+								"text": {
+									"type": "string",
+									"maxLength": 64,
+									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+								},
+								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" }
+							},
+							"required": [ "text", "key" ],
+							"additionalProperties": false
+						}
+					],
+					"description": "A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)"
+				},
 				"depends": { "$ref": "#/$defs/depends" },
 				"clearWhenHidden": { "type": "boolean" },
 				"secret": { "type": "boolean" },
@@ -1572,7 +1652,7 @@
 				"option": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "number", "select", "flag", "list" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"required": { "type": "boolean" },
 				"validate": {
 					"enum": [ "ipv4", "ipv6", "ipaddr", "cidr4", "cidr6", "cidr", "netmask", "netdev", "mac", "port", "portrange", "hostname", "host", "uciname", "url", "abspath", "ipprefix", "mark", "key32" ]
@@ -1594,7 +1674,26 @@
 				},
 				"generate": { "$ref": "#/$defs/id" },
 				"default": { "$ref": "#/$defs/value" },
-				"placeholder": { "$ref": "#/$defs/value" },
+				"placeholder": {
+					"anyOf": [
+						{ "$ref": "#/$defs/value" },
+						{
+							"type": "object",
+							"properties": {
+								"text": {
+									"type": "string",
+									"maxLength": 64,
+									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+								},
+								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" }
+							},
+							"required": [ "text", "key" ],
+							"additionalProperties": false
+						}
+					],
+					"description": "A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)"
+				},
 				"depends": { "$ref": "#/$defs/depends" },
 				"clearWhenHidden": { "type": "boolean" },
 				"secret": { "type": "boolean" },
@@ -1690,7 +1789,7 @@
 				"option": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "number", "select", "flag", "list" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"required": { "type": "boolean" },
 				"validate": {
 					"enum": [ "ipv4", "ipv6", "ipaddr", "cidr4", "cidr6", "cidr", "netmask", "netdev", "mac", "port", "portrange", "hostname", "host", "uciname", "url", "abspath", "ipprefix", "mark", "key32" ]
@@ -1712,7 +1811,26 @@
 				},
 				"generate": { "$ref": "#/$defs/id" },
 				"default": { "$ref": "#/$defs/value" },
-				"placeholder": { "$ref": "#/$defs/value" },
+				"placeholder": {
+					"anyOf": [
+						{ "$ref": "#/$defs/value" },
+						{
+							"type": "object",
+							"properties": {
+								"text": {
+									"type": "string",
+									"maxLength": 64,
+									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+								},
+								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" }
+							},
+							"required": [ "text", "key" ],
+							"additionalProperties": false
+						}
+					],
+					"description": "A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)"
+				},
 				"depends": { "$ref": "#/$defs/depends" },
 				"clearWhenHidden": { "type": "boolean" },
 				"secret": { "type": "boolean" },
@@ -1808,7 +1926,7 @@
 				"option": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "number", "select", "flag", "list" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"required": { "type": "boolean" },
 				"validate": {
 					"enum": [ "ipv4", "ipv6", "ipaddr", "cidr4", "cidr6", "cidr", "netmask", "netdev", "mac", "port", "portrange", "hostname", "host", "uciname", "url", "abspath", "ipprefix", "mark", "key32" ]
@@ -1830,7 +1948,26 @@
 				},
 				"generate": { "$ref": "#/$defs/id" },
 				"default": { "$ref": "#/$defs/value" },
-				"placeholder": { "$ref": "#/$defs/value" },
+				"placeholder": {
+					"anyOf": [
+						{ "$ref": "#/$defs/value" },
+						{
+							"type": "object",
+							"properties": {
+								"text": {
+									"type": "string",
+									"maxLength": 64,
+									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+								},
+								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" }
+							},
+							"required": [ "text", "key" ],
+							"additionalProperties": false
+						}
+					],
+					"description": "A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)"
+				},
 				"depends": { "$ref": "#/$defs/depends" },
 				"clearWhenHidden": { "type": "boolean" },
 				"secret": { "type": "boolean" },
@@ -1926,7 +2063,7 @@
 				"option": { "$ref": "#/$defs/option" },
 				"label": { "$ref": "#/$defs/text64" },
 				"type": { "enum": [ "text", "number", "select", "flag", "list" ] },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"required": { "type": "boolean" },
 				"validate": {
 					"enum": [ "ipv4", "ipv6", "ipaddr", "cidr4", "cidr6", "cidr", "netmask", "netdev", "mac", "port", "portrange", "hostname", "host", "uciname", "url", "abspath", "ipprefix", "mark", "key32" ]
@@ -1935,7 +2072,26 @@
 				"max": { "type": "integer", "minimum": -1000000000, "maximum": 1000000000 },
 				"choices": { "type": "array", "items": { "$ref": "#/$defs/choice" }, "maxItems": 32 },
 				"default": { "$ref": "#/$defs/value" },
-				"placeholder": { "$ref": "#/$defs/value" },
+				"placeholder": {
+					"anyOf": [
+						{ "$ref": "#/$defs/value" },
+						{
+							"type": "object",
+							"properties": {
+								"text": {
+									"type": "string",
+									"maxLength": 64,
+									"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+								},
+								"key": { "$ref": "#/$defs/labelKey" },
+								"kind": { "$ref": "#/$defs/textKind" }
+							},
+							"required": [ "text", "key" ],
+							"additionalProperties": false
+						}
+					],
+					"description": "A value as written (an example of one), or words: { text, key, kind }, an example unless it says (a client that knows kinds)"
+				},
 				"depends": { "$ref": "#/$defs/depends" },
 				"clearWhenHidden": { "type": "boolean" },
 				"secret": { "type": "boolean" },
@@ -2022,7 +2178,7 @@
 			]
 		},
 		"text24": {
-			"description": "One line of text, at most 24 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 24 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -2031,7 +2187,11 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text24" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text24" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
 				}
@@ -2082,7 +2242,7 @@
 			"type": "object",
 			"properties": {
 				"label": { "$ref": "#/$defs/text64" },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"placeholder": { "$ref": "#/$defs/text64" }
 			},
 			"required": [ "label" ],
@@ -2141,7 +2301,7 @@
 			]
 		},
 		"text200": {
-			"description": "One line of text, at most 200 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 200 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -2150,7 +2310,11 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text200" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text200" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
 				}
@@ -2187,7 +2351,7 @@
 			"description": "A check across a section's fields (it compares at least one option)"
 		},
 		"text48": {
-			"description": "One line of text, at most 48 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 48 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -2196,9 +2360,38 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text48" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text48" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
+				}
+			]
+		},
+		"textParts200": {
+			"description": "A text (one line, at most 200 characters), or its parts of different kinds, said one after another (the hidden ones left out): 1 to 4 { text, key, kind }, at most 200 characters in all with a space between (checker)",
+			"anyOf": [
+				{ "$ref": "#/$defs/text200" },
+				{
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string",
+								"maxLength": 200,
+								"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff\\n]*$"
+							},
+							"key": { "$ref": "#/$defs/labelKey" },
+							"kind": { "$ref": "#/$defs/textKind" }
+						},
+						"required": [ "text", "key" ],
+						"additionalProperties": false
+					},
+					"minItems": 1,
+					"maxItems": 4
 				}
 			]
 		},
@@ -2208,9 +2401,9 @@
 				"type": "object",
 				"properties": {
 					"title": { "$ref": "#/$defs/text48" },
-					"help": { "$ref": "#/$defs/text400" },
+					"help": { "$ref": "#/$defs/textParts400" },
 					"readOnlyUnless": { "$ref": "#/$defs/id" },
-					"readOnlyNote": { "$ref": "#/$defs/text400" },
+					"readOnlyNote": { "$ref": "#/$defs/textParts400" },
 					"checks": { "type": "array", "items": { "$ref": "#/$defs/check" }, "maxItems": 8 },
 					"section": { "$ref": "#/$defs/section" },
 					"fields": {
@@ -2227,9 +2420,9 @@
 				"type": "object",
 				"properties": {
 					"title": { "$ref": "#/$defs/text48" },
-					"help": { "$ref": "#/$defs/text400" },
+					"help": { "$ref": "#/$defs/textParts400" },
 					"readOnlyUnless": { "$ref": "#/$defs/id" },
-					"readOnlyNote": { "$ref": "#/$defs/text400" },
+					"readOnlyNote": { "$ref": "#/$defs/textParts400" },
 					"checks": { "type": "array", "items": { "$ref": "#/$defs/check" }, "maxItems": 8 },
 					"type": { "$ref": "#/$defs/type" },
 					"fields": {
@@ -2251,7 +2444,7 @@
 					"named": { "$ref": "#/$defs/named" },
 					"remove": { "type": "boolean" },
 					"sortable": { "type": "boolean" },
-					"empty": { "$ref": "#/$defs/text200" },
+					"empty": { "$ref": "#/$defs/textParts200" },
 					"rowValues": { "$ref": "#/$defs/rowValues" },
 					"rowActions": { "$ref": "#/$defs/rowActions" }
 				},
@@ -2274,7 +2467,7 @@
 			"additionalProperties": false
 		},
 		"lines600": {
-			"description": "Text of any number of lines, at most 600 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "Text of any number of lines, at most 600 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -2285,15 +2478,41 @@
 					"type": "object",
 					"properties": {
 						"text": { "$ref": "#/$defs/lines600" },
-						"key": { "$ref": "#/$defs/labelKey" }
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
 					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
 				}
 			]
 		},
+		"linesParts600": {
+			"description": "A text (lines, at most 600 characters), or its parts of different kinds, said one after another (the hidden ones left out): 1 to 4 { text, key, kind }, at most 600 characters in all with a space between (checker)",
+			"anyOf": [
+				{ "$ref": "#/$defs/lines600" },
+				{
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string",
+								"maxLength": 600,
+								"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff]*$"
+							},
+							"key": { "$ref": "#/$defs/labelKey" },
+							"kind": { "$ref": "#/$defs/textKind" }
+						},
+						"required": [ "text", "key" ],
+						"additionalProperties": false
+					},
+					"minItems": 1,
+					"maxItems": 4
+				}
+			]
+		},
 		"text256": {
-			"description": "One line of text, at most 256 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "One line of text, at most 256 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -2302,14 +2521,18 @@
 				},
 				{
 					"type": "object",
-					"properties": { "text": { "$ref": "#/$defs/text256" }, "key": { "$ref": "#/$defs/labelKey" } },
+					"properties": {
+						"text": { "$ref": "#/$defs/text256" },
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
+					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
 				}
 			]
 		},
 		"lines1000": {
-			"description": "Text of any number of lines, at most 1000 characters (UTF-16 code units), or { text, key } with key its translation key",
+			"description": "Text of any number of lines, at most 1000 characters (UTF-16 code units), or { text, key, kind } with key its translation key and kind what it is (its place's without one)",
 			"anyOf": [
 				{
 					"type": "string",
@@ -2320,10 +2543,36 @@
 					"type": "object",
 					"properties": {
 						"text": { "$ref": "#/$defs/lines1000" },
-						"key": { "$ref": "#/$defs/labelKey" }
+						"key": { "$ref": "#/$defs/labelKey" },
+						"kind": { "$ref": "#/$defs/textKind" }
 					},
 					"required": [ "text", "key" ],
 					"additionalProperties": false
+				}
+			]
+		},
+		"linesParts1000": {
+			"description": "A text (lines, at most 1000 characters), or its parts of different kinds, said one after another (the hidden ones left out): 1 to 4 { text, key, kind }, at most 1000 characters in all with a space between (checker)",
+			"anyOf": [
+				{ "$ref": "#/$defs/lines1000" },
+				{
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"text": {
+								"type": "string",
+								"maxLength": 1000,
+								"pattern": "^(?=[\\s\\S]*\\S)[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2069\\ufeff]*$"
+							},
+							"key": { "$ref": "#/$defs/labelKey" },
+							"kind": { "$ref": "#/$defs/textKind" }
+						},
+						"required": [ "text", "key" ],
+						"additionalProperties": false
+					},
+					"minItems": 1,
+					"maxItems": 4
 				}
 			]
 		},
@@ -2332,7 +2581,7 @@
 			"properties": {
 				"type": {},
 				"title": { "$ref": "#/$defs/text48" },
-				"text": { "$ref": "#/$defs/lines1000" }
+				"text": { "$ref": "#/$defs/linesParts1000" }
 			},
 			"required": [ "text" ],
 			"additionalProperties": false
@@ -2357,7 +2606,7 @@
 					"minItems": 1,
 					"maxItems": 16
 				},
-				"empty": { "$ref": "#/$defs/text200" }
+				"empty": { "$ref": "#/$defs/textParts200" }
 			},
 			"required": [ "source", "items" ],
 			"additionalProperties": false
@@ -2378,7 +2627,7 @@
 					"minItems": 1,
 					"maxItems": 16
 				},
-				"empty": { "$ref": "#/$defs/text200" },
+				"empty": { "$ref": "#/$defs/textParts200" },
 				"rowValues": { "$ref": "#/$defs/rowValues" },
 				"rowActions": { "$ref": "#/$defs/rowActions" },
 				"rateBy": {
@@ -2586,7 +2835,7 @@
 					"maxItems": 4,
 					"description": "The forms it may be drawn as, of those its measure fits (the first the default); a theme or the terminal picks among them"
 				},
-				"note": { "$ref": "#/$defs/lines600" }
+				"note": { "$ref": "#/$defs/linesParts600" }
 			},
 			"required": [ "source", "x", "series" ],
 			"additionalProperties": false,
@@ -2627,7 +2876,7 @@
 				"type": {},
 				"title": { "$ref": "#/$defs/text48" },
 				"actions": { "type": "array", "items": { "$ref": "#/$defs/id" }, "minItems": 1, "maxItems": 8 },
-				"note": { "$ref": "#/$defs/lines600" }
+				"note": { "$ref": "#/$defs/linesParts600" }
 			},
 			"required": [ "actions" ],
 			"additionalProperties": false
@@ -2670,7 +2919,7 @@
 				"type": {},
 				"title": { "$ref": "#/$defs/text48" },
 				"source": { "$ref": "#/$defs/id" },
-				"empty": { "$ref": "#/$defs/text200" }
+				"empty": { "$ref": "#/$defs/textParts200" }
 			},
 			"required": [ "source" ],
 			"additionalProperties": false
@@ -2683,7 +2932,7 @@
 				"label": { "$ref": "#/$defs/text64" },
 				"source": { "$ref": "#/$defs/id" },
 				"action": { "$ref": "#/$defs/id" },
-				"note": { "$ref": "#/$defs/lines600" },
+				"note": { "$ref": "#/$defs/linesParts600" },
 				"secret": { "type": "boolean" },
 				"name": {
 					"type": "string",
@@ -2703,8 +2952,8 @@
 				"field": { "$ref": "#/$defs/field" },
 				"row": { "enum": [ "first", "last" ] },
 				"where": { "$ref": "#/$defs/where" },
-				"empty": { "$ref": "#/$defs/text200" },
-				"note": { "$ref": "#/$defs/lines600" }
+				"empty": { "$ref": "#/$defs/textParts200" },
+				"note": { "$ref": "#/$defs/linesParts600" }
 			},
 			"required": [ "source", "field" ],
 			"additionalProperties": false
@@ -2716,7 +2965,7 @@
 				"title": { "$ref": "#/$defs/text48" },
 				"read": { "$ref": "#/$defs/id" },
 				"write": { "$ref": "#/$defs/id" },
-				"note": { "$ref": "#/$defs/lines600" }
+				"note": { "$ref": "#/$defs/linesParts600" }
 			},
 			"required": [ "read", "write" ],
 			"additionalProperties": false
@@ -2726,7 +2975,7 @@
 			"properties": {
 				"type": {},
 				"title": { "$ref": "#/$defs/text48" },
-				"note": { "$ref": "#/$defs/lines600" },
+				"note": { "$ref": "#/$defs/linesParts600" },
 				"accept": {
 					"type": "array",
 					"items": { "type": "string", "pattern": "^\\.[A-Za-z0-9][A-Za-z0-9._+-]{0,15}$" },
@@ -2747,7 +2996,7 @@
 				"where": { "$ref": "#/$defs/where" },
 				"value": { "$ref": "#/$defs/field" },
 				"format": { "$ref": "#/$defs/rowlessFormat" },
-				"note": { "$ref": "#/$defs/lines600" },
+				"note": { "$ref": "#/$defs/linesParts600" },
 				"views": {
 					"type": "array",
 					"items": {
@@ -2877,7 +3126,7 @@
 					"maximum": 24,
 					"description": "Categories kept, the largest (10 by default); the rest one bar, Other, last"
 				},
-				"note": { "$ref": "#/$defs/lines600" }
+				"note": { "$ref": "#/$defs/linesParts600" }
 			},
 			"required": [ "source", "category", "series" ],
 			"additionalProperties": false
@@ -3145,7 +3394,7 @@
 					"minItems": 1,
 					"maxItems": 16
 				},
-				"empty": { "$ref": "#/$defs/text200" },
+				"empty": { "$ref": "#/$defs/textParts200" },
 				"state": {
 					"type": "object",
 					"properties": {
@@ -3233,7 +3482,7 @@
 			"type": "object",
 			"properties": {
 				"title": { "$ref": "#/$defs/text48" },
-				"help": { "$ref": "#/$defs/text400" },
+				"help": { "$ref": "#/$defs/textParts400" },
 				"fields": {
 					"type": "array",
 					"items": { "$ref": "#/$defs/childFieldOrComputed" },
@@ -3274,7 +3523,7 @@
 				"named": { "$ref": "#/$defs/named" },
 				"remove": { "type": "boolean" },
 				"sortable": { "type": "boolean" },
-				"empty": { "$ref": "#/$defs/text200" }
+				"empty": { "$ref": "#/$defs/textParts200" }
 			},
 			"required": [ "title", "fields" ],
 			"additionalProperties": false
@@ -3316,7 +3565,7 @@
 								"minItems": 1,
 								"maxItems": 16
 							},
-							"empty": { "$ref": "#/$defs/text200" }
+							"empty": { "$ref": "#/$defs/textParts200" }
 						},
 						"required": [ "rows", "columns" ],
 						"additionalProperties": false
@@ -3331,7 +3580,7 @@
 				"when": { "type": "array", "items": { "$ref": "#/$defs/id" }, "maxItems": 8 },
 				"sub": { "$ref": "#/$defs/fileName" },
 				"title": { "$ref": "#/$defs/text48" },
-				"intro": { "$ref": "#/$defs/lines1000" },
+				"intro": { "$ref": "#/$defs/linesParts1000" },
 				"group": { "enum": [ "Status", "Network", "System", "Services", "Plugins" ] },
 				"order": { "type": "integer", "minimum": 0, "maximum": 99 },
 				"blocks": {

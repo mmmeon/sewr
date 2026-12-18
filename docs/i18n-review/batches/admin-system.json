@@ -1,0 +1,1326 @@
+{
+ "batch": "admin-system",
+ "changes": [
+  {
+   "id": "sewr.core.admin.the_router_didn_t_say",
+   "en": "The router didn't say the password changed",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (setPassword: the change wasn't confirmed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesn_t_take",
+   "en": "The router doesn't take this password",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (password refused); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.setting_the_password_failed_on",
+   "en": "Setting the password failed on the router (passwd); the old one still works",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (passwd failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.user_is_root",
+   "en": "{user} is root (uid 0): set root's password above",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.user_is_a_system_account",
+   "en": "{user} is a system account (a daemon runs as it): it has no password on purpose",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.user_is_twice",
+   "en": "/etc/passwd has {user} twice: fix it by hand first",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_refused",
+   "en": "The router refused ({no})",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.no_such_user",
+   "en": "There's no such user any more",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (NOT_FOUND); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.passwd_failed",
+   "en": "passwd failed on the router; the password is as it was",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (passwd failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.openssh_isn_t_installed",
+   "en": "OpenSSH's server (openssh-server) isn't installed",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal of the keys file); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.sshd_reads_another_file",
+   "en": "sshd_config's AuthorizedKeysFile names another file than root's ~/.ssh/authorized_keys: edit it by hand",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal of the keys file); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_refused_the_key",
+   "en": "The router refused the key ({no})",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_didnt_say",
+   "en": "The router didn't say the key was added",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (add_key not confirmed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesnt_take",
+   "en": "The router doesn't take this key",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (key refused); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.writing_the_keys_file_failed",
+   "en": "Writing the keys file failed on the router; it's as it was",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (write failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesnt_take_these",
+   "en": "The router doesn't take these options",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (options refused); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.that_key_isn_t_there",
+   "en": "That key isn't there any more",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (NOT_FOUND); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_didnt_say_where",
+   "en": "The router didn't say where",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (cert_paths failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_couldn_t_make",
+   "en": "The router couldn't make a place for it (/etc/uhttpd-sewr)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (cert_paths failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesnt_take_this",
+   "en": "The router doesn't take this certificate",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (upload refused); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesnt_take_this_key",
+   "en": "The router doesn't take this key (one unencrypted PEM private key)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (upload refused); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_didnt_say_where_it",
+   "en": "The router didn't say where it put them",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (upload/write not confirmed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesnt_take_these_too",
+   "en": "The router doesn't take these (too long?)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (INVALID_ARGUMENT); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.writing_them_failed_on_the",
+   "en": "Writing them failed on the router",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (write failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_file_not_read",
+   "en": "The router doesn't read that file for this (only /etc/httpd.conf, the one the web server uses, or one sewr wrote)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_file_unreadable",
+   "en": "The file isn't one the router reads safely (not a regular file root alone may change, or over 64 KiB)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_file_changed",
+   "en": "The file changed since it was read: load it again",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (conflict refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_system_user_no_password",
+   "en": "{user} has no password set: the web server would let nobody in as it, or (an empty one) nobody would be asked",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_too_many_passwords",
+   "en": "At most {max} new passwords can be set at once: save, then set the rest",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (refusal); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_didnt_say_which_file",
+   "en": "The router didn't say what the file has",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (load failed); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_router_doesnt_take_these_entries",
+   "en": "The router doesn't take these entries",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "why": "thrown as AdminError (INVALID_ARGUMENT); shown as the action's error",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.enter_a_password",
+   "en": "Enter a password",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.no_tabs_line_breaks_or",
+   "en": "No tabs, line breaks or other control characters",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.too_long_at_most_bytes",
+   "en": "Too long: at most {password_max} bytes (this is {bytes}; letters with accents and other non-ASCII characters take 2–4)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_passwords_don_t_match",
+   "en": "The passwords don't match",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_host_port",
+   "en": "host:port, e.g. 192.168.1.10:80, [fd00::1]:22 or nas.lan:* (any port)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_host_port_listen",
+   "en": "[host:]port, e.g. 8080, localhost:8080 or *:* (any port anywhere)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_from_patterns",
+   "en": "Addresses, names or CIDR blocks, comma-separated, each maybe after ! (not): e.g. 192.168.1.0/24,*.lan,!10.0.0.5",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_name_value",
+   "en": "NAME=value, the name letters, digits and _",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_expiry_time",
+   "en": "A date and maybe a time: YYYYMMDD or YYYYMMDDHHMM[SS], Z after it for UTC (e.g. 20271231 or 202712312359Z)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.no_backslash_at_the_end",
+   "en": "No backslash at the end or before a quote",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_path_rule",
+   "en": "An address from /, without a colon, at most 256 bytes (e.g. /private)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.auth_user_rule",
+   "en": "A user name of 1 to 64 bytes, without a colon",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.choose_a_user",
+   "en": "Choose a user",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.choose_or_paste_the_certificate",
+   "en": "Choose or paste the certificate (PEM: -----BEGIN CERTIFICATE-----)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.thats_a_private_key",
+   "en": "That's a private key: it goes in the key field",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_a_pem_certificate_begin",
+   "en": "Not a PEM certificate (-----BEGIN CERTIFICATE-----, then base64)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.a_certificate_in_it_doesn",
+   "en": "A certificate in it doesn't parse as X.509",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.choose_or_paste_the_private",
+   "en": "Choose or paste the private key (PEM: -----BEGIN PRIVATE KEY-----)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.the_key_is_encrypted_uhttpd",
+   "en": "The key is encrypted: uhttpd can't ask for its passphrase. Decrypt it first (openssl pkey -in key.pem -out plain.pem)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.that_s_a_certificate_it",
+   "en": "That's a certificate: it goes in the certificate field",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.not_one_pem_private_key",
+   "en": "Not one PEM private key (-----BEGIN PRIVATE KEY-----, then base64)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "validator message, returned by a *Error/*Errors function and shown at the field or thrown",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.the_router_has_no_reboot",
+   "en": "the router has no reboot call",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "why": "rebootError: why the restart failed",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.log_file_refused",
+   "en": "Not a place for a log file: the system's own files are in {dirs}. Use /tmp or /var.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "why": "a field validator's message (used as validate:)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.at_most_64_characters",
+   "en": "At most 64 characters",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "why": "a field validator's message (used as validate:)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.not_a_device_name_e",
+   "en": "Not a device name (e.g. eth0, br-lan; at most 15 characters)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "why": "a field validator's message (used as validate:)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.not_a_usb_port_e",
+   "en": "Not a USB port (e.g. usb1-port1)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "why": "a field validator's message (used as validate:)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.a_mask_hexadecimal_0x1e_or",
+   "en": "A mask: hexadecimal (0x1e) or a number",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "why": "a field validator's message (used as validate:)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.letters_digits_and_only",
+   "en": "Letters, digits and _ . : + @ - only",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "why": "a field validator's message (used as validate:)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.another_ssh_server_listens_on",
+   "en": "Another SSH server listens on this port there: only one of them would start",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+   "why": "returned by a section check: blocks Save at the field",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.at_least_one_http_or",
+   "en": "At least one HTTP or HTTPS address: without any, the web server doesn't start (sewr and LuCI go with it)",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+   "why": "returned by a section check: blocks Save at the field",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.no_ubusauth_on",
+   "en": "With this on, anyone who reaches the web server may change anything on the router without signing in. Turn it off.",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+   "why": "returned by a section check: blocks Save at the field",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.not_an_led_of_this",
+   "en": "Not an LED of this router",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+   "why": "returned by a section check: blocks Save at the field",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.at_most_for_this_led",
+   "en": "At most {max} for this LED",
+   "now": "text",
+   "to": "error",
+   "action": "rekind-protected",
+   "how": "rule: a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+   "why": "returned by a section check: blocks Save at the field",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_listen_client",
+   "en": "{client, select, web {This page reached the router at {address}: the web server won't listen there any more.} other {sewr reached the router at {address}: the web server won't listen there any more.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_redirect",
+   "en": "{client, select, web {This page reaches the router over http: the web server then answers its calls to the API with a redirect to https, which the page can't follow (another origin).} other {sewr reaches the router over http: the web server then answers its calls to the API with a redirect to https instead.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_home_sentence",
+   "en": "The document root becomes {path}: this page's files may not be there, and the router's API still answers, so applying can't tell.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_prefix_client",
+   "en": "{client, select, web {This page talks to the router at {path}: the API won't answer there any more.} other {sewr talks to the router at {path}: the API won't answer there any more.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_socket_sentence",
+   "en": "The ubus socket changes: one ubusd doesn't listen on cuts the router's API off.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_home_after",
+   "en": "Applying rolls back a change that cuts off the router's API when this page can't confirm it in time, but not a document root without this page's files: after applying, open this page in a new tab before confirming.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_rollback",
+   "en": "{client, select, web {Applying rolls them back unless this page can still confirm in time.} other {Applying rolls them back unless sewr can still confirm in time.}}",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "detail of the Save question in its ConfirmBox: what cuts the client off, and the rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.web_cut_label",
+   "en": "Save the web server's settings",
+   "now": "text",
+   "to": "confirm",
+   "action": "rekind-protected",
+   "how": "rule: t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "why": "SaveQuestion.label: the ConfirmBox label and its confirm button (web/src/settings.tsx:130)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.options_sewr_doesn_t_show",
+   "en": "This LED uses options sewr doesn't show ({extra}): only its name can be changed here.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: a property `locked` (FormSection.locked: its `reason` says why a row is read-only) → state",
+   "why": "locked.reason: why the LED entry is read-only now",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.trigger_sewr_doesnt_have",
+   "en": "This LED uses the {trigger} trigger, whose settings sewr doesn't have: only its name can be changed here.",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: a property `locked` (FormSection.locked: its `reason` says why a row is read-only) → state",
+   "why": "locked.reason: why the LED entry is read-only now",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.ssh_not_checked_by_rollback",
+   "en": "sewr doesn't reach the router over SSH, so the rollback after applying only checks that sewr still works: try SSH yourself before it's too late to undo.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): rollback doesn't cover SSH: lose SSH access past undo",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.interface_none_unreachable",
+   "en": "If it has none then, SSH isn't reachable there.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): SSH unreachable on that interface",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.uhttpd_cut_off_rolled_back",
+   "en": "A wrong address or certificate cuts them off: applying is rolled back unless sewr can still confirm it.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): cuts sewr and LuCI off; rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.document_root_missing",
+   "en": "uhttpd doesn't start if it isn't there.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): uhttpd doesn't start: sewr and LuCI cut off",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.ubus_cut_off_rolled_back",
+   "en": "A change that cuts sewr off /ubus is rolled back after applying.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): cut off /ubus; rollback",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.ubus_prefix_none",
+   "en": "None: nowhere, and sewr and LuCI can't work.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): sewr and LuCI can't work",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.no_ubusauth_anyone",
+   "en": "With it on, every /ubus call is allowed to anyone.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): anyone may call /ubus: a risk",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.system.log_file_on_flash",
+   "en": "/tmp is in memory; a file on flash wears it out.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): flash wear; a /tmp log is lost on restart",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.system.console_level_stays",
+   "en": "Set back, the level stays until the router restarts.",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (or call site: wrap at the sentences() argument)",
+   "why": "protected half of a field/section help split by sentences(): a caveat that setting it back doesn't undo until restart; maybe explain",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.system.no_leds",
+   "en": "{why, select, none {This router reports no LEDs} other {The router's LEDs couldn't be listed}}{entries, select, yes {: LED entries keep their LED, and new ones can't be added.} other {, so none can be added.}}",
+   "now": "text",
+   "to": "state",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (call site: ledNote in core/src/system.ts:313)",
+   "why": "why LEDs can't be added now; the web shows it role=\"note\" (web/src/screens/system.tsx:21), the terminal dim",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.sshd_doesn_t_take_it",
+   "en": "{option} (sshd doesn't take it: it refuses this key)",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (call site: keyOptionsSummary, core/src/admin.ts:480)",
+   "why": "in the key list's summary: the server refuses (or may refuse) this key, so it can cut sign-in off",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.admin.dropbear_doesn_t_take_it",
+   "en": "{option} (dropbear doesn't take it: it may refuse this key)",
+   "now": "text",
+   "to": "warning",
+   "action": "rekind-protected",
+   "how": "rule: a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note (call site: keyOptionsSummary, core/src/admin.ts:480)",
+   "why": "in the key list's summary: the server refuses (or may refuse) this key, so it can cut sign-in off",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.admin.explain.off_root_can_t_sign",
+   "en": "Off: root can't sign in over SSH, with a key or a password",
+   "now": "explain",
+   "to": "warning",
+   "action": "unhide",
+   "how": "call site: drop aside() at core/src/admin.ts:559; new id sewr.core.admin.root_login_off (no .explain.)",
+   "why": "help that says Off cuts root's SSH sign-in off on this server; the hint warns only when no server lets root in",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.system.system_left_to_luci",
+   "en": "Left to LuCI: the router's description and notes, cron's log level and compressed memory (zram).",
+   "now": "text",
+   "to": "explain",
+   "action": "rekind-aside",
+   "how": "new id: sewr.core.system.explain.system_left_to_luci; wrap aside('explain', …) in SYSTEM_LEFT_TO_LUCI (core/src/system.ts:317)",
+   "why": "a page note on what sewr doesn't cover; nothing needed to act safely",
+   "confidence": "low"
+  },
+  {
+   "id": "sewr.core.admin.somewhere",
+   "en": "Somewhere",
+   "now": "text",
+   "to": "keep",
+   "action": "literal",
+   "how": "placeholder: the literal, not t()",
+   "why": "the router writes it into the certificate subject (ST=Somewhere, L=Unknown; ui/core/test/admin.test.ts:145)",
+   "confidence": "high"
+  },
+  {
+   "id": "sewr.core.admin.unknown",
+   "en": "Unknown",
+   "now": "text",
+   "to": "keep",
+   "action": "literal",
+   "how": "placeholder: the literal, not t()",
+   "why": "the router writes it into the certificate subject (ST=Somewhere, L=Unknown; ui/core/test/admin.test.ts:145)",
+   "confidence": "high"
+  }
+ ],
+ "rules": [
+  {
+   "pattern": "t(…) inside `new X(…)` where X ends in `Error` (AdminError, and the *Refusal helpers that build one)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.admin.the_router_didn_t_say",
+    "sewr.core.admin.the_router_doesn_t_take",
+    "sewr.core.admin.setting_the_password_failed_on",
+    "sewr.core.admin.user_is_root",
+    "sewr.core.admin.user_is_a_system_account",
+    "sewr.core.admin.user_is_twice",
+    "sewr.core.admin.the_router_refused",
+    "sewr.core.admin.no_such_user",
+    "sewr.core.admin.passwd_failed",
+    "sewr.core.admin.openssh_isn_t_installed",
+    "sewr.core.admin.sshd_reads_another_file",
+    "sewr.core.admin.the_router_refused_the_key",
+    "sewr.core.admin.the_router_didnt_say",
+    "sewr.core.admin.the_router_doesnt_take",
+    "sewr.core.admin.writing_the_keys_file_failed",
+    "sewr.core.admin.the_router_doesnt_take_these",
+    "sewr.core.admin.that_key_isn_t_there",
+    "sewr.core.admin.the_router_didnt_say_where",
+    "sewr.core.admin.the_router_couldn_t_make",
+    "sewr.core.admin.the_router_doesnt_take_this",
+    "sewr.core.admin.the_router_doesnt_take_this_key",
+    "sewr.core.admin.the_router_didnt_say_where_it",
+    "sewr.core.admin.the_router_doesnt_take_these_too",
+    "sewr.core.admin.writing_them_failed_on_the",
+    "sewr.core.admin.auth_file_not_read",
+    "sewr.core.admin.auth_file_unreadable",
+    "sewr.core.admin.auth_file_changed",
+    "sewr.core.admin.auth_system_user_no_password",
+    "sewr.core.admin.auth_too_many_passwords",
+    "sewr.core.admin.the_router_didnt_say_which_file",
+    "sewr.core.admin.the_router_doesnt_take_these_entries"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (NewExpression ancestor); call sites core/src/admin.ts:91-1015"
+  },
+  {
+   "pattern": "t(…) inside a function or const arrow whose name ends in `Error` or `Errors` (passwordError, passwordsError, permitopenError, fromError, commandError, pemErrors, authPathError, authDraftErrors, rebootError …)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.admin.enter_a_password",
+    "sewr.core.admin.no_tabs_line_breaks_or",
+    "sewr.core.admin.too_long_at_most_bytes",
+    "sewr.core.admin.the_passwords_don_t_match",
+    "sewr.core.admin.not_host_port",
+    "sewr.core.admin.not_host_port_listen",
+    "sewr.core.admin.not_from_patterns",
+    "sewr.core.admin.not_name_value",
+    "sewr.core.admin.not_expiry_time",
+    "sewr.core.admin.no_backslash_at_the_end",
+    "sewr.core.admin.auth_path_rule",
+    "sewr.core.admin.auth_user_rule",
+    "sewr.core.admin.choose_a_user",
+    "sewr.core.admin.choose_or_paste_the_certificate",
+    "sewr.core.admin.thats_a_private_key",
+    "sewr.core.admin.not_a_pem_certificate_begin",
+    "sewr.core.admin.a_certificate_in_it_doesn",
+    "sewr.core.admin.choose_or_paste_the_private",
+    "sewr.core.admin.the_key_is_encrypted_uhttpd",
+    "sewr.core.admin.that_s_a_certificate_it",
+    "sewr.core.admin.not_one_pem_private_key",
+    "sewr.core.system.the_router_has_no_reboot"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (FunctionDeclaration / VariableDeclarator name); core/src/admin.ts:68-81,390-427,874-886,977-991; core/src/system.ts:336"
+  },
+  {
+   "pattern": "t(…) inside a value cast `as Validator`, or a property of an object named `*Validators` (system.ts systemValidators)",
+   "kind": "error",
+   "ids": [
+    "sewr.core.system.log_file_refused",
+    "sewr.core.system.at_most_64_characters",
+    "sewr.core.system.not_a_device_name_e",
+    "sewr.core.system.not_a_usb_port_e",
+    "sewr.core.system.a_mask_hexadecimal_0x1e_or",
+    "sewr.core.system.letters_digits_and_only"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (TSAsExpression to Validator); core/src/system.ts:110-124"
+  },
+  {
+   "pattern": "a property `check` (FormSection.check: its FormErrors block Save) → error, as `hint` already gives warning",
+   "kind": "error",
+   "ids": [
+    "sewr.core.admin.another_ssh_server_listens_on",
+    "sewr.core.admin.at_least_one_http_or",
+    "sewr.core.admin.no_ubusauth_on",
+    "sewr.core.system.not_an_led_of_this",
+    "sewr.core.system.at_most_for_this_led"
+   ],
+   "where": "ui/web/dev/i18n.ts ERROR_PROPS; core/src/admin.ts:576,720,805; core/src/system.ts:261,269"
+  },
+  {
+   "pattern": "t(…) inside a function returning `SaveQuestion` (FormDef.ask, e.g. webAsk): `label` and `ask` → confirm, every other text (the detail and what feeds it) → warning",
+   "kind": "warning (label, ask: confirm)",
+   "ids": [
+    "sewr.core.admin.web_cut_listen_client",
+    "sewr.core.admin.web_cut_redirect",
+    "sewr.core.admin.web_cut_home_sentence",
+    "sewr.core.admin.web_cut_prefix_client",
+    "sewr.core.admin.web_cut_socket_sentence",
+    "sewr.core.admin.web_cut_home_after",
+    "sewr.core.admin.web_cut_rollback",
+    "sewr.core.admin.web_cut_label"
+   ],
+   "where": "ui/web/dev/i18n.ts placeOf (function return type SaveQuestion); core/src/admin.ts:830-856"
+  },
+  {
+   "pattern": "a property `locked` (FormSection.locked: its `reason` says why a row is read-only) → state",
+   "kind": "state",
+   "ids": [
+    "sewr.core.system.options_sewr_doesn_t_show",
+    "sewr.core.system.trigger_sewr_doesnt_have"
+   ],
+   "where": "ui/web/dev/i18n.ts STATE_PROPS; core/src/system.ts:280"
+  },
+  {
+   "pattern": "a core marker `protect(kind, t(…))` (identity, like aside()) read by placeOf as a protected place, for texts whose kind isn't in their place: the protected half of sentences(aside(…), t(…)), a function's returned note",
+   "kind": "warning | state (as the marker says)",
+   "ids": [
+    "sewr.core.admin.ssh_not_checked_by_rollback",
+    "sewr.core.admin.interface_none_unreachable",
+    "sewr.core.admin.uhttpd_cut_off_rolled_back",
+    "sewr.core.admin.document_root_missing",
+    "sewr.core.admin.ubus_cut_off_rolled_back",
+    "sewr.core.admin.ubus_prefix_none",
+    "sewr.core.admin.no_ubusauth_anyone",
+    "sewr.core.system.log_file_on_flash",
+    "sewr.core.system.console_level_stays",
+    "sewr.core.system.no_leds",
+    "sewr.core.admin.sshd_doesn_t_take_it",
+    "sewr.core.admin.dropbear_doesn_t_take_it"
+   ],
+   "where": "new in core/src/locale.ts next to aside(); placeOf as for aside; call sites core/src/admin.ts:480-481,533,549,711,753,791,799,802; core/src/system.ts:173,178,313"
+  }
+ ],
+ "words": [
+  {
+   "word": "sewr",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.ssh_not_checked_by_rollback",
+    "sewr.core.system.options_sewr_doesn_t_show"
+   ]
+  },
+  {
+   "word": "OpenWrt",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.openwrt_and_a_random_number"
+   ]
+  },
+  {
+   "word": "LuCI",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.luci_handler_removed",
+    "sewr.core.system.system_left_to_luci"
+   ]
+  },
+  {
+   "word": "uhttpd",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.explain.uhttpd_which_sewr_and_luci",
+    "sewr.core.admin.document_root_missing"
+   ]
+  },
+  {
+   "word": "dropbear / Dropbear",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.explain.dropbear_the_ssh_server_each",
+    "sewr.core.admin.dropbear_doesn_t_take_it"
+   ]
+  },
+  {
+   "word": "OpenSSH, openssh-server, sshd, sshd_config, AuthorizedKeysFile",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.openssh_isn_t_installed",
+    "sewr.core.admin.sshd_reads_another_file",
+    "sewr.core.admin.sshd_doesn_t_take_it"
+   ]
+  },
+  {
+   "word": "ubus, ubusd, rpcd, passwd, px5g, ssh-keygen, openssl, uhttpd-mod-lua, uhttpd-mod-ucode",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.ubus_socket_changed",
+    "sewr.core.admin.script_timeout_short",
+    "sewr.core.admin.explain.what_uhttpd_puts_in_a"
+   ]
+  },
+  {
+   "word": "SSH, HTTP, HTTPS, CGI, CORS, JSON-RPC, TCP, NTP, mDNS, DNS, CIDR, PEM, X.509, CA, RFC 1918, UTC, USB, GPIO, LED",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.ubus_cors",
+    "sewr.core.admin.explain.rfc1918_filter_help",
+    "sewr.core.admin.not_a_pem_certificate_begin"
+   ]
+  },
+  {
+   "word": "Ed25519, ECDSA, RSA, DSA, EC, P-256",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.ed25519_security_key",
+    "sewr.core.admin.dsa_keys_aren_t_taken",
+    "sewr.core.admin.elliptic_curve_ec"
+   ]
+  },
+  {
+   "word": "Lua, ucode",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.lua_handlers",
+    "sewr.core.admin.ucode_handlers"
+   ]
+  },
+  {
+   "word": "KiB, ms, s, bits, 10M/1G (link speeds)",
+   "class": "keep",
+   "ids": [
+    "sewr.core.system.explain.kib_of_memory_for_the",
+    "sewr.core.system.on_for_ms",
+    "sewr.core.system.link_at_1g"
+   ]
+  },
+  {
+   "word": "paths: /ubus, /www, /tmp, /var, /etc/passwd, /etc/httpd.conf, /cgi-bin/luci, ~/.ssh/rc, ~/.ssh/authorized_keys, /etc/uhttpd-sewr",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.ubus_cut_off_rolled_back",
+    "sewr.core.admin.home_exposed",
+    "sewr.core.admin.user_is_twice"
+   ]
+  },
+  {
+   "word": "key options and commands: command=, from=, no-pty, restrict, ssh -L / -R / -p, -----BEGIN CERTIFICATE-----",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.keys_with_options_before_them",
+    "sewr.core.admin.allow_local_port_forwarding_ssh",
+    "sewr.core.admin.choose_or_paste_the_certificate"
+   ]
+  },
+  {
+   "word": "syntax patterns: host:port, [host:]port, NAME=value, prefix=script, .extension=program, address=address, YYYYMMDD[HHMM[SS]]",
+   "class": "keep",
+   "meaning": "the literal parts stay; a translator may need to know host/port/NAME/value/prefix/script are placeholders (owner to decide)",
+   "ids": [
+    "sewr.core.admin.not_host_port",
+    "sewr.core.admin.not_name_value",
+    "sewr.core.admin.prefix_eq_script"
+   ]
+  },
+  {
+   "word": "apply / applying",
+   "class": "term",
+   "meaning": "putting the staged changes on the router, with a confirm window; not \"use\"",
+   "ids": [
+    "sewr.core.admin.web_cut_rollback",
+    "sewr.core.admin.uhttpd_cut_off_rolled_back",
+    "sewr.core.system.explain.what_the_router_s_leds"
+   ]
+  },
+  {
+   "word": "rollback / rolled back",
+   "class": "term",
+   "meaning": "the router putting the old config back when sewr can't confirm an apply in time",
+   "ids": [
+    "sewr.core.admin.ubus_cut_off_rolled_back",
+    "sewr.core.admin.listen_dropped_client",
+    "sewr.core.admin.a_certificate_and_its_key"
+   ]
+  },
+  {
+   "word": "confirm",
+   "class": "term",
+   "meaning": "the client telling the router an apply still works, before the rollback timer runs out",
+   "ids": [
+    "sewr.core.admin.web_cut_rollback",
+    "sewr.core.admin.web_cut_home_after"
+   ]
+  },
+  {
+   "word": "the router's API",
+   "class": "term",
+   "meaning": "ubus over JSON-RPC at /ubus through uhttpd; what sewr and LuCI talk to",
+   "ids": [
+    "sewr.core.admin.ubus_prefix",
+    "sewr.core.admin.explain.ubus_prefix_help",
+    "sewr.core.admin.ubus_cors_on"
+   ]
+  },
+  {
+   "word": "cut off",
+   "class": "term",
+   "meaning": "a change leaving sewr (or LuCI, SSH) unable to reach the router",
+   "ids": [
+    "sewr.core.admin.web_cut_ask_client",
+    "sewr.core.admin.ubus_socket_changed"
+   ]
+  },
+  {
+   "word": "document root",
+   "class": "term",
+   "meaning": "uhttpd's home: the directory its files are served from",
+   "ids": [
+    "sewr.core.admin.document_root",
+    "sewr.core.admin.web_cut_home_sentence"
+   ]
+  },
+  {
+   "word": "handler",
+   "class": "term",
+   "meaning": "a Lua/ucode script uhttpd hands an address prefix to (LuCI is one)",
+   "ids": [
+    "sewr.core.admin.lua_handlers",
+    "sewr.core.admin.luci_handler_removed"
+   ]
+  },
+  {
+   "word": "address (web server)",
+   "class": "term",
+   "meaning": "in uhttpd's fields: a URL path from / (e.g. /cgi-bin), or a listen address:port; differs from an IP address",
+   "ids": [
+    "sewr.core.admin.an_address_from",
+    "sewr.core.admin.http_addresses",
+    "sewr.core.admin.auth_path_rule"
+   ]
+  },
+  {
+   "word": "sign in",
+   "class": "term",
+   "meaning": "log in (SSH, HTTP authentication, sewr); one word for all",
+   "ids": [
+    "sewr.core.admin.allow_signing_in_with_a",
+    "sewr.core.admin.no_ubusauth"
+   ]
+  },
+  {
+   "word": "public key / private key / security key / host key",
+   "class": "term",
+   "meaning": "SSH key kinds; security key = FIDO hardware key (sk- types)",
+   "ids": [
+    "sewr.core.admin.paste_public_key",
+    "sewr.core.admin.ed25519_security_key",
+    "sewr.core.admin.host_key_files"
+   ]
+  },
+  {
+   "word": "Restrict",
+   "class": "term",
+   "meaning": "the authorized_keys option `restrict` turning every forwarding and the terminal off; the label names it",
+   "ids": [
+    "sewr.core.admin.restrict_no_forwarding_of_any",
+    "sewr.core.admin.after_restrict_a_terminal"
+   ]
+  },
+  {
+   "word": "trigger",
+   "class": "term",
+   "meaning": "the kernel LED trigger: what drives an LED",
+   "ids": [
+    "sewr.core.system.trigger",
+    "sewr.core.system.trigger_sewr_doesnt_have"
+   ]
+  },
+  {
+   "word": "entry",
+   "class": "term",
+   "meaning": "one section/line in a list (an LED entry, an HTTP authentication entry)",
+   "ids": [
+    "sewr.core.system.another_led_entry_sets_this",
+    "sewr.core.admin.the_router_doesnt_take_these_entries"
+   ]
+  },
+  {
+   "word": "interface / device",
+   "class": "term",
+   "meaning": "OpenWrt's logical network vs the Linux network device under it",
+   "ids": [
+    "sewr.core.admin.on_interface_only",
+    "sewr.core.admin.explain.listens_on_the_interface_s",
+    "sewr.core.system.not_a_device_name_e"
+   ]
+  },
+  {
+   "word": "system account / system user",
+   "class": "term",
+   "meaning": "an /etc/passwd user a daemon runs as, below uid 1000",
+   "ids": [
+    "sewr.core.admin.user_is_a_system_account",
+    "sewr.core.admin.auth_system_user_no_password"
+   ]
+  },
+  {
+   "word": "Somewhere",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.somewhere"
+   ]
+  },
+  {
+   "word": "Unknown",
+   "class": "keep",
+   "ids": [
+    "sewr.core.admin.unknown"
+   ]
+  }
+ ],
+ "notes": [
+  "Core has no wrapper for a protected kind: texts returned by functions (ledNote, keyOptionsSummary items, the protected half of sentences(aside, t)) can only be found by a new marker or per-function rules. The owner should pick one before the other batches, since every batch with sentences() splits will hit it (e.g. sewr.core.common.cant_change_later is still text).",
+  "\"Left to LuCI: …\" notes exist in several batches (views.leases, views.firewall, views.interfaces): proposed explain here at low confidence; they should get one decision across batches.",
+  "Text a validator returns for a whole form (check) vs a field warning (hint) is clear, but check messages that read as warnings plus advice (\"…Turn it off.\", no_ubusauth_on) stay error because they block Save. Rubric could say so.",
+  "Row summaries (\"off\", \"keys only\", \"no root\") are values of a row's settings: kept text, though the rubric's state includes \"a value's current status\". A line on summaries would settle it.",
+  "Placeholders that show the default used when empty (OpenWrt and a random number, Somewhere, Unknown, the router's host name) are not samples: kept text, not example. The rubric only names placeholders \"showing a sample\"."
+ ]
+}

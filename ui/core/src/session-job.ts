@@ -17,6 +17,7 @@ import { packagesAccess, packagesNeeds } from './page-access.ts';
 import { jobPage, jobStoppable, stopJobQuestion } from './views/package-job.ts';
 import type { UserActivity } from './activity.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 // what the session may do of the job: '' nothing (no job notice, no
 // polls: Packages' grant missing), 'watch', or 'stop' too
@@ -71,6 +72,7 @@ export class SessionJob {
 	#ended?: string; // the job seen ending here: its notice stays
 	#offs: (() => void)[] = [];
 	#stopped = false;
+	#first = false;
 
 	constructor(ubus: Ubus, notices: Notices, activity: UserActivity, opts: SessionJobOptions) {
 		this.#ubus = ubus;
@@ -90,12 +92,15 @@ export class SessionJob {
 
 	// the job's state now (sign-in); then check()
 	start(): void {
-		if (!this.#stopped) this.watch.start();
+		if (this.#stopped) return;
+		this.#first = true;
+		void this.watch.start().finally(() => void (this.#first = false));
 	}
 
-	// asked once more (Packages opened, focus back); a running job goes on polling
+	// asked once more (Packages opened, focus back); a running job goes on polling.
+	// Not while the first poll is under way: it's as new, and another would be a second round after it
 	check(): void {
-		if (!this.#stopped) void this.watch.poll();
+		if (!this.#stopped && !this.#first) void this.watch.poll();
 	}
 
 	// Packages opened: an ended job's notice goes (the page says it)
@@ -135,7 +140,7 @@ export class SessionJob {
 		} catch (e) {
 			if (this.#stopped) return;
 			if (isSessionGone(e)) return this.#opts.expired();
-			this.#notices.raise({ id: JOB_STOP_FAILED, tone: 'warn', title: t('sewr.core.common.couldnt_stop', 'Couldn\'t stop it: {error}', { error: packageError(e) }), lasts: { ms: 8000 } });
+			this.#notices.raise({ id: JOB_STOP_FAILED, tone: 'warn', title: protect('error', t('sewr.core.common.couldnt_stop', 'Couldn\'t stop it: {error}', { error: packageError(e) })), lasts: { ms: 8000 } });
 		}
 		this.check();
 	}

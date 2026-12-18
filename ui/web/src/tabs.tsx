@@ -9,7 +9,7 @@
 // keys, Home and End move between the tabs, only the chosen one in the
 // tab order.
 
-import { type FocusSpec, parseFocus, t } from '@sewr/core';
+import { type FocusSpec, parseFocus, protect, t } from '@sewr/core';
 import { useEffect, useId, useState } from 'preact/hooks';
 import { hashParts } from './pages.ts';
 
@@ -55,7 +55,7 @@ export function useTabs<T extends string>(path: string, tabs: readonly TabInfo<T
 			{tabs.map((tab, i) => (
 				<button key={tab.id} id={`${uid}-${tab.id}`} type="button" role="tab" class="link" aria-selected={shown === tab.id} tabIndex={shown === tab.id ? 0 : -1}
 					aria-controls={!single || shown === tab.id ? `${uid}-panel-${tab.id}` : undefined} onClick={e => choose(tab.id, e.isTrusted)} onKeyDown={e => move(e, i)}>
-					{tab.label}{tab.warn && <><span class="error" data-state="bad" aria-hidden="true"> ⚠</span><span class="sr-only"> {t('sewr.web.tabs.has_errors', '(has errors)')}</span></>}
+					{tab.label}{tab.warn && <><span class="error" data-state="bad" aria-hidden="true"> ⚠</span><span class="sr-only"> {protect('error', t('sewr.web.tabs.has_errors', '(has errors)'))}</span></>}
 				</button>
 			))}
 		</div>

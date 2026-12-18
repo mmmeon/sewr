@@ -10,12 +10,12 @@ import {
 } from '../logins.ts';
 import { PageActions, type PageOn } from '../page-actions.ts';
 import { type Ubus } from '../client.ts';
-import { perLocale, t } from '../i18n.ts';
-import { aside } from '../locale.ts';
+import { perLocale, perLocaleList, t } from '../i18n.ts';
+import { aside, protect } from '../locale.ts';
 import { sentences } from '../sentences.ts';
 
 export const LOGINS_TITLE = () => t('sewr.core.page-tabs.logins', 'Logins');
-export const LOGINS_NOTE = () => sentences(aside('explain', t('sewr.core.views.logins.explain.logins_note', 'Who may sign in here, in LuCI and to the router\'s ubus (rpcd\'s logins), and which ACL groups each may read and change.')), t('sewr.core.views.logins.changes_at_once', 'Changes take effect at once for new sign-ins (not staged, nothing undoes them); signed-in sessions keep what they had.'));
+export const LOGINS_NOTE = () => sentences(aside('explain', t('sewr.core.views.logins.explain.logins_note', 'Who may sign in here, in LuCI and to the router\'s ubus (rpcd\'s logins), and which ACL groups each may read and change.')), protect('warning', t('sewr.core.views.logins.changes_at_once', 'Changes take effect at once for new sign-ins (not staged, nothing undoes them); signed-in sessions keep what they had.')));
 export const NO_LOGINS = () => t('sewr.core.views.logins.no_logins', 'No logins: nobody can sign in here or in LuCI.');
 export const LOGIN_WORDS = { get add() { return t('sewr.core.views.logins.login_words.add', 'Add a login'); }, get edit() { return t('sewr.core.common.edit', 'Edit'); }, get remove() { return t('sewr.core.common.remove', 'Remove'); }, get save() { return t('sewr.core.views.logins.login_words.save', 'Save login'); }, get cancel() { return t('sewr.core.common.cancel', 'Cancel'); }, get groups() { return t('sewr.core.views.logins.login_words.groups', 'ACL groups on this router'); } };
 export const LOGIN_LABELS = {
@@ -33,7 +33,7 @@ export const LOGIN_HELP = {
 	get write() { return aside('explain', t('sewr.core.views.logins.login_help.explain.write', 'The same; changing includes reading. * here makes it an administrator')); },
 };
 export type PasswordMode = 'keep' | 'system' | 'own';
-export const MODE_CHOICES: [PasswordMode, string][] = perLocale((): [PasswordMode, string][] => ([['keep', t('sewr.core.views.logins.keep_it_as_it_is', 'Keep it as it is')], ['system', t('sewr.core.views.logins.a_system_user_s', 'A system user\'s')], ['own', t('sewr.core.views.logins.its_own', 'Its own')]]));
+export const MODE_CHOICES: [PasswordMode, string][] = perLocaleList((): [PasswordMode, string][] => ([['keep', t('sewr.core.views.logins.keep_it_as_it_is', 'Keep it as it is')], ['system', t('sewr.core.views.logins.a_system_user_s', 'A system user\'s')], ['own', t('sewr.core.views.logins.its_own', 'Its own')]]));
 export const modeChoices = (isNew: boolean) => MODE_CHOICES.filter(([m]) => !isNew || m !== 'keep');
 
 const PASSWORD_TEXT: Record<Login['password'], string> = {
@@ -50,7 +50,7 @@ const listText = (l: string[]) => l.join(' ');
 export function loginSummary(l: Login): string {
 	const pw = l.password === 'system' ? t('sewr.core.views.logins.s_password', '{user}\'s password', { user: l.user }) : PASSWORD_TEXT[l.password];
 	const grants = isAdmin(l) ? t('sewr.core.views.logins.administrator_changes_everything', 'administrator (changes everything)')
-		: [l.write.length ? `changes ${listText(l.write)}` : '', l.read.length ? `reads ${listText(l.read)}` : ''].filter(Boolean).join(', ') || t('sewr.core.views.logins.no_groups', 'no groups');
+		: [l.write.length ? t('sewr.core.views.logins.summary_changes', 'changes {groups}', { groups: listText(l.write) }) : '', l.read.length ? t('sewr.core.views.logins.summary_reads', 'reads {groups}', { groups: listText(l.read) }) : ''].filter(Boolean).join(', ') || t('sewr.core.views.logins.no_groups', 'no groups');
 	return `${pw} · ${grants}`;
 }
 

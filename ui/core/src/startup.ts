@@ -13,9 +13,11 @@
 
 import { type AccessCheck, aclQuery, allowed, askOpen, call, changesCall, type Json, pendingCall, type Result, type SyncReplies, type Ubus } from './client.ts';
 import { extListNeeds } from './access.ts';
+import { keepAcl } from './session-acl.ts';
 import { syncNeeds } from './changes.ts';
 import { type Board, boardCall, parseBoard } from './overview.ts';
 import { t } from './i18n.ts';
+import { protect } from './locale.ts';
 
 export interface Startup {
 	access: Map<string, boolean>; // by accessKey
@@ -23,11 +25,12 @@ export interface Startup {
 }
 
 // The access checks' answers, with the board when asked for (the first
-// time): from the session's whole ACL (aclQuery: one call), with a request
+// time): from the session's whole ACL (aclQuery: one call; kept for the
+// session, session-acl.ts), with a request
 // more for what it leaves open (an older rpcd: every check). Throws when
 // the session is gone.
 export async function loadStartup(ubus: Ubus, checks: AccessCheck[], withBoard: boolean): Promise<Startup> {
-	const q = aclQuery(checks);
+	const q = aclQuery(checks, keepAcl(ubus));
 	const replies = await ubus.batch<Json>([...(withBoard ? [boardCall()] : []), ...q.calls]);
 	const b = withBoard ? replies.shift() : undefined;
 	return { access: await askOpen(ubus, checks, q.answers(replies)), ...(b?.ok ? { board: parseBoard(b.data) } : {}) };
@@ -105,10 +108,10 @@ export function extListStep(access: Map<string, boolean>, f: Pick<FollowUp, 'ext
 // views/ext-list.ts) or a list that failed: what's listed stands, the shells
 // say so and ask again after this long.
 export const EXT_RETRY_MS = 30_000;
-export const EXT_LOAD_FAILED = () => t('sewr.core.startup.ext_load_failed', 'The pages other packages add couldn\'t all be loaded from the router, so some may be missing. Trying again.');
+export const EXT_LOAD_FAILED = () => protect('warning', t('sewr.core.startup.ext_load_failed', 'The pages other packages add couldn\'t all be loaded from the router, so some may be missing. Trying again.'));
 export const isExtLoadFailure = (e: unknown) => (e as { extLoad?: unknown } | null)?.extLoad === true;
 
 // what the shells say of pages other packages add: one the session may
 // use nothing of, one whose definition was refused or left out
-export const EXT_NO_ACCESS = () => t('sewr.core.startup.ext_no_access', 'Your account isn\'t allowed to use anything on this page. It comes from another package, whose own rpcd ACL group (in /usr/share/rpcd/acl.d) grants it.');
+export const EXT_NO_ACCESS = () => protect('state', t('sewr.core.startup.ext_no_access', 'Your account isn\'t allowed to use anything on this page. It comes from another package, whose own rpcd ACL group (in /usr/share/rpcd/acl.d) grants it.'));
 export const extRefusedText = (file: string, error: string) => t('sewr.core.startup.the_definition_usr_share_sewr', 'The definition /usr/share/sewr/ext.d/{file} was refused: {error}.', { file, error });

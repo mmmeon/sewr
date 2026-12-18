@@ -51,14 +51,19 @@ const LIST_MAX = 64;
 const LOGINS_MAX = 64;
 
 // --- what's checked
+//
+// (A length is checked apart, not as a bounded repeat in the pattern:
+// musl's regex engine builds {1,64} out into an automaton that costs
+// some 1.7 ms a match on a PC, many times that on a router, and these
+// run for every login and group listed.)
 
 // a username rpcd compares as it is: letters, digits, _ . @ -, not
 // starting with - (1-32)
-const username_ok = u => type(u) == 'string' && match(u, /^[A-Za-z0-9_.@][A-Za-z0-9_.@-]{0,31}$/) != null;
+const username_ok = u => type(u) == 'string' && length(u) <= 32 && match(u, /^[A-Za-z0-9_.@][A-Za-z0-9_.@-]*$/) != null;
 // a system user's name, as /etc/passwd has them
-const sysuser_ok = u => type(u) == 'string' && match(u, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/) != null;
+const sysuser_ok = u => type(u) == 'string' && length(u) <= 32 && match(u, /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/) != null;
 // an ACL group or rpcd glob of them (`*`, `sewr*`, `luci-app-?`)
-const group_ok = g => type(g) == 'string' && match(g, /^[A-Za-z0-9_.*?-]{1,64}$/) != null;
+const group_ok = g => type(g) == 'string' && length(g) <= 64 && match(g, /^[A-Za-z0-9_.*?-]+$/) != null;
 const password_ok = p => type(p) == 'string' && length(p) >= 1 && length(p) <= PASSWORD_MAX && common.control_free(p);
 const lists_ok = l => type(l) == 'array' && length(l) <= LIST_MAX && length(filter(l, g => !group_ok(g))) == 0;
 
@@ -153,7 +158,7 @@ function list(req) {
 // --- changes
 
 // a section name as UCI has them
-const section_ok = s => type(s) == 'string' && match(s, /^[A-Za-z0-9_]{1,64}$/) != null;
+const section_ok = s => type(s) == 'string' && length(s) <= 64 && match(s, /^[A-Za-z0-9_]+$/) != null;
 
 // the section of type login named s (section_ok), or null
 const login_section = (c, s) => c.get('rpcd', s) == 'login' ? s : null;

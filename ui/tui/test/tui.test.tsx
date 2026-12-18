@@ -279,9 +279,10 @@ test('a page shorter than its notes: they\'re drawn whole, the list\'s lines not
 	try {
 		await t.until(/Status\s+Network\s+System/);
 		await t.press(KEY.tab, '2');
-		await t.until('Radios');
+		const drawn = (g: string) => g.includes('Radios') && !g.includes('Loading…');
+		await t.until(drawn);
 		await new Promise(res => setTimeout(res, 200));
-		for (const f of t.frames().filter(g => g.includes('Radios'))) {
+		for (const f of t.frames().filter(drawn)) {
 			const page = flat(f.split('\n').slice(3).join('\n'));
 			assert.match(page, /This router has no \/etc\/config\/wireless: the system found no Wi-Fi hardware, so there's nothing to set up here\./, f);
 			assert.doesNotMatch(f, /more\S/, f);
@@ -307,10 +308,12 @@ async function routing(columns: number, rows: number) {
 	try {
 		await t.until(/Status\s+Network\s+System/);
 		await t.press('8');
-		await t.until('Policy routing');
+		// (laid out first: the headings, loading, then the tables)
+		const drawn = (f: string) => f.includes('Policy routing') && !f.includes('Loading…');
+		await t.until(drawn);
 		await new Promise(res => setTimeout(res, 100));
 		fits(t, columns, rows);
-		return t.frames().filter(f => f.includes('Policy routing'));
+		return t.frames().filter(drawn);
 	} finally {
 		t.unmount();
 	}
@@ -321,6 +324,37 @@ const pageLines = (f: string) => {
 	const lines = f.split('\n').map(l => l.trim());
 	return lines.slice(3, lines.findIndex(l => l.startsWith('q quit')));
 };
+
+test('Routing laid out before its reply (80x24): its headings, each loading, then filled in place', async () => {
+	const r = setup();
+	let release!: () => void;
+	const held = new Promise<void>(res => (release = res));
+	// sewr-monitor's replies wait until released
+	const hold = (u: typeof r.ubus) => {
+		const batch = u.batch.bind(u), made = u.with.bind(u);
+		u.batch = (async (calls: Parameters<typeof batch>[0]) => {
+			if (calls.some(c => c.object === 'sewr-monitor')) await held;
+			return batch(calls);
+		}) as typeof u.batch;
+		u.with = o => hold(made(o));
+		return u;
+	};
+	hold(r.ubus);
+	const t = terminal(<Shell ubus={r.ubus} origin="https://192.0.2.1" session={session} intervalMs={60_000} onQuit={() => {}} />, { columns: 80, rows: 24 });
+	try {
+		await t.until(/Status\s+Network\s+System/);
+		await t.press('8');
+		const f = await t.until('Neighbours');
+		assert.deepEqual(pageLines(f).filter(l => !/no password/.test(l) && l), ['Routes', 'Loading…', 'Policy routing', 'Loading…', 'Neighbours', 'Loading…'], f);
+		release();
+		const filled = await t.until(/updated/);
+		assert.match(filled, /Routes\n.*Not shown: not available on this router\./);
+		assert.doesNotMatch(filled, /Loading…/);
+		fits(t, 80, 24);
+	} finally {
+		t.unmount();
+	}
+});
 
 test('Routing fits 80x24: each table some of its rows and how many more, its last line in view', async () => {
 	for (const f of await routing(80, 24)) {
@@ -1369,7 +1403,7 @@ test('go-tos: g and a key goes to that page (and the page list shows the keys); 
 		await t.press('g', 'f');
 		await t.until(g => !/lan\b.*Interfaces/.test(g) && /Firewall/.test(g.split('\n')[1] ?? ''));
 		await t.press('g', 'n');
-		await t.until('No page /nowhere here: g lists them.');
+		await t.until('No page /nowhere here. g lists them.');
 		// the page list: g alone, once the wait for a second key is over
 		await t.press('g');
 		const f = await t.until(/Interfaces\s+gi/, 3000);

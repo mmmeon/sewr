@@ -19,7 +19,7 @@ test('navigation: nothing before rpcd answered, then by group in the catalog\'s 
 	assert.deepEqual(navigation(PAGES, undefined).groups.map(g => g.pages.map(p => p.path)), [['/', '/wireless', '/log'], ['/settings']]);
 	assert.deepEqual(navigation(PAGES, undefined).hidden, []);
 	const all = navigation(PAGES, answers());
-	assert.deepEqual(all.groups.map(g => g.group), ['Status', 'Network', 'System']);
+	assert.deepEqual(all.groups.map(g => g.group), ['Status', 'Network', 'System', 'Plugins']);
 	assert.deepEqual(all.groups.flatMap(g => g.pages), PAGES);
 	assert.equal(all.hidden.length, 0);
 	assert.equal(hiddenPagesText(all.hidden, all.hiddenAcls), undefined);
@@ -39,7 +39,7 @@ test('navigation: pages the ACL doesn\'t grant are left out and said, with the g
 
 test('navigation: a group with nothing the session may open isn\'t listed', () => {
 	const network = PAGES.filter(p => p.group === 'Network').flatMap(p => p.needs!.read.map(accessKey));
-	assert.deepEqual(navigation(PAGES, answers(network)).groups.map(g => g.group), ['Status', 'System']);
+	assert.deepEqual(navigation(PAGES, answers(network)).groups.map(g => g.group), ['Status', 'System', 'Plugins']);
 });
 
 test('navigation: a page with an order goes among its group\'s pages by it; the built-in ones count as 50, ties keep the list\'s order', () => {
@@ -47,7 +47,7 @@ test('navigation: a page with an order goes among its group\'s pages by it; the 
 	const all = [...PAGES, extra('/p/ddns', 'Services'), extra('/p/vnstat', 'Status', 0), extra('/p/nlbw', 'Status', 60), extra('/p/late', 'Status'),
 		extra('/p/pbr', 'Network', 50), extra('/p/first', 'Services', 1)];
 	const n = navigation(all, new Map(pageChecks(all).map(c => [accessKey(c), true])));
-	assert.deepEqual(n.groups.map(g => g.group), ['Status', 'Network', 'System', 'Services']);
+	assert.deepEqual(n.groups.map(g => g.group), ['Status', 'Network', 'System', 'Services', 'Plugins']);
 	const paths = (g: string) => n.groups.find(x => x.group === g)!.pages.map(p => p.path);
 	const status = PAGES.filter(p => p.group === 'Status').map(p => p.path);
 	assert.deepEqual(paths('Status'), ['/p/vnstat', ...status, '/p/late', '/p/nlbw']);

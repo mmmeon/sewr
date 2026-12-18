@@ -173,7 +173,7 @@ function useFirewallPage(props: ViewProps, { form, view, settling }: SettingsFor
 		const differs = editor.rowGone(form) ?? editor.pathDiffers(form);
 		if (differs || editing) out.push({ key: 'inc-unsaved', note: { text: differs ?? INCLUDE_WORDS.unsaved, color: 'yellow' } });
 		const busy = !!es.busy;
-		if (canCheck && c.state !== 'script') out.push({ key: 'inc-do-check', action: { label: es.busy === 'check' ? INCLUDE_WORDS.checking : INCLUDE_WORDS.check, disabled: busy || !!error, run: () => void editor.check(form) } });
+		if (canCheck && c.state !== 'script') out.push({ key: 'inc-do-check', action: { label: es.busy === 'check' ? INCLUDE_WORDS.checkingLabel : INCLUDE_WORDS.check, disabled: busy || !!error, run: () => void editor.check(form) } });
 		if (editable) out.push(
 			{ key: 'inc-stage', action: { label: es.busy === 'stage' ? INCLUDE_WORDS.staging : INCLUDE_WORDS.stageAsk, disabled: busy || !editing || !editor.question(form), run: stage } },
 			{ key: 'inc-undo', action: { label: INCLUDE_WORDS.undo, disabled: busy || !editing, run: editor.undo } },
@@ -194,7 +194,7 @@ function useFirewallPage(props: ViewProps, { form, view, settling }: SettingsFor
 				if (!may(firewallFileAccess.include) || r.removed) return undefined;
 				const on = es.key === r.key;
 				return {
-					actions: on ? [] : [{ label: INCLUDE_WORDS.edit, disabled: !view.loaded || editing || !!es.busy, run: () => open(r.key) }],
+					actions: on ? [] : [{ label: INCLUDE_WORDS.edit, disabled: !view.loaded || !!view.stale || editing || !!es.busy, run: () => open(r.key) }],
 				};
 			}
 			if (i !== FIREWALL.zones) return undefined;

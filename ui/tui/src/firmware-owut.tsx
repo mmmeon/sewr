@@ -7,8 +7,8 @@
 // Core's words and controller (views/firmware-owut.ts), as on the web.
 
 import {
-	firmwareError, isOwutJob, JOB_WORDS, jobMeta, jobOutcome, jobTitle, jobTone, jobWaiting, type JobWatch, loadOwutStatus, logText, OWUT_INTRO, OWUT_WORDS,
-	jobStoppable, owutNotesUrl, owutOffer, owutOfferText, owutQuestion, owutUpgradeWanted, type OwutUpgrade, PACKAGE_WORDS, pageJobWatch, stopJob, stopJobQuestion, type Ubus,
+	firmwareError, isOwutJob, JOB_WORDS, jobMeta, jobOutcome, jobTitle, jobTone, jobWaiting, type JobWatch, loadOwutStatus, logText, OWUT_INTRO, owutLoadErrorText, OWUT_WORDS,
+	jobStoppable, owutNotesUrl, owutOffer, owutOfferText, owutQuestion, owutUpgradeWanted, type OwutUpgrade, PACKAGE_WORDS, pageJobWatch, protect, stopJob, stopJobQuestion, type Ubus,
 	OWUT_OPTION_WORDS, owutRemoveHint, OWUT_ROOTFS_NOTE, owutConfiguredText, owutDraftOptions, owutRootfsHelp, owutRootfsSizeOffered,
 } from '@sewr/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -98,7 +98,7 @@ export function useOwutEntries({ ubus, onExpired, watch, o, enabled, mayUpgrade,
 	if (!enabled) return [];
 
 	const entries: Entry[] = [{ key: 'owut-head', heading: OWUT_WORDS.heading }];
-	if (status.error && !status.data) return [...entries, { key: 'owut-load', note: { text: t('sewr.tui.firmware-owut.can_t_load_the_firmware', 'Can\'t load the firmware check: {error}', { error: status.error }), color: 'red' } }];
+	if (status.error && !status.data) return [...entries, { key: 'owut-load', note: { text: owutLoadErrorText(status.error), color: 'red' } }];
 	// (loading, or no sewr-app-owut: nothing)
 	if (!status.data || !offer) return [];
 	const said = owutOfferText(offer, status.data);
@@ -124,7 +124,7 @@ export function useOwutEntries({ ubus, onExpired, watch, o, enabled, mayUpgrade,
 					run: () => void (stopAsked.current = askAbout(ask, { ...stop, strong: true }, () => {
 						setStopping(true);
 						setStopError(undefined);
-						stopJob(ubus).catch((e: unknown) => setStopError(t('sewr.core.common.couldnt_stop', 'Couldn\'t stop it: {error}', { error: firmwareError(e) }))).finally(() => {
+						stopJob(ubus).catch((e: unknown) => setStopError(protect('error', t('sewr.core.common.couldnt_stop', 'Couldn\'t stop it: {error}', { error: firmwareError(e) })))).finally(() => {
 							setStopping(false);
 							void watch.poll();
 						});
@@ -151,7 +151,7 @@ export function useOwutEntries({ ubus, onExpired, watch, o, enabled, mayUpgrade,
 	if (offer.kind === 'upgrade' && mayUpgrade && !owut?.running) {
 		entries.push({ key: 'owut-upgrade', action: { label: starting ? OWUT_WORDS.starting : OWUT_WORDS.upgrade(offer.version), disabled: starting || running || !!asked?.problem, run: upgrade } });
 		if (error) entries.push({ key: 'owut-error', note: { text: error, color: 'red' } });
-		if (running && job) entries.push({ key: 'owut-busy', note: { text: t('sewr.core.common.wait_for_job', '{job}: wait for it to end (Packages).', { job: jobTitle(job) }), dim: true } });
+		if (running && job) entries.push({ key: 'owut-busy', note: { text: protect('state', t('sewr.core.common.wait_for_job', '{job}: wait for it to end (Packages).', { job: jobTitle(job) })), dim: true } });
 	}
 	if (error && !(offer.kind === 'upgrade' && mayUpgrade && !owut?.running)) entries.push({ key: 'owut-error', note: { text: error, color: 'red' } });
 	return entries;

@@ -319,11 +319,11 @@ export function checkExtensions(files: ExtFile[]): Extensions {
 			const holders = keys.map(k => held.get(`${c.slot}\n${k}`));
 			const at = holders.findIndex(h => h !== undefined && h !== file);
 			const by = holders[at];
-			if (!c.left && holders.includes(null)) c.left = t('sewr.core.ext.sewr_has_this_contribution_built', 'sewr has this {slot} contribution built in', { slot: c.slot });
+			if (!c.left && holders.includes(null)) c.left = t('sewr.core.ext.sewr_has_this_contribution_built', 'sewr has this {slot} addition built in', { slot: c.slot });
 			else if (!c.left && by) {
 				c.left = refused.has(by) ? t('sewr.core.ext.which_comes_first_holds_the', '{by}, which comes first, holds the same {slot} key though it was refused', { by, slot: c.slot })
 					: lost.has(`${c.slot}\n${keys[at]}`) ? t('sewr.core.ext.comes_first_with_the_same', '{by} comes first with the same {slot} key, though it isn\'t shown either', { by, slot: c.slot })
-					: t('sewr.core.ext.makes_the_same_contribution_and', '{by} makes the same {slot} contribution and comes first: it\'s kept', { by, slot: c.slot });
+					: t('sewr.core.ext.makes_the_same_contribution_and', '{by} makes the same {slot} addition and comes first: it\'s kept', { by, slot: c.slot });
 			}
 			// only what it held itself: another's key stays that one's
 			if (c.left) keys.forEach((k, i) => holders[i] === file && lost.add(`${c.slot}\n${k}`));

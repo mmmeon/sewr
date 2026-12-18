@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { type HealthFacts, healthFindings, type HealthFinding, loadHealthCount } from '../src/health-checks.ts';
 import { fixWithheld, type FixFacts, loadHealthPage, serviceFindings, stageHealthFix } from '../src/health-page.ts';
 import { healthRow, HealthPage } from '../src/views/health-page.ts';
+import { clearCache } from '../src/page-cache.ts';
 import { Changes } from '../src/changes.ts';
 import { Uci } from '../src/client.ts';
 import { keyLines } from '../src/ssh-keys.ts';
@@ -550,6 +551,32 @@ test('health: a row: its page only where the session may open it; a fix withheld
 	assert.deepEqual(healthRow(load.findings[0], load, () => true).page, { path: '/admin', title: 'Administration' });
 	// no fix for a login that may not stage: no reason either
 	assert.equal(healthRow(load.findings[0], load, () => false).withheld, undefined);
+});
+
+test('health: a revisit shows the session\'s last check at once, stale (no fix staged from it) until its own answers', async () => {
+	clearCache();
+	const r = router(configs(), {
+		'sewr-system.keys': keysReply,
+		'log.read': { log: [{ id: 1, priority: 85, time: 0, msg: `dropbear[1340]: Pubkey auth succeeded for 'root' with ssh-ed25519 key ${FP} from 192.0.2.10:50022` }] },
+		'sewr-monitor.processes': { processes: [{ pid: 1300, ppid: 1, comm: 'dropbear', cmd: '/usr/sbin/dropbear -F -p 22', start: '1', service: 'dropbear' }], truncated: false, services: true },
+	});
+	r.ubus.sid = '0123456789abcdef0123456789abcdef';
+	const first = new HealthPage(r.ubus, access(r), undefined, undefined, { recheckMs: 0 });
+	assert.equal(first.state.load, undefined, 'nothing kept yet');
+	await first.load();
+	const again = new HealthPage(r.ubus, access(r), undefined, undefined, { recheckMs: 0 });
+	assert.equal(again.state.load, first.state.load);
+	assert.equal(again.state.stale, true);
+	assert.equal(again.rows(true)[0].id, 'ssh-password:main');
+	assert.equal(again.ready, false);
+	assert.equal(await again.stage('ssh-password:main'), false);
+	await again.load();
+	assert.equal(again.state.stale, false);
+	assert.equal(again.ready, true);
+	// another session's isn't shown
+	r.ubus.sid = 'fedcba9876543210fedcba9876543210';
+	assert.equal(new HealthPage(r.ubus, access(r)).state.load, undefined);
+	clearCache();
 });
 
 test('health: a fix staged is staged in its row until the page reads the router again; a second Stage fix isn\'t sent', async () => {

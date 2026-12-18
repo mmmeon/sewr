@@ -19,7 +19,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { ConfirmBox, useConfirm } from '../confirm.tsx';
 import type { ScreenProps } from '../pages.ts';
-import { Dot, Loading } from '../parts.tsx';
+import { Dot, Loading, PagePending } from '../parts.tsx';
 import { useController, useLoad, useStore } from '../hooks.ts';
 import { useAccess } from '../screen-hooks.ts';
 import { ExtrasInline, ExtrasNotes, useExtras } from '../extras.tsx';
@@ -32,7 +32,7 @@ export default function ServicesScreen(props: ScreenProps) {
 	const { ubus, onExpired, client, changes } = props;
 	const { apply } = useStore(changes);
 	const access = useAccess(ubus, CHECKS, onExpired);
-	const { data: list, error: loadError, reload: load } = useLoad(() => loadServices(ubus), serviceError, onExpired, true, [ubus]);
+	const { data: list, error: loadError, reload: load, stale } = useLoad(() => loadServices(ubus), serviceError, onExpired, true, [ubus], { session: ubus, key: 'services' });
 	const actions = useController(() => new ServiceActions(ubus), [ubus], { expired: onExpired, done: load });
 	const { busy, result } = useStore(actions);
 	const confirm = useConfirm<string>();
@@ -71,9 +71,9 @@ export default function ServicesScreen(props: ScreenProps) {
 	};
 
 	if (loadError && !list) return <main class="page"><p class="error" data-state="bad" role="alert">{servicesLoadErrorText(loadError)} <button class="link" onClick={() => void load()}>{t('sewr.core.common.retry', 'Retry')}</button></p></main>;
-	if (!list || !access.known) return <main class="page"><Loading /></main>;
+	if (!list || !access.known) return <PagePending title={pageTitle('/services')} />;
 	return (
-		<main class="page">
+		<main class="page" aria-busy={stale || undefined}>
 			<section class="card">
 				<h2>{pageTitle('/services')}</h2>
 				<p class="muted">{STARTUP_NOTE()}</p>
