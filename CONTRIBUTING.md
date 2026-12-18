@@ -78,6 +78,27 @@ The `.apk` files land in `bin/packages/*/sewr/`. Another repository can
 also carry this one as a git submodule inside its own feed: the packages'
 paths are relative, so they build the same there.
 
+## Publishing the apk repository
+
+`.github/workflows/apk-repo.yml` builds every package with an OpenWrt SDK,
+signs the index and publishes it to GitHub Pages
+(`https://mmmeon.github.io/sewr/packages.adb`, the key at `sewr.pem`),
+the repository [docs/install.md](docs/install.md) has users add. It runs
+by hand from the Actions tab, when a release is ready.
+
+Set up once:
+
+```sh
+openssl ecparam -name prime256v1 -genkey -noout -out sewr-apk-key.pem
+gh secret set APK_SIGNING_KEY < sewr-apk-key.pem
+```
+
+then Settings, Pages, source "GitHub Actions". Keep `sewr-apk-key.pem`
+somewhere private and out of the repository: it signs what routers install
+as root (the plugins run inside rpcd). Changing it means every router
+adds the new `sewr.pem`. The SDK's release is `SDK_URL` and `SDK_SHA256`
+in the workflow.
+
 ## A package in another feed
 
 [docs/packages.md](docs/packages.md) is the guide to writing one, with

@@ -18,14 +18,32 @@ installing it on a router you depend on.
 - RAM: sewr adds no process of its own. Its plugins run inside rpcd,
   which then uses more memory than with LuCI's alone.
 
-## Build the packages
-
-Build the `.apk` files with an OpenWrt SDK:
-[CONTRIBUTING.md](../CONTRIBUTING.md#building-the-packages-an-openwrt-sdk-feed).
-
 ## Install
 
-Copy them to the router and install them, from the SDK's top:
+From sewr's apk repository, signed with its own key. On the router, add
+the key and the repository, then install:
+
+```sh
+wget -O /etc/apk/keys/sewr.pem https://mmmeon.github.io/sewr/sewr.pem
+echo https://mmmeon.github.io/sewr/packages.adb >> /etc/apk/repositories.d/customfeeds.list
+apk update
+apk add sewr sewr-web sewr-theme-reference
+```
+
+`apk upgrade` then brings new versions.
+
+- `sewr` is the router side: rpcd plugins and ACL groups. The terminal
+  client needs only this.
+- `sewr-web` is the web UI, served at `/ui/`. It depends on `sewr`.
+- `sewr-theme-reference` is the web UI's recommended look: the sidebar,
+  sewr's palette, light and dark. It's optional, but without a theme the
+  web UI is one plain column on the browser's system colours.
+
+### Building them yourself
+
+Build the `.apk` files with an OpenWrt SDK:
+[CONTRIBUTING.md](../CONTRIBUTING.md#building-the-packages-an-openwrt-sdk-feed),
+then copy them to the router and install them, from the SDK's top:
 
 ```sh
 scp -O bin/packages/*/sewr/sewr-[0-9]*.apk bin/packages/*/sewr/sewr-web-*.apk \
@@ -35,13 +53,6 @@ ssh root@ROUTER 'apk add --allow-untrusted /tmp/sewr-*.apk'
 
 `--allow-untrusted` is needed because the router doesn't have your SDK's
 signing key.
-
-- `sewr` is the router side: rpcd plugins and ACL groups. The terminal
-  client needs only this.
-- `sewr-web` is the web UI, served at `/ui/`. It depends on `sewr`.
-- `sewr-theme-reference` is the web UI's recommended look: the sidebar,
-  sewr's palette, light and dark. It's optional, but without a theme the
-  web UI is one plain column on the browser's system colours.
 
 ### Optional packages
 
@@ -68,9 +79,9 @@ The old names `sewr-def-ddns`, `-nlbwmon`, `-pbr` and `-vnstat2` have no
 upgrade path to `sewr-app-*`, nor `sewr-theme-minimal` to
 `sewr-theme-reference`: remove the old one, install the new one.
 
-Build and install each the same way: for example
-`make package/sewr-app-wireguard/compile`, then copy its `.apk` to the
-router and `apk add --allow-untrusted` it.
+With the repository added, `apk add sewr-app-wireguard` installs one. Built
+yourself, it's `make package/sewr-app-wireguard/compile`, then copy its
+`.apk` to the router and `apk add --allow-untrusted` it.
 
 ## Open it
 

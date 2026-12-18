@@ -1,0 +1,108 @@
+# Builds every package with an OpenWrt SDK, signs the index with the
+# maintainer's key and publishes the result to GitHub Pages as an apk
+# repository (docs/install.md). Run by hand: Actions, "apk repository".
+#
+# One-time setup (CONTRIBUTING.md, "Publishing the apk repository"): the
+# secret APK_SIGNING_KEY holds the PEM private key, and Pages' source is
+# "GitHub Actions".
+name: apk repository
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  # the SDK of the release the packages are built against. They are
+  # architecture-independent, so one target's SDK builds them for all
+  SDK_URL: https://downloads.openwrt.org/releases/25.12.4/targets/x86/64/openwrt-sdk-25.12.4-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+  SDK_SHA256: 28e004c1be4d215d19c1f12a6aa4c8d8f80689549eb707d0ff5a71f16fa8d05f
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Build the web UI and the themes
+        run: |
+          pnpm -C ui install --frozen-lockfile
+          pnpm -C ui build:web
+          pnpm -C ui build:themes
+
+      - name: Get the SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd build-essential gawk python3 python3-setuptools rsync unzip file
+          curl -fsSL -o sdk.tar.zst "$SDK_URL"
+          echo "$SDK_SHA256  sdk.tar.zst" | sha256sum -c -
+          mkdir sdk
+          tar --zstd -xf sdk.tar.zst -C sdk --strip-components=1
+
+      - name: Add the feed and the signing key
+        working-directory: sdk
+        env:
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: |
+          [ -n "$APK_SIGNING_KEY" ] || { echo "the secret APK_SIGNING_KEY is not set" >&2; exit 1; }
+          echo "src-link sewr $GITHUB_WORKSPACE" > feeds.conf
+          ./scripts/feeds update sewr
+          ./scripts/feeds install -p sewr -a
+          make defconfig
+          grep -q '^CONFIG_SIGNED_PACKAGES=y' .config || echo CONFIG_SIGNED_PACKAGES=y >> .config
+          printf '%s\n' "$APK_SIGNING_KEY" > private-key.pem
+          chmod 600 private-key.pem
+          openssl ec -in private-key.pem -pubout > public-key.pem
+
+      - name: Build the packages and the index
+        working-directory: sdk
+        run: |
+          for d in "$GITHUB_WORKSPACE"/packages/*/; do
+            [ -f "$d/Makefile" ] && make "package/$(basename "$d")/compile" -j"$(nproc)"
+          done
+          make package/index
+
+      - name: Collect the repository
+        run: |
+          mkdir site
+          cp sdk/bin/packages/*/sewr/*.apk sdk/bin/packages/*/sewr/packages.adb site/
+          cp sdk/public-key.pem site/sewr.pem
+          ls -l site
+          [ -s site/packages.adb ]
+          cat > site/index.html <<'H'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>sewr apk repository</title>
+          <p>sewr's apk repository for OpenWrt: <a href="packages.adb">packages.adb</a>,
+          its key <a href="sewr.pem">sewr.pem</a>. How to add it:
+          <a href="https://github.com/mmmeon/sewr/blob/main/docs/install.md">docs/install.md</a>.
+          H
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

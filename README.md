@@ -18,8 +18,8 @@ flashing and backup restore among them. Read
 
 ## Docs
 
-- [docs/install.md](docs/install.md): requirements, building the
-  packages, installing, signing in, the terminal client, uninstalling.
+- [docs/install.md](docs/install.md): requirements, installing from the apk repository, building the
+  packages yourself, signing in, the terminal client, uninstalling.
 - [docs/known-issues.md](docs/known-issues.md): what's untested, security
   notes, what's still only in LuCI.
 - [ui/README.md](ui/README.md): how sewr works, developing and testing it.
