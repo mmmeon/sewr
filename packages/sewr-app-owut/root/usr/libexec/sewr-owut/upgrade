@@ -15,7 +15,28 @@
 // VERSION, a release's version) and passes owut nothing else but that
 // job's owut options, read again as the plugin takes them: add (-a) and
 // remove (-r), package names joined by commas, and rootfs_size (-S, MB);
-// owut's other options stay out.
+// owut's other options stay out, but for the packages from other feeds:
+//
+// Packages from the router's other feeds (a custom feed of its own):
+// OpenWrt's sysupgrade server builds no image with one ("Repository not
+// allowed"), so owut runs with --repositories-mode disable (where it has
+// the option: an owut that hasn't never sends a feed), and the packages
+// the check found only in such a feed (its reinstall) are left out of
+// the image (added to -r, after the job's own) and reinstalled from it by
+// a first-boot script built into the image (-I REINSTALL, a uci-defaults
+// script; owut sends it to the server, so it holds package names and
+// feed URLs only). The set is the check's (/var/run/sewr-owut.json) as it
+// is now, each entry checked again here: a name apk takes, installed
+// (/lib/apk/packages/NAME.list), not in the job's remove, its feed one of
+// FEED_URL's shape that a line of /etc/apk/repositories.d/*.list (but
+// distfeeds.list) still has; at most REINSTALL_MAX, else it refuses
+// (exit 2). The script starts a job in the background (setsid) that
+// waits for each feed to answer (uclient-fetch, every 30 s, for about an
+// hour), then runs `apk update` and `apk add` by name, logging as
+// sewr-owut-reinstall; the script itself exits 0, so it runs once. The
+// feeds' lines and keys must survive the flash (in /etc/sysupgrade.conf,
+// or a package's conffiles): the script doesn't make them, and only logs
+// when a feed isn't listed any more.
 //
 // owut builds the image on the sysupgrade server, downloads and checks it
 // ("Checks complete, image is valid.", with -v), calls sysupgrade and,
@@ -34,8 +55,8 @@
 // handed over already: the stop came too late), so stop leaves STATUS to it.
 //
 // It runs as root because rpcd does; nothing but owut-sewr starts it.
-// SEWR_OWUT_OWUT in the environment points it at another owut, for the
-// tests (packages/sewr/tests/owut.sh).
+// SEWR_OWUT_* in the environment point it elsewhere, for the tests
+// (packages/sewr/tests/owut.sh): OWUT, OUT (the check), REPOS, PACKAGES.
 
 'use strict';
 
@@ -43,7 +64,15 @@ import { lsdir, lstat, open, readfile, rename, stdout, unlink } from 'fs';
 import * as apk from 'sewr.apk';
 import * as common from 'sewr.common';
 
-const OWUT = getenv('SEWR_OWUT_OWUT') || '/usr/bin/owut';
+const env = (k, d) => getenv('SEWR_OWUT_' + k) || d;
+const OWUT = env('OWUT', '/usr/bin/owut');
+const CHECK = env('OUT', '/var/run/sewr-owut.json');
+const REPOS = env('REPOS', '/etc/apk/repositories.d');
+const PACKAGES = env('PACKAGES', '/lib/apk/packages');
+const REINSTALL = apk.DIR + '/owut-reinstall.sh';
+const REINSTALL_MAX = 64;
+// the check's pattern for a feed's packages.adb URL (check, FEED_URL)
+const FEED_URL = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?(\/[A-Za-z0-9._~+-]{1,128}){0,16}\/packages\.adb$/;
 const id = ARGV[0], version = ARGV[1];
 
 // sysupgrade took an image: procd's upgraded runs (as pid 1 or its child)
@@ -88,9 +117,87 @@ if (type(o) != 'object' || add == null || remove == null || (size != null && (ty
 	warn('sewr-owut upgrade: the job\'s owut options aren\'t ones owut-sewr takes\n');
 	exit(2);
 }
-const args = [ 'upgrade', '-v', '-V', version,
-	...(length(add) ? [ '-a', join(',', add) ] : []), ...(length(remove) ? [ '-r', join(',', remove) ] : []),
-	...(size != null ? [ '-S', '' + size ] : []) ];
+
+// the router's other feeds now: the lines of REPOS/*.list but
+// distfeeds.list ({ URL: true }), as the check reads them
+function feeds_now() {
+	const out = {};
+	for (let f in lsdir(REPOS) ?? [])
+		if (f != 'distfeeds.list' && match(f, /\.list$/) && lstat(REPOS + '/' + f)?.type == 'file')
+			for (let l in split(readfile(REPOS + '/' + f, 65536) ?? '', '\n'))
+				if (match(trim(l), FEED_URL))
+					out[trim(l)] = true;
+	return out;
+}
+
+// the check's reinstall, each entry checked again (see the top), or null:
+// more than REINSTALL_MAX
+function reinstall_set() {
+	const c = common.read_json(CHECK, 65536);
+	const l = type(c?.reinstall) == 'array' ? c.reinstall : [];
+	if (!length(l))
+		return [];
+	const feeds = feeds_now(), out = [], seen = {};
+	for (let e in l) {
+		const n = e?.name, f = e?.feed;
+		if (!apk.name_ok(n) || seen[n] || type(f) != 'string' || !feeds[f] || index(remove, n) >= 0
+			|| lstat(PACKAGES + '/' + n + '.list')?.type != 'file')
+			continue;
+		seen[n] = true;
+		push(out, { name: n, feed: f });
+	}
+	return length(out) <= REINSTALL_MAX ? out : null;
+}
+
+// single-quoted for sh (names and URLs have no quote: name_ok, FEED_URL)
+const q = s => "'" + s + "'";
+
+// the first-boot script (uci-defaults: sourced in a subshell, deleted once
+// it ends 0) that reinstalls them from their feeds once those answer
+function reinstall_script(set) {
+	const names = join(' ', map(set, e => e.name));
+	const feeds = join(' ', uniq(map(set, e => e.feed)));
+	return `#!/bin/sh
+# sewr-app-owut: packages from other feeds, left out of this image
+# (OpenWrt's build server takes no other feed), reinstalled from them
+# once they answer: a job in the background, logging as sewr-owut-reinstall.
+setsid /bin/sh -c '
+log() { logger -t sewr-owut-reinstall -p "daemon.$1" "$2"; }
+for f in $1; do
+	grep -qsF "$f" /etc/apk/repositories.d/*.list || { log err "$f is not in /etc/apk/repositories.d: not reinstalled: $2"; exit 1; }
+done
+n=0
+while [ $n -lt 120 ]; do
+	ok=1
+	for f in $1; do uclient-fetch -q -T 15 -O /dev/null "$f" || ok=0; done
+	if [ $ok = 1 ]; then
+		if apk update && apk add -- $2; then log info "reinstalled: $2"; exit 0; fi
+		log warning "apk could not reinstall them yet: $2"
+	fi
+	n=$((n + 1))
+	sleep 30
+done
+log err "not reinstalled after an hour: apk add $2"
+' sewr-owut-reinstall ${q(feeds)} ${q(names)} </dev/null >/dev/null 2>&1 &
+exit 0
+`;
+}
+
+const set = reinstall_set();
+if (set == null) {
+	warn(`sewr-owut upgrade: more than ${REINSTALL_MAX} packages to reinstall from other feeds\n`);
+	exit(2);
+}
+unlink(REINSTALL);
+if (length(set) && !common.write_text(REINSTALL, reinstall_script(set), 0600)) {
+	warn(`sewr-owut upgrade: ${REINSTALL} couldn't be written\n`);
+	exit(1);
+}
+const has_feeds = index(readfile(OWUT, 1048576) ?? '', '--repositories-mode') >= 0;
+const drop = [ ...remove, ...map(set, e => e.name) ];
+const args = [ 'upgrade', '-v', '-V', version, ...(has_feeds ? [ '--repositories-mode', 'disable' ] : []),
+	...(length(add) ? [ '-a', join(',', add) ] : []), ...(length(drop) ? [ '-r', join(',', drop) ] : []),
+	...(size != null ? [ '-S', '' + size ] : []), ...(length(set) ? [ '-I', REINSTALL ] : []) ];
 // the command first, flushed before owut writes to the same file
 stdout.write(sprintf('$ owut %s\n', join(' ', args)));
 stdout.flush();

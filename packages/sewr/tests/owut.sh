@@ -8,7 +8,9 @@
 # script: one real `owut dump -v -v` of 25.12.5 on x86/64, trimmed, and
 # copies changed from it), never the real owut: what it keeps, a snapshot
 # offered nothing, a newer series only when its profiles.json has the
-# board, the packages that block an upgrade, a failed run kept with the
+# board, the packages that block an upgrade, those a feed of the router's
+# own has reinstalled instead (dump-feed.json, index-feed.json: owut's -r,
+# -I and the first-boot script, run with stand-ins), a failed run kept with the
 # last good one, a run timed out, the file written by a rename, the run
 # skipped while sewr's package job runs, the setting off removing the
 # file; the opt-in's write (set and committed at once); the upgrade by
@@ -28,7 +30,9 @@
 # read; sewr-owut-w: its write too; sewr-owut-f: that, sewr-firmware's and
 # sewr-packages' too), and puts attendedsysupgrade's
 # config, /var/run/apk-upgradable and /var/run/sewr-owut.json back as they
-# were. The check runs as a copy whose sewr.apk looks for the job in a
+# were; the first-boot script's test adds
+# /etc/apk/repositories.d/sewr-owut-test.list for a moment (removed after,
+# and by the cleanup). The check runs as a copy whose sewr.apk looks for the job in a
 # directory of the test's, with stand-ins for owut and uclient-fetch.
 # Only on the dev container (system board: sewr-dev-container). Needs
 # curl and jq, and the `limited`, `viewer` and `noaccess` logins (dev.sh
@@ -100,8 +104,9 @@ $ROUTER_SH "[ ! -e $T ] || { echo '$T is there: a run that was stopped? see rest
 	cp /usr/share/ucode/sewr/common.uc $T/lib/sewr/
 	sed -e \"s|'/var/run/rpcd'|'$T/run'|\" /usr/share/ucode/sewr/apk.uc > $T/lib/sewr/apk.uc
 	printf '#!/bin/sh\n[ -z \"\$STUB_SLEEP\" ] || sleep \"\$STUB_SLEEP\"\n[ -z \"\$STUB_ERR\" ] || cat \"\$STUB_ERR\" >&2\n[ -z \"\$STUB_DUMP\" ] || cat \"\$STUB_DUMP\"\necho \"\$*\" > $T/owut-args\nexit \${STUB_RC:-0}\n' > $T/owut
-	printf '#!/bin/sh\nwhile [ \$# -gt 1 ]; do [ \"\$1\" = -O ] && o=\$2; shift; done\necho \"\$1\" >> $T/fetched\n[ -n \"\$STUB_PROFILES\" ] && cat \"\$STUB_PROFILES\" > \"\$o\"\n' > $T/fetch
-	chmod 755 $T/owut $T/fetch; echo generic > $T/board"
+	printf '#!/bin/sh\nwhile [ \$# -gt 1 ]; do [ \"\$1\" = -O ] && o=\$2; shift; done\necho \"\$1\" >> $T/fetched\ncase \"\$1\" in *other.example/*index.json) s=\$STUB_INDEX2;; *index.json) s=\$STUB_INDEX;; *) s=\$STUB_PROFILES;; esac\n[ -n \"\$s\" ] && cat \"\$s\" > \"\$o\"\n' > $T/fetch
+	{ cat $T/owut; echo '# an owut with --repositories-mode'; } > $T/owut-feeds; mkdir $T/repos
+	chmod 755 $T/owut $T/owut-feeds $T/fetch; echo generic > $T/board"
 restore() {
 	trap - EXIT INT TERM HUP
 	$ROUTER_SH "rm -f $OUT $UPG; [ ! -e $T/saved-out ] || mv $T/saved-out $OUT; [ ! -e $T/saved-upg ] || mv $T/saved-upg $UPG
@@ -111,7 +116,7 @@ restore() {
 		if [ -d $T/saved-job ]; then for f in job status output pid cut; do rm -f /var/run/rpcd/sewr-packages/\$f; [ ! -e $T/saved-job/\$f ] || cp -p $T/saved-job/\$f /var/run/rpcd/sewr-packages/; done; fi
 		[ ! -e $T/owut.real ] || mv $T/owut.real /usr/bin/owut
 		[ ! -e $T/ssd.real ] || mv $T/ssd.real /sbin/start-stop-daemon
-		pkill -f $T/upgraded
+		pkill -f $T/upgraded; rm -f /etc/apk/repositories.d/sewr-owut-test.list
 		[ -n \"\$(cat $T/jobpid 2>/dev/null)\" ] && kill \$(cat $T/jobpid) 2>/dev/null
 		uci -q delete rpcd.sewr_owut_r; uci -q delete rpcd.sewr_owut_w; uci -q delete rpcd.sewr_owut_f; uci commit rpcd; rm -rf $T" || true
 }
@@ -157,7 +162,7 @@ check 'firmware: left out without sewr-firmware read' '.result[1] | has("firmwar
 # runcheck DUMP [PROFILES] [VAR=VALUE...]: the check with owut answering DUMP (a fixture's name, or '')
 runcheck() {
 	d=$1 p=${2:-}; shift; [ $# -eq 0 ] || shift
-	$ROUTER_SH "rm -f $T/fetched; env SEWR_OWUT_OUT=$T/out.json SEWR_OWUT_OWUT=$T/owut SEWR_OWUT_FETCH=$T/fetch SEWR_OWUT_BOARD=$T/board \
+	$ROUTER_SH "rm -f $T/fetched; env SEWR_OWUT_OUT=$T/out.json SEWR_OWUT_OWUT=$T/owut SEWR_OWUT_FETCH=$T/fetch SEWR_OWUT_BOARD=$T/board SEWR_OWUT_REPOS=$T/repos \
 		STUB_DUMP=${d:+$FIX/$d} STUB_PROFILES=${p:+$FIX/$p} $* ucode -L '$T/lib/*.uc' /usr/libexec/sewr-owut/check"
 	REPLY=$($ROUTER_SH "cat $T/out.json 2>/dev/null || echo null")
 	printf '  %-26s %s\n' "check" "$(printf '%s' "$REPLY" | tr '\n' ' ' | cut -c1-110)" >&2
@@ -176,7 +181,31 @@ expect 'owut run as dump -v -v' "$ROUTER_SH '[ \"\$(cat $T/owut-args)\" = \"dump
 expect 'no temporary files left' "$ROUTER_SH '[ -z \"\$(ls $T | grep -E \"^out.json.\")\" ]'"
 
 runcheck dump-blocked.json
-check 'blocked: top-level and default packages with no new version (not kernel, not a dependency)' '.blocked == true and .missing == ["owut","uhttpd"]'
+check 'blocked: top-level and default packages with no new version (not kernel, not a dependency)' '.blocked == true and .missing == ["owut","uhttpd"] and .reinstall == []'
+expect 'no other feed: no index fetched' "! $ROUTER_SH '[ -e $T/fetched ]'"
+
+# packages from the router's other feeds (dump-feed: 18 top-level ones
+# with no build, sewr as a dependency, and luci-app-elsewhere, which no
+# feed has): reinstalled after the upgrade, not missing
+FEED=https://feed.example/packages.adb OTHER=https://other.example/x/packages.adb
+FEEDPKGS='["blocky","librespeed-curl","luci-app-apk-upgradable","luci-app-speedtest-monitor","luci-theme-minimal","sewr-app-ddns","sewr-app-nlbwmon","sewr-app-owut","sewr-app-pbr","sewr-app-vnstat2","sewr-app-wireguard","sewr-def-bonding","sewr-def-macvlan","sewr-def-speedtest-monitor","sewr-def-veth","sewr-theme-reference","sewr-theme-sacred","sewr-web"]'
+$ROUTER_SH "printf 'https://downloads.openwrt.org/releases/25.12.5/packages/x86_64/base/packages.adb\n' > $T/repos/distfeeds.list
+	printf '# a comment\n$FEED\n\n' > $T/repos/custom.list; printf 'ftp://x/packages.adb\n' > $T/repos/notes.txt"
+runcheck dump-feed.json '' STUB_INDEX=$FIX/index-feed.json
+check 'feed: its top-level packages reinstalled from it, the one no feed has still missing' ".blocked == true and .missing == [\"luci-app-elsewhere\"] and ([.reinstall[].name] == $FEEDPKGS) and ([.reinstall[].feed] | unique) == [\"$FEED\"]"
+expect 'feed: its index.json read (owut'"'"'s replace), not distfeeds'"'"' nor a file not .list' "$ROUTER_SH '[ \"\$(cat $T/fetched)\" = https://feed.example/index.json ]'"
+expect 'an owut without --repositories-mode: dumped as before' "$ROUTER_SH '[ \"\$(cat $T/owut-args)\" = \"dump -v -v\" ]'"
+$ROUTER_SH "printf '$OTHER\n' > $T/repos/z-other.list; printf '{\"packages\":{\"luci-app-elsewhere\":\"1\",\"blocky\":\"2\"}}' > $T/index-other.json"
+runcheck dump-feed.json '' STUB_INDEX=$FIX/index-feed.json STUB_INDEX2=$T/index-other.json SEWR_OWUT_OWUT=$T/owut-feeds
+check 'two feeds: every package in one, not blocked; a name in both from the first' ".blocked == false and .missing == [] and (.reinstall | length) == 19 and (.reinstall[] | select(.name == \"luci-app-elsewhere\") | .feed) == \"$OTHER\" and (.reinstall[] | select(.name == \"blocky\") | .feed) == \"$FEED\""
+expect 'an owut with --repositories-mode: dumped with its feed lookup off' "$ROUTER_SH '[ \"\$(cat $T/owut-args)\" = \"dump --repositories-mode disable -v -v\" ]'"
+runcheck dump-feed.json '' STUB_INDEX2=$T/index-other.json
+check 'a feed whose index can'"'"'t be read: its packages missing (blocked), the other feed'"'"'s still reinstalled' '.blocked == true and (.missing | length) == 17 and ([.reinstall[].name] == ["blocky","luci-app-elsewhere"])'
+$ROUTER_SH "printf 'https://bad.example/a b/packages.adb\nhttps://q.example/\$(reboot)/packages.adb\n' > $T/repos/custom.list; rm $T/repos/z-other.list"
+runcheck dump-feed.json '' STUB_INDEX=$FIX/index-feed.json
+check 'a feed URL not of the plain shape: not read, its packages missing' '.blocked == true and .reinstall == [] and (.missing | length) == 19'
+expect 'a feed URL not of the plain shape: nothing fetched' "! $ROUTER_SH '[ -e $T/fetched ]'"
+$ROUTER_SH "rm -f $T/repos/*"
 
 runcheck dump-snapshot.json
 check 'a snapshot: no newer series offered, nothing fetched' '.snapshot == true and .installed == "SNAPSHOT" and (has("series") | not)'
@@ -214,7 +243,7 @@ check 'a good run again: failed and failed_since gone' '(has("failed") or has("f
 
 # written by a rename: a reader holding the old file still sees it whole
 $ROUTER_SH "exec 3< $T/out.json; ino=\$(ls -i $T/out.json | cut -d' ' -f1)
-	env SEWR_OWUT_OUT=$T/out.json SEWR_OWUT_OWUT=$T/owut SEWR_OWUT_FETCH=$T/fetch SEWR_OWUT_BOARD=$T/board STUB_DUMP=$FIX/dump-blocked.json ucode -L '$T/lib/*.uc' /usr/libexec/sewr-owut/check
+	env SEWR_OWUT_OUT=$T/out.json SEWR_OWUT_OWUT=$T/owut SEWR_OWUT_FETCH=$T/fetch SEWR_OWUT_BOARD=$T/board SEWR_OWUT_REPOS=$T/repos STUB_DUMP=$FIX/dump-blocked.json ucode -L '$T/lib/*.uc' /usr/libexec/sewr-owut/check
 	[ \"\$(ls -i $T/out.json | cut -d' ' -f1)\" != \"\$ino\" ] && grep -q '\"blocked\": *false' <&3" && R=1 || R=0
 expect 'atomic: a new file renamed over the old (the old one whole to its reader)' '[ $R = 1 ]'
 
@@ -244,7 +273,7 @@ expect 'a lock with no pid long after: run, the lock gone after' "$ROUTER_SH '[ 
 
 # --- sewr notices reads the check (its fields checked)
 
-$ROUTER_SH "env SEWR_OWUT_OUT=$OUT SEWR_OWUT_OWUT=$T/owut SEWR_OWUT_FETCH=$T/fetch SEWR_OWUT_BOARD=$T/board STUB_DUMP=$FIX/dump-blocked.json ucode -L '$T/lib/*.uc' /usr/libexec/sewr-owut/check"
+$ROUTER_SH "env SEWR_OWUT_OUT=$OUT SEWR_OWUT_OWUT=$T/owut SEWR_OWUT_FETCH=$T/fetch SEWR_OWUT_BOARD=$T/board SEWR_OWUT_REPOS=$T/repos STUB_DUMP=$FIX/dump-blocked.json ucode -L '$T/lib/*.uc' /usr/libexec/sewr-owut/check"
 call "$V" sewr notices
 check 'firmware: the check as written, enabled' '.result[1].firmware | .enabled == true and .check.newest == "25.12.6" and .check.blocked == true and .check.missing == ["owut","uhttpd"]'
 $ROUTER_SH "printf '{\"ran\":1,\"newest\":\"25.12.6; rm -rf /\",\"installed\":\"25.12.5\",\"failed\":\"x\\\\u001b[31m\",\"failed_at\":5,\"latest\":{\"25.12\":\"<b>\"}}' > $OUT"
@@ -387,6 +416,19 @@ check 'status: add "," and a list remove with an empty entry: both set, with no 
 call "$FW" owut-sewr upgrade '{"version":"25.12.6","add":["luci"]}'
 check 'upgrade: add set to nothing but a separator in the owut section: refused, configured' '.result[1].refused == "configured" and .result[1].option == "add"'
 $ROUTER_SH "uci -q delete attendedsysupgrade.owut.add; uci -q delete attendedsysupgrade.owut.remove; uci commit attendedsysupgrade"
+# the check's packages from other feeds: said by status and sewr notices;
+# they go into owut's -r, so a remove in the owut section is refused
+$ROUTER_SH "cp $OUT $T/out.before-reinstall"
+$ROUTER_SH "cat $T/out.before-reinstall" | jq -c --arg f "$FEED" '.reinstall = [{name: "blocky", feed: $f}, {name: "sewr-web", feed: $f}, {name: "bad name", feed: $f}, {name: "x", feed: "https://x.example/a'"'"'b/packages.adb"}]' |
+	$ROUTER_SH "cat > $OUT"
+call "$RD" owut-sewr status
+check 'status: the packages to reinstall and their feeds, as lines (names apk takes)' ".result[1].reinstall == \"blocky sewr-web\" and .result[1].reinstall_feeds == \"$FEED\""
+call "$V" sewr notices
+check 'firmware: the packages to reinstall passed on (names and plain feed URLs only)' ".result[1].firmware.check.reinstall == [{\"name\":\"blocky\",\"feed\":\"$FEED\"},{\"name\":\"sewr-web\",\"feed\":\"$FEED\"}]"
+$ROUTER_SH "uci set attendedsysupgrade.owut.remove='x'; uci commit attendedsysupgrade"
+call "$FW" owut-sewr upgrade '{"version":"25.12.6"}'
+check 'upgrade: packages to reinstall and a remove in the owut section: refused, configured' '.result[1] == { "refused": "configured", "option": "remove", "value": ["x"] }'
+$ROUTER_SH "uci -q delete attendedsysupgrade.owut.remove; uci commit attendedsysupgrade; mv $T/out.before-reinstall $OUT"
 call "$FW" owut-sewr upgrade '{"version":"25.12.6","rootfs_size":512}'
 check 'upgrade: a root size, the check older than the image type: refused, unchecked' '.result[1] == { "refused": "unchecked" }'
 $ROUTER_SH "sed -i 's/\"missing\":\[\]/\"missing\":[],\"sutype\":\"sysupgrade\",\"fstype\":\"squashfs\"/' $OUT"
@@ -446,6 +488,58 @@ expect 'runner: a job it wasn'"'"'t given, exit 2, owut not run' "$ROUTER_SH 'rm
 # the runner reads the options again: a job file with ones owut-sewr doesn't take
 J3=00112233445566778899aabbccddeeff
 expect 'runner: a job whose options it does not take, exit 2, owut not run' "$ROUTER_SH 'rm -f $T/up-args; cp /var/run/rpcd/sewr-packages/job $T/job.saved; printf \"{\\\"id\\\":\\\"$J3\\\",\\\"action\\\":\\\"owut_upgrade\\\",\\\"name\\\":\\\"25.12.6\\\",\\\"started\\\":1,\\\"owut\\\":{\\\"add\\\":[\\\"a b\\\"]}}\" > /var/run/rpcd/sewr-packages/job; ucode /usr/libexec/sewr-owut/upgrade $J3 25.12.6 >/dev/null 2>&1; rc=\$?; mv $T/job.saved /var/run/rpcd/sewr-packages/job; [ \$rc = 2 ] && [ ! -e $T/up-args ]'"
+
+# packages from other feeds, the runner run as rpcd's (the test's job
+# directory, check, feeds and installed packages): owut with
+# --repositories-mode disable, them in -r after the job's own, and -I a
+# first-boot script that reinstalls them; each entry checked again
+J4=44444444444444444444444444444444
+$ROUTER_SH "cat > $T/owut-ri; chmod 755 $T/owut-ri" <<EOF
+#!/bin/sh
+# an owut with --repositories-mode
+echo "\$*" > $T/ri-args
+while [ \$# -gt 0 ]; do [ "\$1" = -I ] && { cp "\$2" $T/ri-script; ls -l "\$2" | cut -c1-10 > $T/ri-mode; }; shift; done
+echo "Status:   queued"
+EOF
+printf '%s' "$FEEDPKGS" | jq -c --arg f "$FEED" '{ reinstall: (map({ name: ., feed: $f }) + [{ name: "bad name", feed: $f }, { name: "not-installed", feed: $f }, { name: "unlisted", feed: "https://unlisted.example/packages.adb" }, { name: "blocky", feed: $f }]) }' |
+	$ROUTER_SH "cat > $T/ri-check.json"
+$ROUTER_SH "mkdir -p $T/pk; for n in $(printf '%s' "$FEEDPKGS" | jq -r 'join(" ")') unlisted uhttpd; do : > $T/pk/\$n.list; done
+	printf '$FEED\n' > $T/repos/custom.list
+	printf '{\"id\":\"$J4\",\"action\":\"owut_upgrade\",\"name\":\"25.12.6\",\"started\":1,\"owut\":{\"remove\":[\"uhttpd\",\"blocky\"]}}\n' > $T/run/sewr-packages/job"
+runner() {
+	$ROUTER_SH "rm -f $T/ri-args $T/ri-script $T/run/sewr-packages/status; env SEWR_OWUT_OWUT=${RI_OWUT:-$T/owut-ri} SEWR_OWUT_OUT=$T/ri-check.json SEWR_OWUT_REPOS=$T/repos SEWR_OWUT_PACKAGES=$T/pk \
+		ucode -L '$T/lib/*.uc' /usr/libexec/sewr-owut/upgrade $J4 25.12.6 > $T/ri-out 2>&1; echo \$? > $T/ri-rc"
+}
+runner
+RPKGS=$(printf '%s' "$FEEDPKGS" | jq -r 'map(select(. != "blocky")) | join(",")')
+RNAMES=$(printf '%s' "$FEEDPKGS" | jq -r 'map(select(. != "blocky")) | join(" ")')
+RCMD="upgrade -v -V 25.12.6 --repositories-mode disable -r uhttpd,blocky,$RPKGS -I $T/run/sewr-packages/owut-reinstall.sh"
+expect 'reinstall: the command said first, as run' "$ROUTER_SH '[ \"\$(sed -n 1p $T/ri-out)\" = \"\\\$ owut $RCMD\" ] && [ \"\$(cat $T/ri-args)\" = \"$RCMD\" ] && [ \"\$(cat $T/ri-rc)\" = 0 ]'"
+expect 'reinstall: its status written (owut ended 0)' "$ROUTER_SH 'grep -q \"\\\"code\\\": *0\" $T/run/sewr-packages/status'"
+expect 'reinstall: the script root'"'"'s only' "$ROUTER_SH '[ \"\$(cat $T/ri-mode)\" = -rw------- ]'"
+expect 'reinstall: the script names the feed and the packages, single-quoted, nothing else of the list' "$ROUTER_SH 'grep -qxF \"'\"'\"' sewr-owut-reinstall '\"'\"'$FEED'\"'\"' '\"'\"'$RNAMES'\"'\"' </dev/null >/dev/null 2>&1 &\" $T/ri-script && ! grep -qE \"bad name|not-installed|unlisted\" $T/ri-script && [ \"\$(tail -n1 $T/ri-script)\" = \"exit 0\" ] && sh -n $T/ri-script'"
+# the script as uci-defaults runs it (sourced in a subshell, deleted if
+# that ends 0), with stand-ins for setsid, uclient-fetch, apk and logger
+$ROUTER_SH "mkdir -p $T/sb; for c in uclient-fetch apk logger; do printf '#!/bin/sh\necho \"%s \$*\" >> $T/sb.log\n' \$c > $T/sb/\$c; done
+	printf '#!/bin/sh\nexec \"\$@\"\n' > $T/sb/setsid; chmod 755 $T/sb/*
+	printf '$FEED\n' > /etc/apk/repositories.d/sewr-owut-test.list
+	cd $T && PATH=$T/sb:\$PATH sh -c '( . ./ri-script ) && echo ok' > $T/sb.rc; sleep 2"
+expect 'first boot: the uci-defaults script ends 0 at once (so it is deleted)' "$ROUTER_SH '[ \"\$(cat $T/sb.rc)\" = ok ]'"
+expect 'first boot: the feed asked, then apk update and apk add by name, logged' "$ROUTER_SH 'grep -qxF \"uclient-fetch -q -T 15 -O /dev/null $FEED\" $T/sb.log && [ \"\$(grep ^apk $T/sb.log)\" = \"\$(printf \"apk update\\napk add -- $RNAMES\")\" ] && grep -q \"^logger -t sewr-owut-reinstall -p daemon.info reinstalled: \" $T/sb.log'"
+$ROUTER_SH "rm -f /etc/apk/repositories.d/sewr-owut-test.list $T/sb.log; cd $T && PATH=$T/sb:\$PATH sh -c '( . ./ri-script ) && echo ok' > $T/sb.rc; sleep 2"
+expect 'first boot: the feed not listed any more, logged, nothing installed' "$ROUTER_SH '! grep -q ^apk $T/sb.log && grep -q \"daemon.err $FEED is not in /etc/apk/repositories.d\" $T/sb.log'"
+# an owut without --repositories-mode: not passed; no feed listed: nothing reinstalled, no -I
+$ROUTER_SH "grep -v repositories-mode $T/owut-ri > $T/owut-old; chmod 755 $T/owut-old"
+RI_OWUT=$T/owut-old; runner; RI_OWUT=
+expect 'reinstall: an owut without --repositories-mode, the option left out' "$ROUTER_SH '[ \"\$(cat $T/ri-args)\" = \"upgrade -v -V 25.12.6 -r uhttpd,blocky,$RPKGS -I $T/run/sewr-packages/owut-reinstall.sh\" ]'"
+$ROUTER_SH "rm $T/repos/custom.list"
+runner
+expect 'reinstall: the feed no longer listed, nothing reinstalled, no script' "$ROUTER_SH '[ \"\$(cat $T/ri-args)\" = \"upgrade -v -V 25.12.6 --repositories-mode disable -r uhttpd,blocky\" ] && [ ! -e $T/run/sewr-packages/owut-reinstall.sh ]'"
+# more than 64: refused
+$ROUTER_SH "printf '$FEED\n' > $T/repos/custom.list; i=0; l=; while [ \$i -lt 65 ]; do : > $T/pk/p\$i.list; l=\"\$l{\\\"name\\\":\\\"p\$i\\\",\\\"feed\\\":\\\"$FEED\\\"},\"; i=\$((i+1)); done; printf '{\"reinstall\":[%s{}]}' \"\$l\" > $T/ri-check.json"
+runner
+expect 'reinstall: more than 64, refused (exit 2), owut not run' "$ROUTER_SH '[ \"\$(cat $T/ri-rc)\" = 2 ] && [ ! -e $T/ri-args ]'"
+$ROUTER_SH "rm -f $T/run/sewr-packages/job $T/run/sewr-packages/status"
 $ROUTER_SH "mv $T/owut.real /usr/bin/owut"
 
 # --- the cron line

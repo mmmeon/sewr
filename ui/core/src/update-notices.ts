@@ -30,6 +30,9 @@ export interface OwutCheck {
 	series?: { branch: string; version: string; board: boolean | null };
 	blocked?: boolean;
 	missing?: string[];
+	// packages from the router's other feeds: left out of the image (the
+	// build server takes no other feed) and reinstalled from feed after it
+	reinstall?: { name: string; feed: string }[];
 	failed?: string;
 	failedAt?: number;
 	failedSince?: number; // the first of the failures in a row
@@ -62,6 +65,7 @@ export function parseFirmwarePart(v: Json): FirmwarePart | null | undefined {
 		if (typeof c.snapshot === 'boolean') check.snapshot = c.snapshot;
 		if (typeof c.blocked === 'boolean') check.blocked = c.blocked;
 		if (Array.isArray(c.missing)) check.missing = c.missing.filter(str);
+		if (Array.isArray(c.reinstall)) check.reinstall = c.reinstall.flatMap((e: any) => (e && typeof e === 'object' && !Array.isArray(e) && str(e.name) && str(e.feed) ? [{ name: e.name, feed: e.feed }] : []));
 		if (num(c.failed_at)) check.failedAt = c.failed_at;
 		if (num(c.failed_since)) check.failedSince = c.failed_since;
 		const s = c.series;
@@ -116,6 +120,7 @@ export const UPDATE_WORDS = perLocale(() => ({
 	seriesDetail: aside('advice', t('sewr.core.update-notices.advice.a_newer_series_has_this', 'A newer series has this board. Moving to it is a bigger step than an upgrade within the series: read its release notes first.')),
 	blocked: (v: string) => protect('warning', t('sewr.core.update-notices.firmware_owut_s_checks_would', 'Firmware {version}: owut\'s checks would block the upgrade.', { version: v })),
 	blockedDetail: (missing: string[]) => protect('warning', t('sewr.core.update-notices.installed_package_has_no_build', '{count, plural, one {# installed package has no build in it: {names}. Remove it, or wait for the builds.} other {# installed packages have no build in it: {names}. Remove them, or wait for the builds.}}', { count: missing.length, names: `${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ', …' : ''}` })),
+	reinstall: (names: string[]) => protect('state', t('sewr.core.update-notices.reinstalled_from_feed', '{count, plural, one {{names} comes from another feed, which the build server doesn\'t take: the upgrade leaves it out of the image and reinstalls it from that feed after the restart.} other {# packages come from other feeds, which the build server doesn\'t take: the upgrade leaves them out of the image and reinstalls them from their feeds after the restart ({names}).}}', { count: names.length, names: `${names.slice(0, 10).join(', ')}${names.length > 10 ? ', …' : ''}` })),
 	notes: (url: string) => t('sewr.core.update-notices.release_notes', 'Release notes: {url}', { url }),
 	failed: (why: string) => protect('warning', t('sewr.core.update-notices.firmware_check_failing', 'Firmware check failing: {why}', { why })),
 	failedDetail: protect('warning', t('sewr.core.update-notices.the_daily_check_by_owut', 'The daily check by owut hasn\'t worked for a few days: what the Firmware notices say may be out of date. The router\'s log has each failure (sewr-owut).')),
@@ -205,7 +210,8 @@ export function firmwareNotices(fw: FirmwarePart | null | undefined, optIn: bool
 		// Upgrade: Firmware opened with owut's question asked, never one owut's checks would block
 		const offer = upgrade && c.blocked === false;
 		out.push({
-			id: ID.firmware, tone: 'info', title: W.firmware(c.newest), detail: W.notes(releaseNotesUrl(c.newest)),
+			id: ID.firmware, tone: 'info', title: W.firmware(c.newest),
+			detail: `${c.reinstall?.length ? `${W.reinstall(c.reinstall.map(e => e.name))} ` : ''}${W.notes(releaseNotesUrl(c.newest))}`,
 			lasts: 'until-dismissed', dismissKey: `firmware:${c.newest}`,
 			actions: [...(offer ? [{ label: W.upgrade, go: { path: '/firmware', query: { ...OWUT_UPGRADE_QUERY } } }] : []), ...fwActions(c.newest)],
 		});

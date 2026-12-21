@@ -826,6 +826,18 @@ Small issues, grouped by page.
   the server's limit; on x86 a size other than the disk's makes sysupgrade
   write the whole image (read in x86's platform.sh, not tried), and the
   dev container has no disk of its own to try it on.
+- The reinstall of packages from other feeds after an owut upgrade
+  (sewr-app-owut 0.1.7) was checked with stand-ins only: owut's
+  arguments, and the first-boot script run with stand-ins for setsid,
+  uclient-fetch, apk and logger. It has not been through a real build,
+  flash and first boot. Until the background job has run, the router
+  has none of those packages, the web UI too when sewr-web comes from
+  the feed. The job doesn't recreate the feed's line or key, so both
+  must survive the flash. If the feed's host only resolves through DNS
+  that one of those packages serves (blocky, say), the feed never
+  answers and the job gives up after an hour; `apk add` by hand then.
+  The check reads the feeds' `index.json` (as owut does), so a feed
+  without one keeps its packages missing.
 
 ### Graphs, scan, signal
 

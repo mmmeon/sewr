@@ -5,13 +5,13 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=sewr-web
-PKG_VERSION:=0.3.2
+PKG_VERSION:=0.3.3
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
 
 SEWR_TITLE:=sewr web /ui/
-SEWR_DEPENDS:=sewr (>=0.1.7), uhttpd (>=0)
+SEWR_DEPENDS:=sewr (>=0.1.9), uhttpd (>=0)
 # web files only: no ACLs or plugins of its own
 SEWR_RPCD_RELOAD:=0
 define SEWR_DESCRIPTION

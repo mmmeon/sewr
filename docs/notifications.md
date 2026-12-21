@@ -364,9 +364,56 @@ no STATUS for owut's jobs, and nothing else ends them. A running job
 keeps an idle session's polls going for at most 30 min past the last
 input (`JOB_KEEPALIVE_MS`), then the idle pause applies.
 
+**Changed: packages from other feeds (sewr-app-owut 0.1.7, sewr 0.1.9,
+sewr-web 0.3.3).** owut (late 2026) adds the router's other feeds (each
+line of `/etc/apk/repositories.d/*.list` but distfeeds.list that starts
+with http) to the build request, and OpenWrt's sysupgrade server
+refuses any ("Repository not allowed", 400): no image can be built for
+a router with a custom feed. So the check dumps with
+`--repositories-mode disable` where owut has the option (only OpenWrt's
+versions count, as for the image), and an installed top-level or
+default package with no version there that one of those feeds has (its
+`index.json`, owut's `replace(url, "packages.adb", "index.json")`; at
+most 8 feeds, each URL a plain `https?://host[:port]/path/packages.adb`)
+goes into `reinstall: [{ name, feed }]` (at most 64), not `missing`:
+it doesn't block. A feed whose index can't be read adds nothing, so its
+packages stay missing. The upgrade's runner runs owut with
+`--repositories-mode disable` (where it has it), adds those packages to
+`-r` after the job's own (one `-r`: owut takes it once), and passes `-I`
+a first-boot script it writes to `owut-reinstall.sh` in the jobs'
+root-only directory (0600). The set is the check's, each entry checked
+again at run time: a name apk takes, installed, not in the job's
+remove, its feed still listed. The script holds only names and feed URLs
+(owut sends it to the server, which builds it in as
+`/etc/uci-defaults/99-asu-defaults`), all single-quoted and of the
+check's shapes. It starts a job of its own (`setsid`, fds to
+/dev/null) and ends 0, so uci-defaults deletes it. The job gives up if
+a feed isn't in `/etc/apk/repositories.d` any more. Otherwise it asks
+each feed's `packages.adb` (uclient-fetch, 15 s) every 30 s, up to 120
+times (about an hour), and once they answer runs `apk update && apk add
+-- NAMES`, by name only. It logs to syslog as `sewr-owut-reinstall`.
+The feeds' lines and keys must survive the flash (`/etc/sysupgrade.conf`
+or a package's conffiles): the script doesn't make them. `owut-sewr
+status` says `reinstall` and `reinstall_feeds` (names, URLs, each a
+line), and the Overview's card a row for it. `upgrade` is refused
+`configured` when the owut section sets `remove` and there are packages
+to reinstall. `sewr notices` passes `reinstall` on, the firmware notice
+says the packages are left out and reinstalled after the restart, and
+the Firmware page says it in its verdict and its question. The
+question then drops "(sewr included)", since sewr and sewr-web come
+from such a feed too. Until the job has run, the router has none of
+them, the web UI included. A feed whose name only DNS served by one of
+them resolves never answers, and the job gives up after the hour.
+
 packages/sewr/tests/owut.sh checks the call's
 grants, refusals, busy, the stand-in owut's arguments, output, exit
 status and stop; the first load was 134,354 bytes then (budget 136,000; 138,000 since A2, below).
+It also checks how the check sorts packages from other feeds (two
+feeds, an index that can't be read, URLs not of the plain shape), the
+runner's command line and script (from the test's check, feeds and
+installed packages, with an owut with and without the option, more than
+64 refused), and the script as uci-defaults runs it, with stand-ins for
+setsid, uclient-fetch, apk and logger.
 
 ### The notices
 

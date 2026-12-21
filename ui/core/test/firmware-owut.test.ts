@@ -56,6 +56,24 @@ test('owut offer: off, none yet, current, the newer release, or blocked with owu
 	assert.match(q.detail, /Stop ends it until then.*keeping the settings.*Your unapplied changes are lost\. \(Now 25\.12\.5\.\)/);
 });
 
+test('owut: packages from other feeds read, said as left out and reinstalled, in the offer and the question', async () => {
+	const feed = 'https://feed.example/packages.adb';
+	const r = endpoint(c => (c.object === 'owut-sewr' && c.method === 'status'
+		? { result: [0, { enabled: true, installed: '25.12.5', newest: '25.12.6', blocked: false, reinstall: 'blocky sewr-web', reinstall_feeds: feed, checked: '3 h ago' }] } : undefined));
+	const s = (await loadOwutStatus(r.ubus))!;
+	assert.deepEqual([s.reinstall, s.reinstallFeeds], [['blocky', 'sewr-web'], [feed]]);
+	const o = owutOffer(s);
+	assert.equal(o.kind, 'upgrade');
+	assert.match(owutOfferText(o, s).text, /runs now\) \(checked 3 h ago\)\. Left out of the new image, since the sysupgrade server takes no other feed, and reinstalled from https:\/\/feed\.example\/packages\.adb after the restart: 2 packages, blocky and sewr-web\.$/);
+	const q = owutQuestion({ version: '25.12.6', installed: '25.12.5', staged: 0, reinstall: s.reinstall, reinstallFeeds: s.reinstallFeeds });
+	assert.match(q.detail, /built with the packages installed here from OpenWrt's feeds,.*reinstalled from https:\/\/feed\.example\/packages\.adb after the restart: 2 packages, blocky and sewr-web\./);
+	assert.doesNotMatch(q.detail, /sewr included/);
+	// one the upgrade removes for good isn't reinstalled
+	const q1 = owutQuestion({ version: '25.12.6', installed: '25.12.5', staged: 0, options: { remove: ['blocky'] }, reinstall: s.reinstall, reinstallFeeds: s.reinstallFeeds });
+	assert.match(q1.detail, /Left out of it: blocky\. Left out of the new image, since the sysupgrade server takes no other feed, and reinstalled from \S+ after the restart: sewr-web\./);
+	assert.match(owutQuestion({ version: '25.12.6', installed: '25.12.5', staged: 0 }).detail, /\(sewr included\)/);
+});
+
 test('owut upgrade: the version sent; started, its job; busy, the job that runs; refusals said', async () => {
 	let reply: any = { started: true, job: owutJob, now: 5 };
 	let sent: unknown;

@@ -4,6 +4,42 @@ Each package is versioned on its own, by [docs/versioning.md](docs/versioning.md
 What's done and what's left is in [ui/ROADMAP.md](ui/ROADMAP.md); what's
 untested is in [docs/known-issues.md](docs/known-issues.md).
 
+## sewr-app-owut 0.1.7, sewr 0.1.9, sewr-web 0.3.3 (beta)
+
+Released together, all patches while they are 0.x: sewr-app-owut 0.1.7;
+sewr 0.1.9, whose `sewr notices` passes the check's new field on;
+sewr-web 0.3.3, which says it and needs sewr 0.1.9. Not changed: the
+other packages.
+
+### sewr-app-owut
+
+- Upgrading a router that has packages from a custom feed works.
+  OpenWrt's sysupgrade server refuses any other feed ("Repository not
+  allowed"), so the image is built without them and a first-boot script
+  reinstalls them by name from their feed once it answers (setsid, every
+  30 s for about an hour, logged as `sewr-owut-reinstall`). owut runs
+  with `--repositories-mode disable` where it has it, those packages in
+  its `-r`, the script as `-I`.
+- The check sorts the packages with no OpenWrt build: those a feed of
+  the router's own has (its `index.json`) go into `reinstall` and no
+  longer block; the rest stay `missing`. `owut-sewr status` has
+  `reinstall` and `reinstall_feeds`, and the Overview's card a row for
+  them. An upgrade is refused (`configured`) when the owut section sets
+  `remove` and there are packages to reinstall.
+
+### sewr
+
+- `sewr notices`' firmware part has the check's `reinstall` (names and
+  plain feed URLs only), and reads a check file of up to 64 KB.
+
+### sewr-web and the terminal client
+
+- The new firmware notice, the Firmware page's verdict and its question
+  say which packages are left out of the image and reinstalled from
+  their feed after the restart. The question no longer says sewr is in
+  the image then. The terminal client's change ships with its next
+  release.
+
 ## sewr-web 0.3.2, sewr-theme-astryx 0.1.0 (beta)
 
 Released together: sewr-web 0.3.2 (a patch while it's 0.x: nothing

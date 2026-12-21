@@ -2,7 +2,7 @@
 
 sewr's web UI: a single-page app at `/ui/`, talking to the router over ubus.
 
-Source: [packages/sewr-web](../packages/sewr-web). Kind: core. Version 0.3.0 (beta), MIT.
+Source: [packages/sewr-web](../packages/sewr-web). Kind: core. Version 0.3.3 (beta), MIT.
 
 ## What it has
 

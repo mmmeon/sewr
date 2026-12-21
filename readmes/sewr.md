@@ -2,7 +2,7 @@
 
 The router side of sewr: the rpcd ucode plugins and ACL groups both clients call over uhttpd's `/ubus`.
 
-Source: [packages/sewr](../packages/sewr). Kind: core. Version 0.1.7 (beta), MIT.
+Source: [packages/sewr](../packages/sewr). Kind: core. Version 0.1.9 (beta), MIT.
 
 ## What it has
 

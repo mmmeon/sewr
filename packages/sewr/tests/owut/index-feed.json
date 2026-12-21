@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "architecture": "x86_64",
+  "packages": {
+    "blocky": "1.0-r1",
+    "librespeed-curl": "1.0-r1",
+    "luci-app-apk-upgradable": "1.0-r1",
+    "luci-app-speedtest-monitor": "1.0-r1",
+    "luci-theme-minimal": "1.0-r1",
+    "sewr-app-ddns": "1.0-r1",
+    "sewr-app-nlbwmon": "1.0-r1",
+    "sewr-app-owut": "1.0-r1",
+    "sewr-app-pbr": "1.0-r1",
+    "sewr-app-vnstat2": "1.0-r1",
+    "sewr-app-wireguard": "1.0-r1",
+    "sewr-def-bonding": "1.0-r1",
+    "sewr-def-macvlan": "1.0-r1",
+    "sewr-def-speedtest-monitor": "1.0-r1",
+    "sewr-def-veth": "1.0-r1",
+    "sewr-theme-reference": "1.0-r1",
+    "sewr-theme-sacred": "1.0-r1",
+    "sewr-web": "1.0-r1",
+    "sewr": "1.0-r1",
+    "speedtest-monitor": "1.0-r1"
+  }
+}

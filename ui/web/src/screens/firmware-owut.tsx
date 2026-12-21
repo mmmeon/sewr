@@ -84,7 +84,7 @@ export function OwutCard({ ubus, onExpired, changes, watch, o, mayUpgrade, maySt
 		<button class="link" onClick={() => void status.reload()}>{t('sewr.core.common.retry', 'Retry')}</button></p></section>;
 	if (!status.data || !offer) return null;
 	const said = owutOfferText(offer, status.data);
-	const q = offer.kind === 'upgrade' && asked?.asked ? owutQuestion({ version: offer.version, installed: offer.installed, staged: changes.state.count, options: owutDraftOptions(os), configured: status.data.configured }) : undefined;
+	const q = offer.kind === 'upgrade' && asked?.asked ? owutQuestion({ version: offer.version, installed: offer.installed, staged: changes.state.count, options: owutDraftOptions(os), configured: status.data.configured, reinstall: status.data.reinstall, reinstallFeeds: status.data.reinstallFeeds }) : undefined;
 	const stopQ = stopJobQuestion(owut);
 	const handedOver = !!owut && !jobStoppable(owut, text);
 	// what the question asks about, as it was when asked: what Yes confirms

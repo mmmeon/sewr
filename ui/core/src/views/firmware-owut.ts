@@ -189,6 +189,13 @@ export const owutAsked = (version: string, o: OwutOptions, configured: OwutStatu
 	configured: { ...(configured.add ? { add: [...configured.add] } : {}), ...(configured.remove ? { remove: [...configured.remove] } : {}), ...(configured.rootfsSize !== undefined ? { rootfsSize: configured.rootfsSize } : {}) },
 });
 
+// the packages from the router's other feeds that the upgrade leaves out
+// of the image (the sysupgrade server takes no other feed) and reinstalls
+// from those feeds after the restart (owut-sewr's runner); '' for none
+export function owutReinstallText(names: readonly string[], feeds: readonly string[]): string {
+	return names.length ? protect('state', t('sewr.core.views.firmware-owut.reinstalled_from_feed', '{count, plural, one {Left out of the new image, since the sysupgrade server takes no other feed, and reinstalled from {feeds} after the restart: {names}.} other {Left out of the new image, since the sysupgrade server takes no other feed, and reinstalled from {feeds} after the restart: # packages, {names}.}}', { count: names.length, feeds: formatList([...feeds]), names: formatList([...names]) })) : '';
+}
+
 // what the page says of the check
 export function owutOfferText(o: OwutOffer, s: OwutStatus): { text: string; tone?: 'warn' | 'ok' } {
 	const checked = s.checked || 'none';
@@ -196,7 +203,7 @@ export function owutOfferText(o: OwutOffer, s: OwutStatus): { text: string; tone
 		case 'off': return { text: protect('state', t('sewr.core.views.firmware-owut.the_daily_firmware_check_is', 'The daily firmware check is off: the notices\' opt-in, or LuCI\'s Attended Sysupgrade setting, turns it on.')) };
 		case 'none': return { text: s.failed ? protect('warning', t('sewr.core.views.firmware-owut.the_firmware_check_hasn_t', 'The firmware check hasn\'t worked yet: {failed}', { failed: s.failed })) : protect('state', t('sewr.core.views.firmware-owut.no_firmware_check_has_run', 'No firmware check has run yet: it runs daily once turned on.')), ...(s.failed ? { tone: 'warn' as const } : {}) };
 		case 'current': return { text: t('sewr.core.views.firmware-owut.is_the_newest_release_on', '{installed} is the newest release on this branch{checked, select, none {} other { (checked {checked})}}.', { installed: o.installed, checked }), tone: 'ok' };
-		case 'upgrade': return { text: protect('state', t('sewr.core.views.firmware-owut.is_available_runs_now', '{version} is available ({installed} runs now){checked, select, none {} other { (checked {checked})}}.', { version: o.version, installed: o.installed, checked })) };
+		case 'upgrade': return { text: [protect('state', t('sewr.core.views.firmware-owut.is_available_runs_now', '{version} is available ({installed} runs now){checked, select, none {} other { (checked {checked})}}.', { version: o.version, installed: o.installed, checked })), owutReinstallText(s.reinstall ?? [], s.reinstallFeeds ?? [])].filter(Boolean).join(' ') };
 		case 'blocked': return {
 			tone: 'warn',
 			text: t('sewr.core.views.firmware-owut.is_available_but_owut_s', '{version} is available, but owut\'s checks would block the upgrade{checked, select, none {} other { (checked {checked})}}: {reason}', { version: o.version, checked, reason: o.missing.length
@@ -209,14 +216,19 @@ export function owutOfferText(o: OwutOffer, s: OwutStatus): { text: string; tone
 export const owutNotesUrl = releaseNotesUrl;
 
 // (configured: what the owut section sets, which owut adds to the options)
-export function owutQuestion(o: { version: string; installed: string; staged: number; options?: OwutOptions; configured?: OwutStatus['configured'] }) {
+// (reinstall, reinstallFeeds: the check's, less what remove leaves out for good)
+export function owutQuestion(o: { version: string; installed: string; staged: number; options?: OwutOptions; configured?: OwutStatus['configured']; reinstall?: readonly string[]; reinstallFeeds?: readonly string[] }) {
 	const add = o.options?.add ?? [], remove = o.options?.remove ?? [], size = o.options?.rootfsSize;
+	const reinstall = (o.reinstall ?? []).filter(n => !remove.includes(n));
 	return {
 		ask: t('sewr.core.views.firmware-owut.upgrade_the_firmware_to_with', 'Upgrade the firmware to {version} with owut and restart the router?', { version: o.version }),
 		detail: [
-			`${t('sewr.core.views.firmware-owut.owut_asks_openwrt_s_sysupgrade', 'owut asks OpenWrt\'s sysupgrade server for {version} built with the packages installed here (sewr included), downloads it and checks it; that takes a few minutes, and Stop ends it until then.', { version: o.version })} `,
+			`${reinstall.length
+				? t('sewr.core.views.firmware-owut.owut_asks_sysupgrade_feeds', 'owut asks OpenWrt\'s sysupgrade server for {version} built with the packages installed here from OpenWrt\'s feeds, downloads it and checks it; that takes a few minutes, and Stop ends it until then.', { version: o.version })
+				: t('sewr.core.views.firmware-owut.owut_asks_openwrt_s_sysupgrade', 'owut asks OpenWrt\'s sysupgrade server for {version} built with the packages installed here (sewr included), downloads it and checks it; that takes a few minutes, and Stop ends it until then.', { version: o.version })} `,
 			add.length ? `${t('sewr.core.views.firmware-owut.question_add', 'Added to it: {names}.', { names: formatList([...add]) })} ` : '',
 			remove.length ? `${t('sewr.core.views.firmware-owut.question_remove', 'Left out of it: {names}.', { names: formatList([...remove]) })} ` : '',
+			reinstall.length ? `${owutReinstallText(reinstall, o.reinstallFeeds ?? [])} ` : '',
 			size !== undefined ? `${t('sewr.core.views.firmware-owut.question_rootfs', 'Its root is {size} MB.', { size })} ${OWUT_ROOTFS_NOTE()} ` : '',
 			...owutConfiguredText(o.configured ?? {}).map(c => `${c} `),
 			t('sewr.core.views.firmware-owut.then_sysupgrade_flashes_it_keeping', 'Then sysupgrade flashes it, keeping the settings, and the router restarts: it\'s unreachable for a few minutes. Don\'t power it off meanwhile.'),

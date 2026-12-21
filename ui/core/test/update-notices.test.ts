@@ -107,6 +107,19 @@ test('firmware: blocked by owut\'s checks, warn with the missing packages, until
 	assert.equal(b.dismissKey, 'firmware-blocked:25.12.6');
 });
 
+test('firmware: packages from another feed are said as left out and reinstalled, not blocking; Upgrade offered', () => {
+	const feed = 'https://feed.example/packages.adb';
+	const part = parseFirmwarePart({ check: { ...check, reinstall: [{ name: 'blocky', feed }, { name: 'sewr-web', feed }, { name: 7, feed }, 'x'] }, enabled: true } as any)!;
+	assert.deepEqual(part.check!.reinstall, [{ name: 'blocky', feed }, { name: 'sewr-web', feed }]);
+	const xs = firmwareNotices(part, false, Date.now() / 1000, true);
+	assert.deepEqual(xs.map(x => x.id), [ID.firmware]);
+	const f = xs[0];
+	assert.match(f.detail!, /^2 packages come from other feeds, which the build server doesn't take: the upgrade leaves them out of the image and reinstalls them from their feeds after the restart \(blocky, sewr-web\)\. Release notes: /);
+	assert.equal(f.actions?.[0].label, 'Upgrade…');
+	const one = firmwareNotices(fw({ ...check, reinstall: [{ name: 'blocky', feed }] }), false)[0];
+	assert.match(one.detail!, /^blocky comes from another feed, which the build server doesn't take: the upgrade leaves it out of the image and reinstalls it from that feed after the restart\. /);
+});
+
 test('the opt-in: only while unset and the session may write it; Yes and No answer', () => {
 	const n = new Notices();
 	const said: boolean[] = [];

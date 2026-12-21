@@ -6,7 +6,8 @@
 //
 //   { ran, installed, branch, snapshot, newest, latest: { BRANCH: VERSION },
 //     series?: { branch, version, board }, blocked, missing: [NAME],
-//     target, profile, sutype?, fstype?, rootfs_max?, failed?, failed_at? }
+//     reinstall: [{ name, feed }], target, profile, sutype?, fstype?,
+//     rootfs_max?, failed?, failed_at? }
 //
 //   installed  build.from.version: what runs now
 //   newest     build.to.version: owut's version_to, the newest release on
@@ -20,7 +21,19 @@
 //              newer series
 //   blocked    owut's check would refuse the upgrade: installed packages
 //              that are top-level or default have no version in newest
-//              (missing), as `owut check` counts them
+//              (missing), as `owut check` counts them, less those of
+//              reinstall
+//   reinstall  of those, the ones a feed of the router's own has (a
+//              line of /etc/apk/repositories.d/*.list but distfeeds.list,
+//              its index.json listing the name, as owut reads a feed):
+//              OpenWrt's sysupgrade server builds no image with another
+//              feed ("Repository not allowed"), so the upgrade
+//              (/usr/libexec/sewr-owut/upgrade) leaves them out of the
+//              image and reinstalls them from feed, its packages.adb URL,
+//              after the first boot. At most REINSTALL_MAX, the rest
+//              missing. owut dumps with --repositories-mode disable where
+//              it has that option (its own feed lookup off: only
+//              OpenWrt's versions count, as for the image it builds)
 //   sutype     the image type owut picks (device.sutype: sysupgrade,
 //              combined, combined-efi, sdcard), fstype the root file
 //              system's (device.fstype), rootfs_max the server's largest
@@ -47,11 +60,12 @@
 // download at low priority (nice) under a time limit.
 //
 // SEWR_OWUT_* in the environment point it elsewhere, for the tests
-// (packages/sewr/tests/owut.sh): OUT, OWUT, FETCH, LIMIT, BOARD, CRONTAB.
+// (packages/sewr/tests/owut.sh): OUT, OWUT, FETCH, LIMIT, BOARD, CRONTAB,
+// REPOS.
 
 'use strict';
 
-import { lstat, mkdir, open, readfile, rename, rmdir, unlink } from 'fs';
+import { lsdir, lstat, mkdir, open, readfile, rename, rmdir, unlink } from 'fs';
 import { cursor } from 'uci';
 import { syslog, LOG_INFO, LOG_WARNING } from 'log';
 import * as apk from 'sewr.apk';
@@ -63,11 +77,17 @@ const FETCH = env('FETCH', '/bin/uclient-fetch');
 const LIMIT = +env('LIMIT', '600');     // s owut, and each download, may take
 const BOARD = env('BOARD', '/tmp/sysinfo/board_name');
 const CRONTAB = env('CRONTAB', '/etc/crontabs/root');
+const REPOS = env('REPOS', '/etc/apk/repositories.d');
 const SELF = '/usr/libexec/sewr-owut/check';
 const CRON_LINE = '41 4 * * * ' + SELF;
 const LOCK = OUT + '.lock';
-const DUMP = OUT + '.dump', ERR = OUT + '.err', PROFILES = OUT + '.profiles';
-const DUMP_MAX = 4194304, PROFILES_MAX = 8388608;
+const DUMP = OUT + '.dump', ERR = OUT + '.err', PROFILES = OUT + '.profiles', INDEX = OUT + '.index';
+const DUMP_MAX = 4194304, PROFILES_MAX = 8388608, INDEX_MAX = 8388608;
+// the feeds read, and the packages reinstalled, at most
+const FEEDS_MAX = 8, REINSTALL_MAX = 64;
+// a feed's packages.adb URL as the upgrade's first-boot script takes it
+// (the upgrade checks it again: the same pattern there)
+const FEED_URL = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?(\/[A-Za-z0-9._~+-]{1,128}){0,16}\/packages\.adb$/;
 // owut never counts these as missing (its packages.non_upgradable)
 const NON_UPGRADABLE = [ 'kernel', 'libgcc', 'libc' ];
 
@@ -147,6 +167,53 @@ function board_in(url, profile, board) {
 	return false;
 }
 
+// whether owut has --repositories-mode (owut from late 2026: it adds the
+// router's other feeds to what it asks the server; earlier ones never do)
+const owut_has_feeds = () => index(readfile(OWUT, 1048576) ?? '', '--repositories-mode') >= 0;
+
+// the router's other feeds, as owut reads them: each line of
+// REPOS/*.list but distfeeds.list that starts with http, here only one
+// of FEED_URL's shape (in file and line order, each once, at most FEEDS_MAX)
+function custom_feeds() {
+	const out = [];
+	for (let f in sort(lsdir(REPOS) ?? [])) {
+		if (f == 'distfeeds.list' || !match(f, /\.list$/) || lstat(REPOS + '/' + f)?.type != 'file')
+			continue;
+		for (let l in split(readfile(REPOS + '/' + f, 65536) ?? '', '\n')) {
+			l = trim(l);
+			if (match(l, /^http/) && length(out) < FEEDS_MAX && index(out, l) < 0) {
+				if (match(l, FEED_URL))
+					push(out, l);
+				else
+					say(LOG_WARNING, `feed not read: not a plain packages.adb URL: ${substr(l, 0, 120)}`);
+			}
+		}
+	}
+	return out;
+}
+
+// { NAME: feed } for the packages the router's other feeds have, by each
+// one's index.json (owut's replace of packages.adb; the first feed wins);
+// a feed whose index can't be read adds nothing (its packages stay missing)
+function feed_packages() {
+	const out = {};
+	for (let feed in custom_feeds()) {
+		const url = replace(feed, /packages\.adb$/, 'index.json');
+		unlink(INDEX);
+		const code = limited([ FETCH, '-q', '-T', '30', '-O', INDEX, url ], '/dev/null', '/dev/null');
+		const idx = code == 0 ? read_json(INDEX, INDEX_MAX) : null;
+		unlink(INDEX);
+		if (type(idx?.packages) != 'object') {
+			say(LOG_WARNING, `feed not read: no index at ${url}`);
+			continue;
+		}
+		for (let name in keys(idx.packages))
+			if (!(name in out) && apk.name_ok(name))
+				out[name] = feed;
+	}
+	return out;
+}
+
 // owut dump's JSON → what's kept, or a string: why it can't be read
 function digest(d) {
 	if (type(d) != 'object')
@@ -162,15 +229,26 @@ function digest(d) {
 	for (let b, v in (type(d.release?.branches) == 'object' ? d.release.branches : {}))
 		if (match(b, apk.BRANCH) && match(v?.latest ?? '', apk.RELEASE))
 			latest[b] = v.latest;
-	const missing = [];
+	let missing = [];
 	if (to != from)
 		for (let name, p in (type(d.packageDB) == 'object' ? d.packageDB : {}))
 			if (type(p) == 'object' && p.version != null && p.new_version == null && (p.top_level || p.default)
 				&& !(name in NON_UPGRADABLE) && match(name, PACKAGE))
 				push(missing, name);
+	// those another feed of the router's has: reinstalled after the upgrade
+	const reinstall = [];
+	if (length(missing)) {
+		const has = feed_packages();
+		missing = filter(sort(missing), n => {
+			if (!has[n] || length(reinstall) >= REINSTALL_MAX)
+				return true;
+			push(reinstall, { name: n, feed: has[n] });
+			return false;
+		});
+	}
 	const out = {
 		ran: time(), installed: from, branch: snapshot ? (match(from, /^[0-9]{2}\.[0-9]{2}/)?.[0] ?? 'SNAPSHOT') : d.release?.branch,
-		snapshot, newest: to, latest, blocked: length(missing) > 0, missing: slice(sort(missing), 0, 50), target, profile,
+		snapshot, newest: to, latest, blocked: length(missing) > 0, missing: slice(missing, 0, 50), reinstall, target, profile,
 	};
 	if (!match(out.branch ?? '', /^(SNAPSHOT|[0-9]{2}\.[0-9]{2})$/))
 		return 'owut gave no branch';
@@ -252,7 +330,7 @@ function run() {
 	}
 	unlink(DUMP);
 	unlink(ERR);
-	const code = limited([ OWUT, 'dump', '-v', '-v' ], DUMP, ERR);
+	const code = limited([ OWUT, 'dump', ...(owut_has_feeds() ? [ '--repositories-mode', 'disable' ] : []), '-v', '-v' ], DUMP, ERR);
 	const err = readfile(ERR, 65536);
 	const d = code == 0 ? read_json(DUMP, DUMP_MAX) : null;
 	unlink(DUMP);

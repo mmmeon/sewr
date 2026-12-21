@@ -20,6 +20,11 @@ export interface OwutStatus {
 	snapshot?: boolean;
 	blocked?: boolean;
 	missing: string[];
+	// packages from the router's other feeds the upgrade leaves out of the
+	// image (the build server takes no other feed) and reinstalls from
+	// them after it, and those feeds' URLs
+	reinstall?: string[];
+	reinstallFeeds?: string[];
 	failed?: string;
 	checked?: string; // the last good check's age, in words
 	sutype?: string;  // the image type owut picks (combined, sdcard, sysupgrade, …)
@@ -49,6 +54,8 @@ export async function loadOwutStatus(ubus: Ubus): Promise<OwutStatus | undefined
 		...(typeof r?.blocked === 'boolean' ? { blocked: r.blocked } : {}),
 		// (status has them as one line, for the Overview's card)
 		missing: str(r?.missing) ? r.missing.split(' ').filter(Boolean) : [],
+		...(str(r?.reinstall) && r.reinstall.trim() ? { reinstall: r.reinstall.split(' ').filter(Boolean) } : {}),
+		...(str(r?.reinstall_feeds) && r.reinstall_feeds.trim() ? { reinstallFeeds: r.reinstall_feeds.split(' ').filter(Boolean) } : {}),
 		...(str(r?.failed) ? { failed: r.failed } : {}),
 		...(str(r?.checked) ? { checked: r.checked } : {}),
 		...(str(r?.sutype) ? { sutype: r.sutype } : {}),

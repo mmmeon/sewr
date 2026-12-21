@@ -28,6 +28,7 @@
 						{ "label": { "text": "Newest release", "key": "owut.newest_release" }, "field": "newest", "empty": { "text": "not checked yet", "key": "owut.not_checked_yet" } },
 						{ "label": { "text": "Newer series", "key": "owut.newer_series" }, "field": "series_version", "empty": { "text": "none for this board", "key": "owut.none_for_this_board" } },
 						{ "label": { "text": "Missing packages", "key": "owut.missing_packages" }, "field": "missing", "empty": { "text": "none", "key": "owut.none" } },
+						{ "label": { "text": "Reinstalled from their feed after an upgrade", "key": "owut.reinstalled_after_upgrade" }, "field": "reinstall", "empty": { "text": "none", "key": "owut.none" } },
 						{ "label": { "text": "Checked", "key": "owut.checked" }, "field": "checked", "empty": { "text": "never", "key": "owut.never" } },
 						{ "label": { "text": "Last good check", "key": "owut.last_good_check" }, "field": "ran", "format": "time", "empty": { "text": "never", "key": "owut.never" } },
 						{ "label": { "text": "Last check failed", "key": "owut.last_check_failed" }, "field": "failed", "empty": { "text": "no", "key": "owut.no" } }

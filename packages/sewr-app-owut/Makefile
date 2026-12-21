@@ -5,7 +5,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=sewr-app-owut
-PKG_VERSION:=0.1.6
+PKG_VERSION:=0.1.7
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
@@ -18,7 +18,9 @@ define SEWR_DESCRIPTION
   for sewr's notices, once LuCI's attendedsysupgrade.client.login_check_for_upgrades
   is on; a card on the Overview, its ACL group and its plugin, owut-sewr.
   The Firmware page's upgrade to the newer release the check found: owut
-  upgrade run as sewr's package job (/usr/libexec/sewr-owut/upgrade).
+  upgrade run as sewr's package job (/usr/libexec/sewr-owut/upgrade). Packages
+  from the router's other feeds, which the sysupgrade server doesn't take, are
+  left out of the image and reinstalled from those feeds after the first boot.
 endef
 
 include ../../sewr.mk

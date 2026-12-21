@@ -3,13 +3,18 @@
 // and the clients' notices:
 //
 //   status     {} → { enabled, setting, ran?, installed?, newest?,
-//              series_version?, blocked?, missing?, failed?, checked?,
-//              sutype?, fstype?, rootfs_max?, configured }
+//              series_version?, blocked?, missing?, reinstall?,
+//              reinstall_feeds?, failed?, checked?, sutype?, fstype?,
+//              rootfs_max?, configured }
 //              (read; checked: the last good check's age in words): the
 //              setting (LuCI's attendedsysupgrade.client.login_check_for_upgrades:
 //              enabled true, false, null while unset; setting the same as
 //              on, off, unset) and the last check, flattened for a card
-//              (sewr notices has it whole); what upgrade's options need
+//              (sewr notices has it whole; missing and reinstall, the
+//              packages from the router's other feeds the upgrade leaves
+//              out of the image and reinstalls after it, as names joined
+//              by spaces, reinstall_feeds their feeds' URLs the same way);
+//              what upgrade's options need
 //              (the image type, root file system and the server's largest
 //              root size the check found), and configured: the owut
 //              section's add, remove and rootfs_size (owut reads them
@@ -32,9 +37,14 @@
 //              a snapshot), changed (the check's newest isn't version:
 //              newest), current (not newer than what runs), blocked
 //              (owut's checks would refuse it: missing, less what remove
-//              takes out), and the options' refusals below. Only for a session
-//              that may also flash an image (sewr-firmware upgrade, asked
-//              of rpcd): flashing is flashing, whichever way the image comes
+//              takes out), and the options' refusals below. The packages
+//              of the check's reinstall that remove doesn't name go into
+//              owut's -r too (the runner's, with a first-boot script that
+//              reinstalls them: /usr/libexec/sewr-owut/upgrade), so a
+//              remove in the owut section is refused (configured) then.
+//              Only for a session that may also flash an image
+//              (sewr-firmware upgrade, asked of rpcd): flashing is
+//              flashing, whichever way the image comes
 //
 // upgrade's options, as owut 2026.04.09 (25.12's) takes them: add and
 // remove are lists of package names (sewr.apk's name_ok: owut splits each
@@ -113,6 +123,16 @@ function setting() {
 	return v == null ? null : v == '1';
 }
 
+// the check's pattern for a feed's packages.adb URL (check, FEED_URL)
+const FEED_URL = /^https?:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?(\/[A-Za-z0-9._~+-]{1,128}){0,16}\/packages\.adb$/;
+
+// the check's reinstall: [{ name, feed }], names apk takes and feeds of
+// the check's shape (the runner checks each again)
+function reinstall_of(c) {
+	return slice(filter(type(c?.reinstall) == 'array' ? c.reinstall : [],
+		e => apk.name_ok(e?.name) && type(e?.feed) == 'string' && match(e.feed, FEED_URL)), 0, 64);
+}
+
 // the last check's file, or null
 function check() {
 	let c = null;
@@ -161,6 +181,11 @@ function status() {
 			out[k] = c[k];
 	if (type(c.missing) == 'array' && length(c.missing))
 		out.missing = join(' ', c.missing);
+	const re = reinstall_of(c);
+	if (length(re)) {
+		out.reinstall = join(' ', map(re, e => e.name));
+		out.reinstall_feeds = join(' ', uniq(map(re, e => e.feed)));
+	}
 	if (c.series?.board === true)
 		out.series_version = c.series.version;
 	for (let k in [ 'sutype', 'fstype', 'rootfs_max' ])
@@ -250,8 +275,10 @@ function refused(c, version, o) {
 	if (c.blocked !== false && (length(left) || length(missing) >= 50 || !length(missing)))
 		return { refused: 'blocked', missing: left };
 	const cfg = configured();
+	// (the packages to reinstall go into -r as well)
+	const re = filter(reinstall_of(c), e => index(o.remove, e.name) < 0);
 	for (let k in [ 'add', 'remove' ])
-		if (length(o[k]) && cfg[k])
+		if ((length(o[k]) || (k == 'remove' && length(re))) && cfg[k])
 			return { refused: 'configured', option: k, value: cfg[k] };
 	const absent = length(o.remove) ? filter(o.remove, not_installed_test()) : [];
 	if (length(absent))

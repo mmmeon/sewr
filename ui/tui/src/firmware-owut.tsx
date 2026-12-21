@@ -68,7 +68,7 @@ export function useOwutEntries({ ubus, onExpired, watch, o, enabled, mayUpgrade,
 	const options = owutDraftOptions(os);
 	const offer = status.data ? owutOffer(status.data, options.remove) : undefined;
 	const asked = status.data ? o.asked(status.data) : undefined;
-	const q = offer?.kind === 'upgrade' && asked?.asked ? owutQuestion({ version: offer.version, installed: offer.installed, staged, options, configured: status.data!.configured }) : undefined;
+	const q = offer?.kind === 'upgrade' && asked?.asked ? owutQuestion({ version: offer.version, installed: offer.installed, staged, options, configured: status.data!.configured, reinstall: status.data!.reinstall, reinstallFeeds: status.data!.reinstallFeeds }) : undefined;
 	// what the question asks about changed (an option edited, a new check): taken back
 	const takeBack = useRef<() => void>(undefined);
 	const askedKey = JSON.stringify(asked?.asked ?? null);
