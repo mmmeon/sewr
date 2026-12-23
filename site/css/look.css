@@ -61,6 +61,30 @@
     --table-edge: var(--gutter);
   }
 
+  /* A document page (no data-shell, a bar or not) reads in a centred column:
+     the measure is 50rem (about 800px), and header, main and footer are that
+     wide plus the gutters, centred with margin-inline: auto, and full width
+     where the screen is narrower. The one place the starter centres a box;
+     an app shell keeps the 65ch measure and fills the screen. A bar's
+     header stays full width, with its border, and pads its contents in to
+     the column's edge instead. --page on body makes all three wider than the
+     measure, for a page with a margin beside its text (.editorial). A
+     framework mount (body > div#root with data-bar) stands in for body, as
+     above. #200 */
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) {
+    --measure: 50rem;
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > :where(main, footer),
+  :where(body:not([data-shell], [data-bar], :has(> [data-shell]))) > :where(header) {
+    max-inline-size: calc(var(--page, var(--measure)) + 2 * var(--gutter));
+    margin-inline: auto;
+  }
+
+  :is(body:not(:has(> [data-shell])), body > *)[data-bar]:not([data-shell]) > header {
+    padding-inline: max(var(--gutter), (100% - var(--page, var(--measure))) / 2);
+  }
+
   /* Running text keeps to the measure. Everything else in main, such as a
      form or figure, fills the width; so do a table, pre and details in an
      app shell. On a document page (no data-shell) those three take the
@@ -71,6 +95,12 @@
      own larger ch is wider than the text's anyway, and a heading with a rule
      beside it has to reach the edge. */
   main :where(:is(p, ul, ol, dl):not([class]), blockquote, address) {
+    max-inline-size: var(--measure);
+  }
+
+  /* A document page's header (no shell, no bar) can hold an intro under
+     its h1: the same measure as main's text. */
+  body:not([data-shell], [data-bar]) > header :where(:is(p, ul, ol, dl):not([class]), blockquote, address) {
     max-inline-size: var(--measure);
   }
 
@@ -525,12 +555,14 @@
   }
 
   /* Lists */
-  /* One indent: wide enough for a one-digit marker; from 10 the marker
-     hangs a little into the space before the text's edge. */
+  /* One gutter for bullets and numbers: 1.125em (18px, about 2ch) just
+     holds "1. ", and a bullet with its gap is about as wide, so a bullet
+     and a single digit start on one line, inside the text's edge. "10. "
+     and long roman numerals hang into the margin. */
   ul,
   ol,
   menu {
-    padding-inline-start: var(--indent);
+    padding-inline-start: 1.125em;
   }
 
   li > :is(ul, ol) {
@@ -606,6 +638,17 @@
     font-size: var(--text-sm);
   }
 
+  /* A footnote mark stands clear of the word or stop before it. Its raised
+     number already marks it as a link, so it takes an underline only on hover
+     or keyboard focus. */
+  sup a:any-link {
+    padding-inline: 0.1em;
+  }
+
+  sup a:any-link:not(:hover, :focus-visible) {
+    text-decoration-line: none;
+  }
+
   /* A note, <p data-variant="note">: a hint outside a field, such as under
      a group of controls. It matches a field's hint: muted small print, at
      its own size's leading, so a wrapped line stays close. A small inside
@@ -674,16 +717,24 @@
 
   /* Straight in main they carry the gutter as a margin, so 100% would run
      one gutter past main's edge: the cap takes both gutters off. */
-  :where(body:not([data-shell]), body > [data-bar]) > main > :where(pre, details:not([data-variant~="plain"]), table:not([width], [data-variant~="bleed"])) {
+  :where(body:not([data-shell]), body > [data-bar]) > main > :where(pre, aside, details:not([data-variant~="plain"]), table:not([width], [data-variant~="bleed"])) {
     inline-size: fit-content;
     min-inline-size: min(var(--measure-text), 100cqi - 2 * var(--gutter));
     max-inline-size: calc(100cqi - 2 * var(--gutter));
   }
 
-  :where(body:not([data-shell]), body > [data-bar]) > main > :is(article, section, figure) > :where(pre, details:not([data-variant~="plain"]), table:not([width], [data-variant~="bleed"])) {
+  :where(body:not([data-shell]), body > [data-bar]) > main > :is(article, section, figure) > :where(pre, aside, details:not([data-variant~="plain"]), table:not([width], [data-variant~="bleed"])) {
     inline-size: fit-content;
     min-inline-size: min(var(--measure-text), 100%);
     max-inline-size: 100%;
+  }
+
+  /* An aside (a card) holds its text, which keeps to the measure, so its
+     own box, padding included, stops at the measure: its edges meet the
+     text's, as a pre's and a details' do. */
+  :where(body:not([data-shell]), body > [data-bar]) > main > :where(aside),
+  :where(body:not([data-shell]), body > [data-bar]) > main > :is(article, section, figure) > :where(aside) {
+    max-inline-size: var(--measure-text);
   }
 
   /* Straight in main, such a table takes the gutter as a margin, as the text
@@ -719,19 +770,24 @@
     max-inline-size: calc(100% + 2 * var(--table-inset));
   }
 
+  /* The caption's text starts where the first cell's does, so on a
+     document page, where the table hangs out by --table-inset, it lines up
+     with the paragraphs. */
   caption {
     caption-side: top;
     padding-block-end: var(--space-2);
+    padding-inline: var(--table-edge, var(--table-inset));
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     text-align: start;
   }
 
-  /* Padding trails each cell, so the first column starts where the text around
-     the table does and the gap between columns is one gutter. */
+  /* Half a gutter on each side of a cell, so the gap between columns is one
+     gutter and text stands clear of a line or a fill at either side. The
+     row's ends are set below. */
   th,
   td {
-    padding: var(--pad-block) var(--gutter) var(--pad-block) 0;
+    padding: var(--pad-block) calc(var(--gutter) / 2);
     border-block-end: var(--border-width) solid var(--color-border);
     text-align: start;
     vertical-align: top;
@@ -755,8 +811,11 @@
     background: var(--table-bg, var(--color-bg));
   }
 
+  /* Where one column's name wraps, the others sit on the rule with its last
+     line, next to the column they name. */
   thead th {
     border-block-end-color: var(--color-border-strong);
+    vertical-align: bottom;
   }
 
   /* Generated markup often has no thead, its header row the first of the
@@ -772,6 +831,7 @@
 
   table:not(:has(> thead)) > tbody:first-of-type > tr:first-child:not(:has(> td)) > th {
     border-block-end-color: var(--color-border-strong);
+    vertical-align: bottom;
   }
 
   /* A second line in a cell. */
@@ -792,6 +852,16 @@
     padding-inline-end: var(--table-edge, var(--table-inset));
   }
 
+  /* Where the first cells expand, the first column starts --space-3 further
+     in, so the mark hanging before the name (below) stands clear of the
+     table's edge. The header, plain and detail rows and the caption move with
+     it. At no added specificity, so a stacked row's padding still wins, and
+     without :has() the column keeps the usual start. */
+  :where(table:has(> tbody > tr > td:first-child > details)) > * > tr > :is(th, td):first-child,
+  :where(table:has(> tbody > tr > td:first-child > details)) > caption {
+    padding-inline-start: calc(var(--table-edge, var(--table-inset)) + var(--space-3));
+  }
+
   /* A number column, opted into with data-variant="number" on its th and
      each td: values line up on their last digit, in tabular figures, with
      the heading over them. In the last column they end at the table's edge,
@@ -801,9 +871,27 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A body cell spanning rows takes a rule on each side, so the rows beside
+     it don't read as running through it. A column header that spans rows
+     needs none. */
+  :where(tbody > tr:not(table:not(:has(> thead)) > tbody:first-of-type > tr:first-child:not(:has(> td)))) > :is(th, td)[rowspan]:not([rowspan="1"]) {
+    border-inline: var(--border-width) solid var(--color-border);
+  }
+
+  /* Beside a cell that spans rows, the first or last cell of the next row is
+     not at the table's edge, so it pads as a middle cell. */
+  :where(tr:has(> :first-child[rowspan]:not([rowspan="1"])) + tr) > :is(th, td):first-child {
+    padding-inline-start: calc(var(--gutter) / 2);
+  }
+
+  :where(tr:has(> :last-child[rowspan]:not([rowspan="1"])) + tr) > :is(th, td):last-child {
+    padding-inline-end: calc(var(--gutter) / 2);
+  }
+
   /* Expandable rows. A <details> in the first cell toggles the row after it,
      marked data-detail, whose cells sit under the columns they describe.
-     A dotted underline marks the row as expandable. While closed the summary
+     A + before the name marks the row as expandable, a − once it is open
+     (decorative: the summary already says whether it is expanded). While closed the summary
      is stretched over the row so all of it is the click target. Once open only
      the summary toggles, so the rest of the row can be selected. An open row
      and its detail row are tinted. Without :has() the detail rows stay
@@ -820,7 +908,24 @@
   td:first-child > details > summary {
     display: block;
     font-weight: inherit;
-    text-decoration: underline dotted;
+  }
+
+  /* The mark is its own fixed-width box, so names line up open or closed,
+     and it hangs in the cell's start padding, so they line up with the
+     names of rows that don't expand. */
+  td:first-child > details > summary::before {
+    content: "+";
+    content: "+" / "";
+    display: inline-block;
+    inline-size: 1.5ch;
+    margin-inline-start: calc(-1.5ch);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  td:first-child > details[open] > summary::before {
+    content: "\2212";
+    content: "\2212" / "";
   }
 
   td:first-child > details > summary:hover,
@@ -886,10 +991,18 @@
       border-block-end: var(--border-width) solid var(--color-border);
     }
 
+    /* flow-root holds the floated label, so a label that wraps to more
+       lines than its value pushes the next cell down instead of running
+       into it. */
     table[data-variant~="stack"] td {
-      position: relative;
+      display: flow-root;
       padding: 0 var(--table-edge, var(--table-inset)) 0 calc(var(--table-edge, var(--table-inset)) + var(--stack-label, 7rem));
       border: 0;
+    }
+
+    /* No column to line up with: the caption starts where the labels do. */
+    table[data-variant~="stack"] > caption {
+      padding-inline-start: var(--table-edge, var(--table-inset));
     }
 
     table[data-variant~="stack"] td[data-variant~="number"] {
@@ -905,9 +1018,9 @@
 
     table[data-variant~="stack"] td::before {
       content: attr(data-label);
-      position: absolute;
-      inset-inline-start: var(--table-edge, var(--table-inset));
+      float: inline-start;
       inline-size: calc(var(--stack-label, 7rem) - var(--space-2));
+      margin-inline-start: calc(-1 * var(--stack-label, 7rem));
       color: var(--color-text-muted);
     }
 
@@ -978,21 +1091,171 @@
     inline-size: 100%;
   }
 
+  /* Joined controls. In a parent with no class, a text field or select
+     next to another control (a field, a select or a button) is one control
+     with it: a field and its button, a scope select before a search field,
+     − field +. Two buttons side by side stay apart. A run shares a row, with
+     no gap and one edge at each join, and wraps as a unit; the fields share
+     the room. The parent becomes a wrapping row in which everything else (the
+     label, a hint) takes a line of its own. Without :has() they stack as
+     before. A classed parent is a component with its own row (.search-bar,
+     the stepper, the toolbar), so it is left alone.
+
+     The text field is named once, as the selector of this block; every rule
+     inside is nested and reaches it through &. The rules sit in :where()
+     (no specificity) except the button fill. A control "has a join after" if
+     a field, select or button follows a field or select, or a field or
+     select follows a button; "a join before" is the same seen from the
+     later control. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select) {
+    :where(:not([class]):has(> :is(& + :is(&, button), button + &))) {
+      display: flex;
+      flex-wrap: wrap;
+
+      > * {
+        flex: 1 0 100%;
+      }
+
+      > :where(input, select, button) {
+        margin-block: 0;
+      }
+    }
+
+    :where(:not([class])) > :where(&:not(select)):is(:has(+ :is(&, button)), :is(&, button) + *) {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      inline-size: auto;
+    }
+
+    :where(:not([class])) > :where(select, button):is(:has(+ &), & + *) {
+      flex: none;
+      inline-size: auto;
+    }
+
+    /* The joins: no rounding there, and the later control steps back over the
+       earlier one's edge so the two share it. */
+    :where(:not([class])) > :where(&:has(+ :is(&, button)), button:has(+ &)) {
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+
+      &:focus-visible:dir(ltr) {
+        --ring-right: 0px;
+      }
+
+      &:focus-visible:dir(rtl) {
+        --ring-left: 0px;
+      }
+    }
+
+    :where(:not([class])) > :where(& + :is(&, button), button + &) {
+      margin-inline-start: calc(-1 * var(--border-width));
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+
+      &:focus-visible:dir(ltr) {
+        --ring-left: 0px;
+      }
+
+      &:focus-visible:dir(rtl) {
+        --ring-right: 0px;
+      }
+    }
+
+    /* Joined, a button is a light fill inside the edge it shares with the
+       field, not the main action's dark one, so the shared edge reads as one
+       border. Not in :where: it has to beat a submit's main fill
+       (controls.css). */
+    :not([class]) > :is(& + button, button:has(+ &)) {
+      background: var(--color-surface);
+      border-color: var(--color-border-strong);
+      color: inherit;
+
+      &:enabled:hover {
+        background: var(--color-border);
+        border-color: var(--color-border-strong);
+      }
+    }
+
+    /* Whichever control of a run has focus draws its ring over its
+       neighbours, on every side but its joins, which are clipped so nothing
+       crosses them. The clip's sides are physical, so right-to-left swaps
+       (the --ring-* values are set with the joins above). */
+    :where(:not([class])) > :where(&:has(+ :is(&, button)), button:has(+ &), & + :is(&, button), button + &):focus-visible {
+      position: relative;
+      /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- only orders joined siblings; not a --z-* page layer */
+      z-index: 1;
+      clip-path: inset(calc(var(--focus-width) * -2) var(--ring-right, calc(var(--focus-width) * -2)) calc(var(--focus-width) * -2) var(--ring-left, calc(var(--focus-width) * -2)));
+    }
+  }
+
   /* Disclosure. A box with its summary in medium weight. data-variant="plain"
      keeps the browser's details, with no box, weight or spacing, for one
      used as structure (each row of a long list or table). */
   details:where(:not([data-variant~="plain"])) {
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-3);
   }
 
   details:where(:not([data-variant~="plain"])) > :not(summary) {
-    margin-block-start: var(--space-3);
+    margin-block-start: var(--space-2);
   }
 
   :where(details:not([data-variant~="plain"])) > summary {
     font-weight: var(--weight-medium);
+  }
+
+  /* Every disclosure shows + while closed and − while open, in place of the
+     browser's triangle. list-style: none doesn't hide the mark: a ::marker
+     with content ignores it, and a plain disclosure's (below) is a ::before.
+     A summary laid out as grid or flex has no ::marker. To hide the mark
+     from a list-item or plain summary, in brand.css's brand layer or later:
+       .faq summary { list-style: none; }
+       .faq summary::marker, .faq summary::before { content: none; }
+       .faq summary::-webkit-details-marker { display: none; }
+     Where a browser can't set a summary's marker content, its own triangle
+     stays. */
+  /* In the mono font, so + and − (and the space after them) are one width
+     and the summary's text doesn't move as it opens; a marker can't take a
+     fixed width. */
+  summary::marker {
+    content: "+ ";
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+  }
+
+  details[open] > summary::marker {
+    /* The escape takes the first space after it, so two. */
+    content: "\2212  ";
+  }
+
+  /* A summary's underline (base.css, on hover) runs under its ::marker, so
+     a plain disclosure (a details with no class, in a parent with no class)
+     draws the mark as an inline block before the text, which an underline
+     skips (display: block, since a ::marker with content ignores
+     list-style: none). A component's details, or one in a component, keeps the
+     ::marker above, so its own layout (a grid or flex summary) gets no
+     extra box. A table row's details has its own mark (Tables). */
+  :where(:not([class], td) > details:not([class]) > summary:not([class])) {
+    display: block;
+  }
+
+  :where(:not([class], td) > details:not([class]) > summary:not([class]))::-webkit-details-marker {
+    display: none;
+  }
+
+  :where(:not([class], td) > details:not([class]) > summary:not([class]))::before {
+    content: "+";
+    content: "+" / "";
+    display: inline-block;
+    inline-size: 2ch;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+  }
+
+  :where(:not([class], td) > details[open]:not([class]) > summary:not([class]))::before {
+    content: "\2212";
+    content: "\2212" / "";
   }
 
   /* Overlays */

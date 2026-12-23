@@ -1,5 +1,5 @@
-/* Layout primitives, by class: .stack, .cluster, .grid, .sidebar and
-   .prose. The names are plain words, so a site with its own .grid or .stack
+/* Layout primitives, by class: .stack, .cluster, .grid, .sidebar, .editorial
+   and .prose. The names are plain words, so a site with its own .grid or .stack
    gets these rules too (readme.txt, Existing site with its own look). The
    file puts itself in its layer: link it, or @import it without layer(). */
 @layer layout {
@@ -96,5 +96,73 @@
     flex-basis: 0;
     flex-grow: 999;
     min-inline-size: 50%;
+  }
+
+  /* One column of running text, with a margin at its end once there is room.
+     A block in it goes in one of three places: in the text (no attribute),
+     data-variant="margin", or data-variant="wide" (text and margin). It holds
+     its blocks directly or in sections. Without room, all are in the text.
+
+       <article class="editorial">
+         <section>
+           <h2>…</h2>
+           <figure data-variant="margin">…</figure>
+           <p>The text the figure sits level with.</p>
+
+     A margin block goes right before that text. On a document page, make room
+     with --page on body: the measure (50rem) + the gap (3rem) + --margin-size.
+     No overflow or height here, so position: sticky works inside. */
+  :where(.editorial) {
+    --margin-size: 19rem;
+    --beside: calc(var(--space-7) + var(--margin-size));
+    container: editorial / inline-size;
+    display: flow-root;
+    max-inline-size: calc(var(--measure) + var(--beside));
+  }
+
+  :where(.editorial, .editorial > section) > :where(:not(section, hr, dialog, [popover], [data-variant~="wide"])) {
+    max-inline-size: min(var(--measure), 100%);
+  }
+
+  /* Its row rules end where the text does. Hung out past it, as look.css has
+     them on a document page, a table would not fit beside a margin block. */
+  :where(.editorial, .editorial > section) > :where(table) {
+    --table-inset: 0px;
+  }
+
+  @container editorial (inline-size >= 56em) {
+    /* --measure-text is look.css's minimum width for a pre, table or details
+       straight in an article. */
+    :where(.editorial, .editorial > section) > :where(:not(section, hr, dialog, [popover], [data-variant~="wide"])) {
+      --measure-text: calc(100cqi - var(--beside));
+      max-inline-size: calc(100% - var(--beside));
+    }
+
+    /* A float, so one taller than its section runs on beside the next, and
+       clear stacks two that are close. The padding sets its top level with
+       the capitals of the first line beside it. */
+    :where(.editorial, .editorial > section) > :where([data-variant~="margin"]) {
+      float: inline-end;
+      clear: inline-end;
+      inline-size: var(--margin-size);
+      min-inline-size: 0;
+      max-inline-size: none;
+      margin-inline-start: var(--space-7);
+      margin-block-end: var(--space-6);
+      padding-block-start: calc((1lh - 1cap) / 2);
+    }
+
+    /* The text after a heading stays as close to it with a margin block
+       written between them. */
+    :where(.editorial, .editorial > section) > :where(h1, h2, h3, h4, h5, h6) + :where([data-variant~="margin"]) + * {
+      margin-block-start: 0;
+    }
+
+    /* A box of its own can't overlap a float, so while a margin block is still
+       running beside it, it takes the text's width, and no gap opens. An hr is
+       such a box already. */
+    :where(.editorial, .editorial > section) > :where([data-variant~="wide"]) {
+      display: flow-root;
+    }
   }
 }

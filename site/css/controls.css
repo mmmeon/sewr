@@ -17,7 +17,7 @@
   kbd {
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius);
-    padding-inline: 0.25em;
+    padding: 0.125em 0.375em;
   }
 
   kbd kbd {
@@ -26,9 +26,14 @@
   }
 
   /* Compact: shorter table rows and controls, for dense data screens. Page
-     spacing and type stay as they are. */
-  [data-density="compact"] {
+     spacing and type stay as they are. --control-pad-block is set again
+     because tokens.css works it out where it declares it, on :root and
+     [data-brand], and that result is what gets inherited. A brand scope
+     inside declares both afresh, so it is named too. */
+  [data-density="compact"],
+  [data-density="compact"] [data-brand] {
     --pad-block: var(--space-1);
+    --control-pad-block: calc(var(--pad-block) * 0.75);
   }
 
   /* Text fields. :where keeps specificity at zero so state rules below can win. */
@@ -36,7 +41,7 @@
     background: var(--color-bg);
     border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--radius);
-    padding: var(--pad-block) var(--space-3);
+    padding: var(--control-pad-block) var(--control-pad-inline);
     max-inline-size: 100%;
   }
 
@@ -64,29 +69,29 @@
      The drop-down arrow is drawn here, not by the browser: Chromium's own
      sits a few pixels from the edge whatever the padding, so the text and
      the arrow had uneven space. This one is --select-arrow wide and ends
-     --space-3 from the edge, the same space as before the text, with
+     --control-pad-inline from the edge, the same space as before the text, with
      --space-2 between it and the text. Two gradients make a small
      downward triangle in the text colour. */
   select:not([multiple], [size]) {
     --select-arrow: 0.625em;
 
-    min-block-size: calc(1lh + var(--pad-block) * 2 + var(--border-width) * 2);
+    min-block-size: calc(1lh + var(--control-pad-block) * 2 + var(--border-width) * 2);
     appearance: none;
-    padding-inline-end: calc(var(--space-3) + var(--select-arrow) + var(--space-2));
+    padding-inline-end: calc(var(--control-pad-inline) + var(--select-arrow) + var(--space-2));
     background-image:
       linear-gradient(45deg, transparent 50%, currentcolor 50%),
       linear-gradient(135deg, currentcolor 50%, transparent 50%);
     background-position:
-      calc(100% - var(--space-3) - var(--select-arrow) / 2) 45%,
-      calc(100% - var(--space-3)) 45%;
+      calc(100% - var(--control-pad-inline) - var(--select-arrow) / 2) 45%,
+      calc(100% - var(--control-pad-inline)) 45%;
     background-size: calc(var(--select-arrow) / 2) calc(var(--select-arrow) / 2);
     background-repeat: no-repeat;
   }
 
   select:not([multiple], [size]):dir(rtl) {
     background-position:
-      var(--space-3) 45%,
-      calc(var(--space-3) + var(--select-arrow) / 2) 45%;
+      var(--control-pad-inline) 45%,
+      calc(var(--control-pad-inline) + var(--select-arrow) / 2) 45%;
   }
 
   select[multiple],
@@ -101,30 +106,29 @@
     background: var(--color-surface);
     border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--radius);
-    padding: var(--pad-block) var(--space-4);
+    padding: var(--control-pad-block) var(--button-pad-inline);
     font-weight: var(--weight-medium);
     cursor: pointer;
   }
 
-  /* On hover only, as for text fields above. */
+  /* On hover only, as for text fields above. A button's edge keeps its
+     colour in every state (hover, active, focus): the fill and the focus
+     ring show the state. */
   button:enabled:hover,
   input:is([type="submit"], [type="reset"], [type="button"]):enabled:hover,
   input:enabled::file-selector-button:hover {
     background: var(--color-border);
-    transition:
-      background-color var(--duration-fast) var(--ease),
-      border-color var(--duration-fast) var(--ease);
+    transition: background-color var(--duration-fast) var(--ease);
   }
 
   :is(button, input)[type="submit"] {
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     border-color: var(--color-accent);
-    color: var(--color-on-accent);
+    color: var(--color-text);
   }
 
   :is(button, input)[type="submit"]:enabled:hover {
-    background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
+    background: var(--color-accent-fill-hover);
   }
 
   /* Only the first submit button in a row is the main action, and in a form
@@ -137,7 +141,6 @@
 
   :is(button, input)[type="submit"] ~ :is(button, input)[type="submit"]:enabled:hover {
     background: var(--color-border);
-    border-color: var(--color-border-strong);
   }
 
   /* A form with no field, only buttons (and hidden inputs), is an action:
@@ -153,7 +156,6 @@
 
   :where(form:not(:has(input:not([type="hidden"], [type="submit"], [type="reset"], [type="button"], [type="image"]), select, textarea))) :is(button, input)[type="submit"]:where(:not([data-variant~="main"])):enabled:hover {
     background: var(--color-border);
-    border-color: var(--color-border-strong);
   }
 
   /* A link that looks like a button, for navigation styled as an action
@@ -166,7 +168,7 @@
     background: var(--color-surface);
     border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--radius);
-    padding: var(--pad-block) var(--space-4);
+    padding: var(--control-pad-block) var(--button-pad-inline);
     color: var(--color-text);
     font-weight: var(--weight-medium);
     text-align: center;
@@ -175,20 +177,17 @@
 
   a[data-variant~="button"]:any-link:hover {
     background: var(--color-border);
-    transition:
-      background-color var(--duration-fast) var(--ease),
-      border-color var(--duration-fast) var(--ease);
+    transition: background-color var(--duration-fast) var(--ease);
   }
 
   a[data-variant~="button"][data-variant~="main"] {
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     border-color: var(--color-accent);
-    color: var(--color-on-accent);
+    color: var(--color-text);
   }
 
   a[data-variant~="button"][data-variant~="main"]:any-link:hover {
-    background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
+    background: var(--color-accent-fill-hover);
   }
 
   a[data-variant~="button"]:any-link:active {
@@ -221,7 +220,7 @@
     background: var(--color-surface);
     border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--radius);
-    padding: var(--pad-block) var(--space-4);
+    padding: var(--control-pad-block) var(--button-pad-inline);
     font-weight: var(--weight-medium);
     cursor: pointer;
   }
@@ -247,7 +246,7 @@
 
   label[data-variant~="button"]:has(> :focus-visible) {
     outline: var(--focus-width) solid var(--color-focus);
-    outline-offset: var(--focus-width);
+    outline-offset: var(--focus-offset);
   }
 
   label[data-variant~="button"]:has(> :disabled) {
@@ -274,18 +273,12 @@
   }
 
   /* A toggle button that is on, aria-pressed="true": the selected fill, the
-     text colour and a doubled edge in the accent, the second line drawn
-     inside the border so nothing changes size. The focus ring replaces the
-     inner line while focused. A bare button takes it too. */
+     text colour and its border in the accent, one line like any button's.
+     A bare button takes it too. */
   button[aria-pressed="true"] {
     background: var(--color-selected);
     border-color: var(--color-accent);
     color: var(--color-text);
-  }
-
-  button[aria-pressed="true"]:not(:focus-visible) {
-    outline: var(--border-width) solid var(--color-accent);
-    outline-offset: calc(var(--border-width) * -2);
   }
 
   /* Hover darkens the selected fill a step rather than swapping it for a
@@ -295,8 +288,8 @@
   }
 
   /* A disclosure button that is open, aria-expanded="true" (it shows a
-     popover, a list or a panel): the hover fill held and an accent edge,
-     one line, so it is not taken for pressed, whose edge is doubled. */
+     popover, a list or a panel): the hover fill held and an accent edge.
+     Pressed has the accent edge too; the fill tells them apart. */
   button[aria-expanded="true"] {
     background: var(--color-border);
     border-color: var(--color-accent);
@@ -311,7 +304,7 @@
      neighbours. A button-styled link takes it too. */
   :is(button, a[data-variant~="button"])[aria-current]:not([aria-current="false"]) {
     border-block-end: var(--focus-width) solid var(--color-accent);
-    padding-block-end: calc(var(--pad-block) - var(--focus-width) + var(--border-width));
+    padding-block-end: calc(var(--control-pad-block) - var(--focus-width) + var(--border-width));
   }
 
   /* A press, not a color, so it works on any button and adds no contrast pairs. */
@@ -375,6 +368,121 @@
       border: var(--border-width) solid var(--color-border);
       border-radius: var(--radius);
     }
+  }
+
+  /* Progress. A native bar is drawn rounded and can't be squared, so it is
+     drawn here: a hairline track and the accent fill, square unless a theme
+     sets --radius. Without its native look Chromium no longer animates an
+     indeterminate bar, so a quarter-width fill slides across the track;
+     with reduced motion it stays in the middle and pulses. */
+  progress {
+    appearance: none;
+    vertical-align: middle;
+    block-size: 0.5em;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  progress::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  progress::-webkit-progress-value {
+    background: var(--color-accent);
+  }
+
+  progress::-moz-progress-bar {
+    background: var(--color-accent);
+  }
+
+  progress:indeterminate {
+    background-image: linear-gradient(var(--color-accent) 0 0);
+    background-position: -33.4% 0;
+    background-size: 25% 100%;
+    background-repeat: no-repeat;
+    animation: progress-slide 1200ms linear infinite;
+  }
+
+  progress:indeterminate::-moz-progress-bar {
+    background: transparent;
+  }
+
+  @keyframes progress-slide {
+    to {
+      background-position-x: 133.4%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    progress:indeterminate {
+      background-position-x: 50%;
+      animation: progress-pulse 1600ms ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes progress-pulse {
+    to {
+      opacity: 0.4;
+    }
+  }
+
+  /* Meter, drawn like progress: the same hairline track, and a fill in the
+     success, warning or danger colour for where the value sits against low,
+     high and optimum. Chromium and Firefox each name those three with their
+     own pseudos, one rule each; another browser keeps its own fills.
+     Chromium also wraps the bar in a grid that halves its height. */
+  meter {
+    appearance: none;
+    vertical-align: middle;
+    block-size: 0.5em;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  meter::-webkit-meter-inner-element {
+    display: block;
+  }
+
+  /* The bar is also placed absolutely, a few pixels high, so it is put back
+     in flow. */
+  meter::-webkit-meter-bar {
+    position: static;
+    block-size: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  meter::-webkit-meter-optimum-value {
+    border-radius: 0;
+    background: var(--color-success);
+  }
+
+  meter::-webkit-meter-suboptimum-value {
+    border-radius: 0;
+    background: var(--color-warning);
+  }
+
+  meter::-webkit-meter-even-less-good-value {
+    border-radius: 0;
+    background: var(--color-danger);
+  }
+
+  meter:-moz-meter-optimum::-moz-meter-bar {
+    border-radius: 0;
+    background: var(--color-success);
+  }
+
+  meter:-moz-meter-sub-optimum::-moz-meter-bar {
+    border-radius: 0;
+    background: var(--color-warning);
+  }
+
+  meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+    border-radius: 0;
+    background: var(--color-danger);
   }
 
   /* Forced colours */
@@ -454,14 +562,17 @@
       color: var(--sys-disabled);
     }
 
-    /* Pressed is a fill otherwise, which forced colours drop. Both lines of
-       its edge are Highlight, a bare button's too. */
+    /* Pressed and open are told apart by their fills otherwise, which
+       forced colours drop: here pressed takes a second Highlight line inside
+       its border (the box doesn't change), open keeps one. A bare button's
+       too. */
     button[aria-pressed="true"] {
       border-color: var(--sys-highlight);
     }
 
     button[aria-pressed="true"]:not(:focus-visible) {
-      outline-color: var(--sys-highlight);
+      outline: var(--border-width) solid var(--sys-highlight);
+      outline-offset: calc(var(--border-width) * -2);
     }
 
     /* Open is a fill too: its one line is Highlight. */
@@ -472,6 +583,65 @@
     /* Current's bar is drawn, in Highlight. */
     :is(button, a[data-variant~="button"])[aria-current]:not([aria-current="false"]) {
       border-block-end-color: var(--sys-highlight);
+    }
+
+    /* A progress fill is a background, which forced colours drop: it is
+       Highlight, on a track edged in the text colour. */
+    progress {
+      border-color: var(--sys-text);
+    }
+
+    /* One rule each: a browser drops a list with a pseudo it doesn't know. */
+    progress::-webkit-progress-value {
+      background: var(--sys-highlight);
+    }
+
+    progress::-moz-progress-bar {
+      background: var(--sys-highlight);
+    }
+
+    /* The indeterminate fill is a gradient, dropped too, so that bar opts
+       out and names its own track. */
+    progress:indeterminate {
+      forced-color-adjust: none;
+      background-color: var(--sys-button);
+      background-image: linear-gradient(var(--sys-highlight) 0 0);
+      color: var(--sys-text);
+    }
+
+    /* A meter's three colours would be one here, so every fill is Highlight
+       and the two that aren't optimum are striped, bad more sparsely. Forced
+       colours drop gradients, so those two opt out, in system colours. */
+    meter {
+      border-color: var(--sys-text);
+    }
+
+    meter::-webkit-meter-optimum-value {
+      background: var(--sys-highlight);
+    }
+
+    meter::-webkit-meter-suboptimum-value {
+      forced-color-adjust: none;
+      background: repeating-linear-gradient(90deg, var(--sys-highlight) 0 0.3em, transparent 0 0.45em);
+    }
+
+    meter::-webkit-meter-even-less-good-value {
+      forced-color-adjust: none;
+      background: repeating-linear-gradient(90deg, var(--sys-highlight) 0 0.15em, transparent 0 0.3em);
+    }
+
+    meter:-moz-meter-optimum::-moz-meter-bar {
+      background: var(--sys-highlight);
+    }
+
+    meter:-moz-meter-sub-optimum::-moz-meter-bar {
+      forced-color-adjust: none;
+      background: repeating-linear-gradient(90deg, var(--sys-highlight) 0 0.3em, transparent 0 0.45em);
+    }
+
+    meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+      forced-color-adjust: none;
+      background: repeating-linear-gradient(90deg, var(--sys-highlight) 0 0.15em, transparent 0 0.3em);
     }
 
     /* Invalid is a red border, which becomes the text colour. A dashed border

@@ -37,6 +37,10 @@
     --color-accent: var(--color-text);
     --color-accent-hover: color-mix(in oklab, var(--color-text) 80%, var(--color-bg));
     --color-on-accent: var(--color-bg);
+    /* The main action's fill: a light tint of the accent, so the accent
+       edge around it reads as a border. Text stays the text colour. */
+    --color-accent-fill: color-mix(in oklab, var(--color-accent) 10%, var(--color-bg));
+    --color-accent-fill-hover: color-mix(in oklab, var(--color-accent) 20%, var(--color-bg));
     --color-link: var(--color-text);
     /* A muted slate, so visited links stay distinct without the browser's
        purple. Keeps 4.5:1 on bg. A role with its own hue is a pair, -light
@@ -211,6 +215,8 @@
     --weight-medium: 500;
     --weight-bold: 700;
 
+    /* A document page (no data-shell) overrides this to 50rem and centres
+       its column: look.css. */
     --measure: 65ch;
 
     /* Space */
@@ -240,18 +246,40 @@
        height. data-density="compact" on any element halves it inside. */
     --pad-block: var(--space-2);
 
+    /* Block padding of controls (buttons, fields, selects, details): a
+       quarter less than --pad-block, so tables keep their rows while
+       controls tighten. It follows data-density="compact", whose rule
+       (controls.css) sets it again: this calc is not redone below. */
+    --control-pad-block: calc(var(--pad-block) * 0.75);
+
+    /* Inline padding of fields: input, select, textarea. */
+    --control-pad-inline: var(--space-2);
+
+    /* Inline padding of buttons, button-styled links and labels: 10px. */
+    --button-pad-inline: calc(var(--space-2) + var(--space-1) / 2);
+
     /* Inline padding at a table row's ends (the first cell's start, the last
        cell's end) where --table-edge, the gutter, does not apply. */
     --table-inset: var(--space-2);
 
-    /* The one step for anything indented: list text, blockquote text, dd.
+    /* The one step for indented text: blockquote text, dd. (Lists pad 1.125em.)
        Nesting adds another step, so indented text lines up at multiples of it. */
     --indent: var(--space-4);
+
+    /* How far a link's underline sits below the baseline: far enough to
+       clear the descenders of g, p and y rather than cut through them. */
+    --underline-offset: 0.25em;
+
+    /* How thick it is: a hairline, thinner than the font's own, so a long
+       run of links stays quiet. A hovered link thickens (base.css). */
+    --underline-thickness: 1px;
 
     /* Shape */
     --radius: 0;
     --border-width: 1px;
     --focus-width: 2px;
+    /* The gap between a control's edge and its focus ring. */
+    --focus-offset: 1px;
 
     --z-sticky: 1;
     --z-dropdown: 10;
