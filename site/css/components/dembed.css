@@ -1,5 +1,6 @@
 /* A third-party embed that loads when asked, built on details. Markup is below.
-   Classes: .dembed, .dembed-title, .dembed-preview. No data-* values.
+   Classes: .dembed, .dembed-title, .dembed-preview. data-variant: app, bleed, fit.
+   Takes --block, the height of an app; --ratio and --fit, with fit.
    Keep loading="lazy" and the iframe inside the details, or it loads at once.
    Page: examples/dembed.html. */
 /* A third-party embed that loads when asked. Closed, the box shows a prompt
@@ -22,7 +23,12 @@
      </details>
 
    The box is square unless the details is given an aspect-ratio or a
-   block-size. Once open, the summary is clear but still there over the
+   block-size. data-variant="app" is for a whole app or page: as tall as it
+   needs (--block, 48rem) and never taller than the window, at any width.
+   data-variant="bleed" takes it to the window's edges on a document page
+   (look.css); "app bleed" is both. data-variant="fit" is for a video: it keeps the shape in
+   --ratio (16 / 9) and is never taller than --fit, 80% of the window, so all of
+   it is in view; "bleed fit" is the largest that allows. Once open, the summary is clear but still there over the
    frame: the mouse reaches the frame, the keyboard still has the summary. */
 
 /* A details gets a frame and padding from look.css; the box's is the embed's. */
@@ -37,6 +43,21 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: 0;
   cursor: pointer;
+}
+
+:where(.dembed[data-variant~="app"]) {
+  aspect-ratio: auto;
+  block-size: min(var(--block, 48rem), 85dvb);
+}
+
+:where(.dembed[data-variant~="bleed"]:not([data-variant~="fit"])) {
+  border-inline-width: 0;
+}
+
+:where(.dembed[data-variant~="fit"]) {
+  aspect-ratio: var(--ratio, 16 / 9);
+  inline-size: min(100%, var(--fit, 80dvb) * var(--ratio, 16 / 9));
+  margin-inline: auto;
 }
 
 :where(.dembed:hover) {

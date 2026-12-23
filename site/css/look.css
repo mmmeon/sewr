@@ -57,6 +57,14 @@
     margin-inline: var(--gutter);
   }
 
+  /* Inline text straight in one (a footer's small print, a site name): an
+     inline box has its side margins at its two ends only, so a wrapped line
+     would touch the edge. As an inline-block every line keeps the gutter,
+     several still sit in a row, and a link is no wider than its text. */
+  :where(:is(body, body > :is([data-shell], [data-bar])) > :is(header, main, footer)) > :where(a, small, span, strong, b, em, i, time) {
+    display: inline-block;
+  }
+
   :where(:is(body, body > :is([data-shell], [data-bar])) > :is(header, main, footer)) > table {
     --table-edge: var(--gutter);
   }
@@ -521,6 +529,14 @@
 
   :is(h1, h2, h3, h4, h5, h6):first-child {
     margin-block-start: 0;
+  }
+
+  /* An article or section that opens with a heading takes the space the
+     heading gave up as a first child, so a part of a document page starts the
+     same distance down with a wrapper or without. One without a box only: a
+     card or a list item is spaced by its own component. */
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > :where(main, main > article, main > section) > * + :where(article, section):has(> :is(h1, h2, h3, h4, h5, h6, hgroup):first-child) {
+    margin-block-start: var(--space-6);
   }
 
   :is(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol, menu, dl, pre, blockquote, figure, address, table, fieldset, details) {
@@ -1300,6 +1316,125 @@
     @starting-style {
       background-color: transparent;
     }
+  }
+
+  /* Full bleed on a document page: data-variant="bleed" on a block in main,
+     or in an article or section of it, reaches both edges of the window (a
+     demo, a recording, a picture, a wide table). main then takes the
+     window's width and what it holds keeps to the column by its margins, so
+     the text stays in line with the header and footer. No 100vw: that counts
+     a scrollbar and scrolls the page sideways. Without :has() the block
+     stays in the column. One level deep, and not in an .editorial, which has
+     its own wide. #243 */
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) {
+    --side: max(var(--gutter), (100% - var(--page, var(--measure))) / 2);
+    --column: min(var(--page, var(--measure)), 100cqi - 2 * var(--gutter));
+    max-inline-size: none;
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :where(:not(table, hr)),
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > :where(:not(table)) {
+    margin-inline: var(--side);
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > hr {
+    margin-inline: calc(var(--side) - var(--gutter));
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :where(pre, aside, details:not([data-variant~="plain"])),
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > :where(pre, aside, details:not([data-variant~="plain"])) {
+    min-inline-size: min(var(--measure-text), var(--column));
+    max-inline-size: var(--column);
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > table,
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > table {
+    margin-inline: calc(var(--side) - var(--table-inset));
+    min-inline-size: calc(min(var(--measure-text), var(--column)) + 2 * var(--table-inset));
+    max-inline-size: calc(var(--column) + 2 * var(--table-inset));
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) {
+    margin-inline: 0;
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > [data-variant~="bleed"],
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > [data-variant~="bleed"] {
+    --table-edge: var(--gutter);
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: none;
+    margin-inline: 0;
+    border-inline-width: 0;
+  }
+
+  /* A figure's picture reaches the edges; its caption stays with the text. */
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) figure[data-variant~="bleed"] > :is(img, picture, video, canvas, svg, iframe) {
+    display: block;
+    inline-size: 100%;
+    border-inline-width: 0;
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) figure[data-variant~="bleed"] > figcaption {
+    margin-inline: max(var(--gutter), (100% - var(--page, var(--measure))) / 2);
+  }
+
+  /* data-variant="fit": all of it in view at once. A picture or video, or
+     the one in a figure, is no taller than --fit (80% of the window) and
+     keeps its shape: object-fit centres it in the width it was given, with
+     the page on both sides. With "bleed fit" that width is the window's, so
+     it reaches the edges where its shape allows. A box with no shape of its
+     own (an iframe, a div around a player) takes one from --ratio, 16 / 9
+     unless set, and narrows to keep it. #243 */
+  :is(img, video, canvas, svg)[data-variant~="fit"],
+  figure[data-variant~="fit"] > :is(img, video, canvas, svg),
+  figure[data-variant~="fit"] > picture > img {
+    display: block;
+    inline-size: 100%;
+    max-block-size: var(--fit, 80dvb);
+    object-fit: contain;
+  }
+
+  main :is(img, video, canvas, svg)[data-variant~="fit"] {
+    inline-size: var(--room, 100%);
+  }
+
+  main :is(iframe, div)[data-variant~="fit"],
+  figure[data-variant~="fit"] > iframe {
+    display: block;
+    box-sizing: border-box;
+    aspect-ratio: var(--ratio, 16 / 9);
+    inline-size: min(var(--room, 100%), var(--fit, 80dvb) * var(--ratio, 16 / 9));
+    block-size: auto;
+    margin-inline: auto;
+  }
+
+  /* The room it fits in: its container, less the gutters straight in main;
+     the column on a page with a full-bleed block; the window for "bleed fit". */
+  main > [data-variant~="fit"] {
+    --room: calc(100% - 2 * var(--gutter));
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > [data-variant~="fit"],
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > [data-variant~="fit"] {
+    --room: var(--column);
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > [data-variant~="fit"][data-variant~="bleed"],
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > [data-variant~="fit"][data-variant~="bleed"] {
+    --room: 100%;
+  }
+
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(iframe, div)[data-variant~="fit"],
+  :where(body:not([data-shell], :has(> [data-shell])), body > [data-bar]:not([data-shell])) > main:has(> [data-variant~="bleed"], > :is(article, section):not(.editorial) > [data-variant~="bleed"]) > :is(article, section):not(.editorial):has(> [data-variant~="bleed"]) > :is(iframe, div)[data-variant~="fit"] {
+    inline-size: min(var(--room), var(--fit, 80dvb) * var(--ratio, 16 / 9));
+    margin-inline: auto;
+  }
+
+  /* A div gets no flow spacing of its own. */
+  :where(main * + div[data-variant~="bleed"], main div[data-variant~="bleed"] + *) {
+    margin-block-start: var(--space-4);
   }
 
   /* Embedded */
