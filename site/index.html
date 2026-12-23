@@ -7,7 +7,6 @@
     <title>sewr: a web and terminal client for OpenWrt</title>
     <link rel="stylesheet" href="css/theme.css" />
     <link rel="stylesheet" href="vendor/asciinema-player.css" />
-    <link rel="stylesheet" href="site.css" />
   </head>
   <body>
     <a href="#main">Skip to content</a>
@@ -23,30 +22,26 @@
       </nav>
     </header>
     <main id="main">
-      <div class="prose">
-        <h1>sewr</h1>
-        <p>
-          A web and terminal client for OpenWrt. It talks to the router over ubus, through
-          uhttpd's <code>/ubus</code> endpoint and rpcd's ACLs, so nothing runs on the router
-          but what it already has. It works with or without LuCI.
-        </p>
-        <p>
-          Status pages (overview, live graphs, wireless clients, channel scan, logs, routes,
-          connections, processes) and settings (interfaces, wireless, DHCP and DNS, firewall,
-          system, administration, backup, firmware, startup, scheduled tasks, packages),
-          applied with LuCI-style rollback. Other packages can add pages. It's a beta: read
-          the <a href="https://github.com/mmmeon/sewr/blob/main/docs/known-issues.md">known issues</a>
-          before putting it on a router you depend on.
-        </p>
-        <p>
-          <a href="#web" data-variant="button main">Try it</a>
-          <a href="#install" data-variant="button">Install</a>
-        </p>
-
-      </div>
+      <h1>sewr</h1>
+      <p>
+        A web and terminal client for OpenWrt. It talks to the router over ubus, through
+        uhttpd's <code>/ubus</code> endpoint and rpcd's ACLs, so nothing runs on the router
+        but what it already has. It works with or without LuCI.
+      </p>
+      <p>
+        Status pages (overview, live graphs, wireless clients, channel scan, logs, routes,
+        connections, processes) and settings (interfaces, wireless, DHCP and DNS, firewall,
+        system, administration, backup, firmware, startup, scheduled tasks, packages),
+        applied with LuCI-style rollback. Other packages can add pages. It's a beta: read
+        the <a href="https://github.com/mmmeon/sewr/blob/main/docs/known-issues.md">known issues</a>
+        before putting it on a router you depend on.
+      </p>
+      <p>
+        <a href="#web" data-variant="button main">Try it</a>
+        <a href="#install" data-variant="button">Install</a>
+      </p>
 
       <section aria-labelledby="web">
-        <div class="prose">
         <h2 id="web">The web UI</h2>
         <p>
           This is the real web UI, running on a recorded router with made-up data, in your
@@ -54,77 +49,68 @@
           the page, and nothing is sent anywhere. What would change a real router (a reboot,
           a flash, installing packages) is refused with a message that says so.
         </p>
-        </div>
-        <details class="dembed demo">
+        <details class="dembed" data-variant="app bleed">
           <summary>
             <span>Click to load the <span class="dembed-title">sewr web UI</span> demo</span>
           </summary>
           <iframe src="demo/" title="sewr web UI demo" loading="lazy"></iframe>
         </details>
-        <div class="prose">
         <p><small><a href="demo/">Open the demo on its own page</a>, which fits a phone better.</small></p>
-        </div>
       </section>
 
       <section aria-labelledby="terminal">
-        <div class="prose">
         <h2 id="terminal">The terminal client</h2>
         <p>
           The same pages in a terminal: the keys, the forms, the charts (in braille), and
           the same staged changes and rollback. Below, a recorded run of it against the same
           made-up router.
         </p>
-        </div>
-        <div id="cast" class="cast">
+        <div id="cast" data-variant="bleed fit" style="--ratio: 1.43">
           <noscript>
             <p>The recording needs JavaScript. <a href="casts/tui-demo.cast">The cast file</a> plays in any asciinema player.</p>
           </noscript>
         </div>
-        <div class="prose">
         <p>Try it yourself, with nothing but Node 22.18 or later:</p>
         <pre><code>npx @sewr/tui --demo</code></pre>
-        </div>
       </section>
 
-      <div class="prose">
-        <h2 id="install">Install</h2>
-        <p>
-          sewr needs OpenWrt 25.12 or newer (apk-based). On the router, add the repository
-          and its signing key, then install the router side, the web UI and the recommended
-          theme:
-        </p>
-        <pre tabindex="0"><code>wget -O /etc/apk/keys/sewr.pem https://mmmeon.github.io/sewr/sewr.pem
+      <h2 id="install">Install</h2>
+      <p>
+        sewr needs OpenWrt 25.12 or newer (apk-based). On the router, add the repository
+        and its signing key, then install the router side, the web UI and the recommended
+        theme:
+      </p>
+      <pre tabindex="0"><code>wget -O /etc/apk/keys/sewr.pem https://mmmeon.github.io/sewr/sewr.pem
 echo https://mmmeon.github.io/sewr/packages.adb >> /etc/apk/repositories.d/customfeeds.list
 apk update
 apk add sewr sewr-web sewr-theme-reference</code></pre>
-        <p>
-          Then open <code>https://ROUTER/ui/</code> and sign in with an rpcd login (on stock
-          OpenWrt, <code>root</code>). For the terminal client alone, <code>sewr</code> on the
-          router is enough, and on your computer:
-        </p>
-        <pre><code>npx @sewr/tui -k ROUTER</code></pre>
-        <p>
-          <a href="https://github.com/mmmeon/sewr/blob/main/docs/install.md">The install guide</a>
-          has the requirements, the optional packages (WireGuard, DDNS, vnStat, nlbwmon and
-          more), the ACL groups and how to build the packages yourself.
-        </p>
+      <p>
+        Then open <code>https://ROUTER/ui/</code> and sign in with an rpcd login (on stock
+        OpenWrt, <code>root</code>). For the terminal client alone, <code>sewr</code> on the
+        router is enough, and on your computer:
+      </p>
+      <pre><code>npx @sewr/tui -k ROUTER</code></pre>
+      <p>
+        <a href="https://github.com/mmmeon/sewr/blob/main/docs/install.md">The install guide</a>
+        has the requirements, the optional packages (WireGuard, DDNS, vnStat, nlbwmon and
+        more), the ACL groups and how to build the packages yourself.
+      </p>
 
-        <h2>More</h2>
-        <ul>
-          <li><a href="https://github.com/mmmeon/sewr">Source and issues</a></li>
-          <li><a href="https://github.com/mmmeon/sewr/blob/main/docs/api.md">Writing a client of your own</a> against sewr's API (<a href="https://www.npmjs.com/package/@sewr/api"><code>@sewr/api</code></a> on npm)</li>
-          <li><a href="https://github.com/mmmeon/sewr/blob/main/docs/packages.md">Writing a package</a> that adds pages, an app or a theme</li>
-          <li><a href="https://github.com/mmmeon/sewr/blob/main/CHANGELOG.md">Changelog</a>, <a href="https://github.com/mmmeon/sewr/releases">releases</a> (the terminal client's executables are there)</li>
-        </ul>
-      </div>
+      <h2>More</h2>
+      <ul>
+        <li><a href="https://github.com/mmmeon/sewr">Source and issues</a></li>
+        <li><a href="https://github.com/mmmeon/sewr/blob/main/docs/api.md">Writing a client of your own</a> against sewr's API (<a href="https://www.npmjs.com/package/@sewr/api"><code>@sewr/api</code></a> on npm)</li>
+        <li><a href="https://github.com/mmmeon/sewr/blob/main/docs/packages.md">Writing a package</a> that adds pages, an app or a theme</li>
+        <li><a href="https://github.com/mmmeon/sewr/blob/main/CHANGELOG.md">Changelog</a>, <a href="https://github.com/mmmeon/sewr/releases">releases</a> (the terminal client's executables are there)</li>
+      </ul>
     </main>
     <footer>
-      <p><small>sewr is MIT licensed. The demo's data is made up.</small></p>
+      <small>sewr is MIT licensed. The demo's data is made up.</small>
     </footer>
     <script src="vendor/asciinema-player.min.js"></script>
     <script>
       AsciinemaPlayer.create("casts/tui-demo.cast", document.getElementById("cast"), {
-        fit: "width",
+        fit: "both",
         idleTimeLimit: 2,
         poster: "npt:0:03",
         preload: true,
