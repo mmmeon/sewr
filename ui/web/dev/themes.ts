@@ -28,9 +28,10 @@ const reference = (): Theme => buildTheme(join(packages, 'sewr-theme-reference/s
 const tacit = (): Theme => buildTheme(join(packages, 'sewr-theme-tacit/src/tacit.css'), 'Tacit', 'packages/sewr-theme-tacit/src/tacit.css');
 const vanilla = (): Theme => buildTheme(join(packages, 'sewr-theme-vanilla/src/vanilla.css'), 'Vanilla', 'packages/sewr-theme-vanilla/src/vanilla.css');
 const sacred = (): Theme => buildTheme(join(packages, 'sewr-theme-sacred/src/sacred.css'), 'Sacred', 'packages/sewr-theme-sacred/src/sacred.css');
+const astryx = (): Theme => buildTheme(join(packages, 'sewr-theme-astryx/src/astryx.css'), 'Astryx', 'packages/sewr-theme-astryx/src/astryx.css');
 
 // by name: its package is sewr-theme-NAME
-export const THEMES: Record<string, () => Theme> = { reference, sacred, tacit, vanilla };
+export const THEMES: Record<string, () => Theme> = { reference, astryx, sacred, tacit, vanilla };
 
 export function buildThemes() {
 	for (const [name, make] of Object.entries(THEMES)) {

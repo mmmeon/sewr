@@ -1,0 +1,317 @@
+/* Astryx's look (Meta's design system, github.com/meta/astryx, MIT; its
+   Neutral theme, read at 81299c81, 2026-12) on sewr's markup, written
+   against the theme contract. Astryx is React components over tokens;
+   none of its source is here: its tokens' values are sewr's variables, and
+   the rules are this theme's own, for sewr's elements and role classes.
+   What was taken, what was changed and every pair's measured contrast:
+   ../SPEC.md.
+
+   Taken as: its elevated app shell (the navigation on a grey wash, the page
+   a raised surface with one round corner), a near-black accent (near-white
+   in dark), bordered round cards, grey-filled secondary buttons, pale
+   status fills with their own text colours for confirmations and notices,
+   tabs with a line under the chosen one, shadows only under what floats.
+
+   Changed: --control is darker than Astryx's field edge (1.5:1 on white,
+   where sewr asks for 3:1); the chart colours are Astryx's in another order
+   (its own puts cyan by pink, alike to some colour-blind eyes); its font,
+   Figtree, is used only if the system has it.
+
+   --astryx-* are the theme's own, for what base has no variable for. */
+:root {
+	--bg: #ffffff; /* background-surface */
+	--fg: #000000;
+	--muted: #474747;
+	--line: rgb(0 0 0 / .08);
+	--control: #848484;
+	--accent: #1b1b1b;
+	--accent-fg: #ffffff;
+	--panel: #f1f1f1; /* background-muted */
+	--success: #2f7d33;
+	--warning: #836700;
+	--danger: #c0262c;
+	--tint: rgb(0 0 0 / .06); /* color-neutral: what's current, a quiet button */
+	--astryx-wash: #f1f1f1; /* background-body: behind the navigation */
+	--astryx-card: #ffffff;
+	/* the status roles: a pale fill and the text on it; a strong red fill */
+	--astryx-ok-fill: #bce0bb;
+	--astryx-on-ok: #00490b;
+	--astryx-warn-fill: #fae19e;
+	--astryx-on-warn: #4b3900;
+	--astryx-bad-fill: #ffc4be;
+	--astryx-on-bad: #76000c;
+	--astryx-bad-strong: #c9303a;
+	--astryx-on-bad-strong: #ffffff;
+	--astryx-fill-muted: #474747; /* secondary text on a pale or a quiet fill */
+	--astryx-track: #d4d4d4;
+	--astryx-scrim: rgb(0 0 0 / .5);
+	--astryx-shadow: 0 2px 4px rgb(0 0 0 / .05), 0 4px 12px rgb(0 0 0 / .1);
+	--astryx-shadow-high: 0 4px 6px rgb(0 0 0 / .1), 0 12px 24px rgb(0 0 0 / .15);
+	--series-1: #1e81f0; --series-2: #d97000; --series-3: #00859d; --series-4: #ed5753;
+	--series-5: #7b80fa; --series-6: #9e5500; --series-7: #9f3cb5; --series-8: #4a984c;
+	/* radii: inside a control, a control, a container, the page */
+	--astryx-radius-inner: .375rem;
+	--radius: .625rem;
+	--astryx-radius-container: .75rem;
+	--astryx-radius-page: 1.75rem;
+	/* type: 14px, each step 1.2 times the last; a card's h2 is Astryx's
+	   heading 3, an h3 its heading 4 */
+	--font-body: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--font-mono: ui-monospace, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+	--font-size: .875rem;
+	--text-small: .75rem;
+	--text-h1: 1.5rem;
+	--text-h2: 1.0625rem;
+	--text-h3: .875rem;
+	--current-weight: 600;
+	/* spacing: Astryx's unit is base's (.25rem) */
+	--pad: 1rem;
+	--flow: .75rem;
+	--flow-tight: .5rem;
+	--card-inset: .75rem; /* a card's padding and its 1px border */
+	--astryx-control-pad: .375rem; /* over and under a 20px line: 32px controls */
+	/* the navigation's width, and the least room the page needs beside it
+	   (with less, the bar) */
+	--astryx-nav: 16.25rem;
+	--astryx-page-min: 40rem;
+	--astryx-ease: 125ms cubic-bezier(.24, 1, .4, 1);
+	--astryx-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 2.5 8 6 4.5 9.5'/%3E%3C/svg%3E");
+	--astryx-chevron-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+	--astryx-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.5 5 9l4.5-6'/%3E%3C/svg%3E");
+	--astryx-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
+}
+:root[data-darkmode="true"] {
+	--bg: #262626;
+	--fg: #ffffff;
+	--muted: #9e9e9e;
+	--line: rgb(255 255 255 / .1);
+	--control: #777777;
+	--accent: #f1f1f1;
+	--accent-fg: #111111;
+	--panel: #1b1b1b;
+	--success: #90ca90;
+	--warning: #eec448;
+	--danger: #ffaea7;
+	--tint: rgb(255 255 255 / .1);
+	--astryx-wash: #1b1b1b;
+	--astryx-card: #1b1b1b;
+	--astryx-ok-fill: rgb(144 202 144 / .24);
+	--astryx-on-ok: #90ca90;
+	--astryx-warn-fill: rgb(226 182 35 / .24);
+	--astryx-on-warn: #eec448;
+	--astryx-bad-fill: rgb(255 152 144 / .24);
+	--astryx-on-bad: #ffaea7;
+	--astryx-bad-strong: #ff705d;
+	--astryx-on-bad-strong: #111111;
+	--astryx-fill-muted: #d4d4d4;
+	--astryx-track: #525252;
+	--astryx-scrim: rgb(0 0 0 / .8);
+	/* a light rim round what floats, as a shadow barely shows on dark */
+	--astryx-shadow: 0 2px 4px rgb(0 0 0 / .35), 0 4px 12px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(255 255 255 / .12);
+	--astryx-shadow-high: 0 4px 6px rgb(0 0 0 / .5), 0 12px 24px rgb(0 0 0 / .7), inset 0 0 0 1px rgb(255 255 255 / .15);
+	--series-1: #5aa0f8; --series-2: #eb9352; --series-3: #35a0b7; --series-4: #ee736c;
+	--series-5: #a8b2ff; --series-6: #c67e35; --series-7: #b870c9; --series-8: #85bb85;
+}
+/* a finger: taller controls (Astryx widens their hit area with extra
+   markup); on a phone or tablet its touch type scale, 16px, each step
+   1.1736 times the last */
+@media (pointer: coarse) {
+	:root { --astryx-control-pad: .625rem; }
+}
+@media (pointer: coarse) and (max-width: 63.99rem) {
+	:root { --font-size: 1rem; --text-small: .875rem; --text-h1: 1.625rem; --text-h2: 1.1875rem; --text-h3: 1rem; }
+}
+
+/* type */
+body { line-height: 1.4286; }
+h1, h2, h3 { line-height: 1.4; }
+h1 { font-weight: 600; }
+h2, h3 { font-weight: 700; }
+strong, b, dt { font-weight: 600; }
+.facts dt { font-weight: 400; color: var(--muted); }
+/* links are the text's near-black, so an underline marks them */
+a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:is(.help, .muted) a { color: inherit; }
+
+/* the layout (ui/README.md, "Layout"; base.css is one column): Astryx's
+   elevated app shell. The navigation on the wash beside the page
+   (data-nav="rail"), as tall as the window: the router's name, Search, the
+   pages by group (scrolling on their own), the session at the foot. The
+   page a surface with a round corner where the two meet. A bar above the
+   page (data-nav="bar"): the name and Menu, the navigation opening over
+   the page. Base has the toggle's workings. */
+.site-header { --inset: .5rem; }
+.site-header .brand { display: block; padding: .75rem calc(2 * var(--inset)); font-size: var(--text-h2); font-weight: 600; color: var(--fg); text-decoration: none; }
+.menu { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.menu > ul { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 var(--inset) var(--inset); }
+.menu .group-label { display: block; padding: .75rem .5rem .25rem; font-size: var(--text-small); font-weight: 600; line-height: 1.25rem; color: var(--muted); }
+/* a page: a row as tall as a control, the current one on the quiet fill */
+.menu li > a { display: block; margin-bottom: .125rem; padding: var(--astryx-control-pad) .5rem; border-radius: var(--radius); line-height: 1.25rem; color: var(--fg); text-decoration: none; }
+.menu li > a:hover, .menu a[aria-current="page"] { background: var(--tint); }
+/* Search: a quiet button as wide as the pages' rows */
+.menu .search-open { margin: 0 var(--inset) .25rem; padding-inline: .5rem; background: var(--tint); color: var(--astryx-fill-muted); font-weight: 400; text-align: start; }
+.session { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .75rem calc(2 * var(--inset)); color: var(--muted); }
+.session select { grid-column: 1 / -1; width: 100%; }
+.session-user { overflow-wrap: anywhere; }
+.ext-notes { padding: 0 calc(2 * var(--inset)) .75rem; }
+
+.layout[data-nav="rail"] { display: grid; grid-template-columns: var(--astryx-nav) minmax(var(--astryx-page-min), 1fr); min-height: 100dvh; background: var(--astryx-wash); }
+[data-nav="rail"] .site-header { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; z-index: 5; }
+[data-nav="rail"] .main { display: flex; flex-direction: column; background: var(--bg); border-start-start-radius: var(--astryx-radius-page); }
+/* (whichever of the bands is at the top keeps that corner) */
+[data-nav="rail"] :is(.notices, .offline) { border-start-start-radius: var(--astryx-radius-page); }
+[data-nav="rail"] :is(.notices, .offline) ~ :is(.notices, .offline) { border-start-start-radius: 0; }
+
+[data-nav="bar"] .site-header { --inset: .5rem; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--bg); border-bottom: var(--rule); }
+[data-nav="bar"] .notices { top: var(--header-height, 0px); }
+[data-nav="bar"] .site-header .brand { min-width: 0; padding-inline: var(--pad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-nav="bar"] .menu-toggle { margin-inline-end: var(--pad); padding: var(--astryx-control-pad) .75rem; border-radius: var(--radius); background: var(--tint); font-weight: 500; line-height: 1.25rem; white-space: nowrap; }
+[data-nav="bar"] .menu { position: absolute; top: calc(100% + .25rem); right: var(--inset); width: calc(100% - 2 * var(--inset)); max-width: 20rem; max-height: calc(100dvh - 5rem); padding-top: var(--inset); border-radius: var(--astryx-radius-container); background: var(--bg); box-shadow: var(--astryx-shadow-high); }
+
+/* the sign-in page: the name and the form in one card on the wash */
+.layout.login { display: block; min-height: 100dvh; padding: var(--pad); background: var(--astryx-wash); }
+.login .site-header, .login[data-nav] .site-header { position: static; display: block; height: auto; max-width: 24rem; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--astryx-radius-container); background: var(--astryx-card); }
+.login .site-header .brand { padding: 0 0 var(--pad); }
+.login-form button { width: 100%; }
+
+/* buttons: the action near-black, .secondary on the quiet fill, .danger on
+   the pale red, .link bare; under the pointer each a little of its own text
+   colour over its ground. (No specificity in the hover, so base's bare ones,
+   a tab and a row's toggle, stay bare) */
+button { --astryx-hover: linear-gradient(color-mix(in srgb, currentColor 10%, transparent) 0 0); padding: var(--astryx-control-pad) .75rem; border: 0; border-radius: var(--radius); background-color: var(--accent); color: var(--accent-fg); font-weight: 500; line-height: 1.25rem; flex: none; max-width: 100%; transition: background-color var(--astryx-ease); }
+:where(button:hover:enabled) { background-image: var(--astryx-hover); }
+button.secondary { background-color: var(--tint); color: var(--fg); }
+button.danger { background-color: var(--astryx-bad-fill); color: var(--astryx-on-bad); }
+button.link { padding: var(--astryx-control-pad) .5rem; }
+button.link:hover:enabled { background-image: var(--astryx-hover); }
+button.link.danger { background: none; color: var(--danger); }
+/* a row's bare buttons end where its text does, a line's first starts there */
+.item-actions { margin-inline-end: -.5rem; }
+.actions > button.link:first-child { margin-inline-start: -.5rem; }
+.row-toggle { font-weight: 400; }
+.row-toggle:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+/* (a column's heading that sorts is the heading, not a button's box) */
+th > button.link { font-weight: inherit; border-radius: var(--astryx-radius-inner); }
+th > button.link:hover:enabled { background: none; text-decoration: underline; text-underline-offset: .2em; }
+
+/* fields: as tall as a button, on the surface, a round edge; the ring of a
+   focused one sits on its edge */
+input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea { padding: calc(var(--astryx-control-pad) - 1px) .5rem; line-height: 1.25rem; transition: border-color var(--astryx-ease); }
+input[type="file"] { padding: var(--astryx-control-pad) .5rem; }
+:is(input, select, textarea):hover:enabled:not([aria-invalid="true"]) { border-color: var(--muted); }
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible { outline-offset: -1px; }
+::placeholder { color: var(--muted); opacity: 1; }
+.field > label, .field-choices legend { font-weight: 500; color: var(--muted); }
+:is(input, select, textarea):disabled { opacity: .5; }
+
+/* (a finger's select is the browser's, whose text starts .25rem further in) */
+@media (pointer: coarse) {
+	select { padding-inline: .25rem; }
+}
+
+/* checkboxes, radios and the disclosures' marks drawn as Astryx's icons
+   are; with forced colours, the browser's own and base's characters */
+@media not (forced-colors: active) {
+	input:is([type="checkbox"], [type="radio"]) { appearance: none; flex: none; display: inline-grid; place-content: center; width: 1.25rem; height: 1.25rem; margin: 0; padding: 0; border: 1px solid var(--control); border-radius: var(--astryx-radius-inner); background: var(--bg); vertical-align: middle; cursor: pointer; }
+	input[type="radio"] { border-radius: 50%; }
+	input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) { border-color: var(--accent); background: var(--accent); }
+	input:is([type="checkbox"], [type="radio"])::before { content: ""; width: .75rem; height: .75rem; }
+	input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate)::before { background: var(--accent-fg); -webkit-mask: var(--astryx-check) center / contain no-repeat; mask: var(--astryx-check) center / contain no-repeat; }
+	input[type="checkbox"]:indeterminate::before { -webkit-mask-image: var(--astryx-dash); mask-image: var(--astryx-dash); }
+	/* (a radio with none of its group chosen is :indeterminate too) */
+	input[type="radio"]:not(:checked) { border-color: var(--control); background: var(--bg); }
+	input[type="radio"]::before { border-radius: 50%; -webkit-mask: none; mask: none; scale: .6; }
+
+	:is(summary, .row-toggle)::before { content: ""; height: .75em; background: currentColor; -webkit-mask: var(--astryx-chevron) left center / .75em .75em no-repeat; mask: var(--astryx-chevron) left center / .75em .75em no-repeat; }
+	:is(details[open] > summary, .row-toggle[aria-expanded="true"])::before { content: ""; -webkit-mask-image: var(--astryx-chevron-open); mask-image: var(--astryx-chevron-open); }
+	.notices summary::before { -webkit-mask-position: calc(100% - .5rem) center; mask-position: calc(100% - .5rem) center; }
+}
+
+/* cards: bordered, round, no shadow (Astryx keeps those for what floats) */
+.card { padding: calc(var(--card-inset) - 1px); border: 1px solid var(--line); border-radius: var(--astryx-radius-container); background: var(--astryx-card); }
+.items > li:first-child { border-top: 0; }
+.items > li:last-child { border-bottom: 0; }
+th { font-weight: 600; color: var(--muted); }
+@container main (max-width: 40rem) {
+	table.stack td[data-label]:not([data-label=""])::before { color: var(--muted); }
+}
+
+/* tabs: in one row that scrolls, over a line; the chosen one's text darker
+   and a 2px line on that line. Its weight is drawn, not set, so no tab
+   moves (Astryx reserves the bold width with a hidden copy) */
+.tabs { flex-wrap: nowrap; gap: .125rem; padding-bottom: .25rem; overflow-x: auto; scrollbar-width: none; line-height: 1.25rem; white-space: nowrap; }
+.tabs button { position: relative; flex: none; padding: var(--astryx-control-pad) .75rem; border-radius: var(--radius); color: var(--muted); font-weight: 400; }
+.tabs button[aria-selected="true"] { color: var(--fg); text-shadow: -.017em 0 currentColor, .017em 0 currentColor; }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto .75rem -.25rem; height: 2px; border-radius: 2px; background: var(--accent); }
+.tabs button:focus-visible { outline-offset: calc(-1 * var(--edge)); }
+
+/* the status fills: a confirmation is Astryx's banner, a pale fill in its
+   state's colour with that state's text on it. What's inside reads the
+   same variables, so they are set again here: every colour used on a fill
+   is one measured on it */
+.confirm { --astryx-fill: var(--astryx-warn-fill); --fg: var(--astryx-on-warn); }
+.confirm[data-state="bad"] { --astryx-fill: var(--astryx-bad-fill); --fg: var(--astryx-on-bad); }
+.notices:has(summary > span[data-state="warn"]), .offline { --astryx-fill: var(--astryx-warn-fill); --fg: var(--astryx-on-warn); }
+.notices:has(summary > span[data-state="bad"]) { --astryx-fill: var(--astryx-bad-fill); --fg: var(--astryx-on-bad); }
+.notices:has(summary > span[data-state="ok"]) { --astryx-fill: var(--astryx-ok-fill); --fg: var(--astryx-on-ok); }
+.confirm, .notices, .offline {
+	--muted: var(--astryx-fill-muted);
+	--accent: var(--fg);
+	--success: var(--astryx-on-ok);
+	--warning: var(--astryx-on-warn);
+	--danger: var(--astryx-on-bad);
+	/* (over --bg: the fills are see-through in dark, and these cover the page) */
+	background: linear-gradient(var(--astryx-fill, transparent) 0 0) var(--bg);
+	color: var(--fg);
+}
+.confirm { padding: .75rem 1rem; border-radius: var(--astryx-radius-container); }
+/* a button on a fill: the quiet one grey, on a little of that grey; the
+   others solid, the red one Astryx's strong red */
+:is(.confirm, .notices) button:not(.link) { --accent-fg: var(--bg); }
+:is(.confirm, .notices) button.secondary { background-color: color-mix(in srgb, currentColor 10%, transparent); color: var(--astryx-fill-muted); }
+:is(.confirm, .notices) button.danger { background-color: var(--astryx-bad-strong); color: var(--astryx-on-bad-strong); }
+.notices summary > span[data-state] { font-weight: 600; }
+
+/* what floats: a shadow (in dark, with a rim), no border */
+.dialog, .chart-tip, .toast, .menu-flyout, .notices[data-place="toast"] { border: 0; box-shadow: var(--astryx-shadow); border-radius: var(--astryx-radius-container); }
+.dialog { box-shadow: var(--astryx-shadow-high); }
+.dialog::backdrop { background: var(--astryx-scrim); }
+.chart-tip { border-radius: var(--radius); }
+.changes { background: var(--bg); box-shadow: 0 -4px 12px -4px rgb(0 0 0 / .15); }
+.changes .confirm { border-radius: 0; }
+.search-results [role="option"] { border-radius: var(--radius); }
+
+/* a meter: Astryx's progress bar, a round track with the accent in it */
+meter { height: .5rem; border: 0; border-radius: 1rem; background: var(--astryx-track); }
+meter::-webkit-meter-inner-element { height: .5rem; }
+meter::-webkit-meter-bar { height: .5rem; border: 0; border-radius: 1rem; background: var(--astryx-track); }
+meter::-webkit-meter-optimum-value { border-radius: 1rem; background: var(--accent); }
+meter::-webkit-meter-suboptimum-value { border-radius: 1rem; background: var(--warning); }
+meter::-webkit-meter-even-less-good-value { border-radius: 1rem; background: var(--danger); }
+meter::-moz-meter-bar { border-radius: 1rem; background: var(--accent); }
+meter:-moz-meter-sub-optimum::-moz-meter-bar { background: var(--warning); }
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--danger); }
+
+/* small shapes */
+.dot { border-radius: 50%; }
+.chart-key { border-radius: 2px; }
+.channel-bar .bar, .bar-chart:not([data-kind]) .bar { border-radius: 0 4px 4px 0; }
+.diag-output, pre { border-radius: var(--radius); background: var(--tint); }
+
+/* a select's open list, where the browser lets a stylesheet draw it and the
+   pointer isn't a finger (the reference theme's block): Astryx's popover,
+   its options round inside it */
+@supports (appearance: base-select) {
+	@media not (pointer: coarse) {
+		select, ::picker(select) { appearance: base-select; }
+		select::picker-icon { content: ""; align-self: center; width: .75rem; height: .75rem; background: var(--muted); -webkit-mask: var(--astryx-chevron-open) center / contain no-repeat; mask: var(--astryx-chevron-open) center / contain no-repeat; }
+		::picker(select) { margin-block: .25rem; padding: .25rem; border: 0; border-radius: var(--astryx-radius-container); background: var(--astryx-card); color: var(--fg); box-shadow: var(--astryx-shadow); }
+		option { padding: .375rem .5rem; border-radius: var(--radius); }
+		option:checked { font-weight: 600; }
+		option:checked, option:hover, option:focus-visible { background: var(--tint); }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	button, input, select, textarea { transition: none; }
+}

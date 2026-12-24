@@ -4,6 +4,16 @@ Each package is versioned on its own, by [docs/versioning.md](docs/versioning.md
 What's done and what's left is in [ui/ROADMAP.md](ui/ROADMAP.md); what's
 untested is in [docs/known-issues.md](docs/known-issues.md).
 
+## Unreleased
+
+### sewr-theme-astryx (new, 0.1.0)
+
+- The look of Astryx (github.com/meta/astryx, MIT), Meta's design system, in
+  its Neutral theme: a grey navigation beside a raised page, a near-black
+  accent, round bordered cards, pale status fills, light and dark. What was
+  taken and changed, with measured contrast:
+  [SPEC.md](packages/sewr-theme-astryx/SPEC.md). Needs sewr-web 0.3.0.
+
 ## sewr 0.1.8, sewr-web 0.3.1 (beta)
 
 Released together: sewr 0.1.8 and sewr-web 0.3.1 (patches while they are

@@ -487,7 +487,7 @@ the other ways in; none is a theme:
 | CSS only | Tacit, Vanilla, SRCL | The way: each became a theme (SRCL's is Sacred) |
 | Web components | Carbon | No |
 | Headless behaviour | React Aria | No, not for a select alone; a select's open list is CSS (`appearance: base-select`, see Selects in the contract) |
-| A full React kit | Astryx | No: a second web UI, too big for a router |
+| A full React kit | Astryx | No: a second web UI, too big for a router (its look alone, in CSS, is [sewr-theme-astryx](../packages/sewr-theme-astryx)) |
 
 Its fonts don't come along (no web fonts: pick the nearest system
 stack). What its components draw with extra markup is redone as CSS on
