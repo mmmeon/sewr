@@ -36,6 +36,7 @@ export const NO_UPGRADES = () => t('sewr.core.page-tabs.no_upgrades', 'No upgrad
 
 export const SEWR_SETTINGS_TABS = perLocaleList(() => ([
 	{ id: 'appearance', label: t('sewr.core.page-tabs.appearance', 'Appearance') },
+	{ id: 'menu', label: t('sewr.core.page-tabs.menu', 'Menu') },
 	{ id: 'notices', label: t('sewr.core.common.notices', 'Notices') },
 	{ id: 'router', label: t('sewr.core.page-tabs.router', 'Router') },
 	{ id: 'text', label: t('sewr.core.aside-settings.title', 'Extra text') },

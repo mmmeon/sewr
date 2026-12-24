@@ -76,7 +76,7 @@ export function SearchList({ s, label, onKey, input, open, inMenu, onFocus, onBl
 			<input ref={input} id={`${id}-i`} type="text" role="combobox" autocomplete="off" spellcheck={false} autoFocus={!inline} value={q}
 				placeholder={inline ? t('sewr.core.common.search_prompt', 'Search') : undefined} aria-keyshortcuts={inline ? '/ Control+K' : undefined}
 				aria-expanded={expanded} aria-controls={expanded ? `${id}-r` : undefined} aria-autocomplete="list"
-				aria-activedescendant={expanded ? s.option(at) : undefined} aria-describedby={`${id}-h`}
+				aria-activedescendant={expanded ? s.option(at) : undefined} aria-describedby={inMenu && !q.trim() ? undefined : `${id}-h`}
 				onInput={e => s.setQ((e.target as HTMLInputElement).value)} onKeyDown={onKey} onFocus={onFocus} onBlur={onBlur} />
 			{inMenu ? (q.trim() ? under : null) : open !== undefined ? <div ref={popover} popover="manual">{under}</div> : under}
 		</search>

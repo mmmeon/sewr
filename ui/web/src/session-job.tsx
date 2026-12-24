@@ -17,6 +17,7 @@ import { type Outside, startOutside } from './outside.tsx';
 import { onChunkError, retryable } from './pwa.ts';
 import { stored } from './storage.ts';
 import { localAsides } from './asides.ts';
+import { followAccountMenu } from './menu-choice.ts';
 
 // whether the output is shown
 class Shown extends Store<{ open: boolean }> {
@@ -167,6 +168,7 @@ export function startAccountPrefs(o: {
 	use(accountDismissals(prefs, local));
 	// the kinds of aside shown: the account's from now on (asides.ts)
 	const asides = accountAsides(prefs, localAsides);
+	const menu = followAccountMenu(prefs);
 	// (a session gone is the shell's to say)
 	prefs.load().catch(() => {});
 	return {
@@ -174,6 +176,7 @@ export function startAccountPrefs(o: {
 		stop: () => {
 			off();
 			asides.stop();
+			menu();
 			use(local);
 		},
 	};

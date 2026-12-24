@@ -29,6 +29,7 @@ export interface ScreenProps {
 	ext: ExtShared;             // the extensions, for the screens with slots (Interfaces, Wireless, the Overview)
 	notices: Notices;           // the shell's notices (the settings page turns kinds off)
 	prefs?: AccountPrefsStore;  // the login's preferences on the router, once their code has loaded
+	pages?: PageInfo[];         // the pages the session may open, as the menu has them (the settings page groups them)
 	// the session's package job (the shell's: Packages follows it, Output opens its output)
 	job?: { watch: JobWatch; output: () => void };
 }

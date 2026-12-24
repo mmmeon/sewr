@@ -6,7 +6,7 @@
 // starts from (the web's settings page sets that default; the web keeps a
 // copy, so it applies before the page paints). The kinds of aside shown
 // (explanations, hints, examples, advice: setAsides), none until the user
-// turns one on.
+// turns one on. How the menu is (menu-groups.ts).
 //
 // Read at sign-in and with the router's notices each minute (another
 // client's changes come in then); each change is read fresh first and
@@ -17,6 +17,7 @@
 import { call, isSessionGone, type Json, type Result, Store, type Ubus, UbusError, UbusStatus } from './client.ts';
 import type { NoticeDismissals } from './notices.ts';
 import { ASIDE_KINDS, type AsideKind, isAsideKind, setAsides } from './locale.ts';
+import { type MenuChoice, parseMenuChoice } from './menu-groups.ts';
 import { parseThemePref, type ThemePref } from './theme.ts';
 
 export interface AccountAppearance {
@@ -29,6 +30,7 @@ export interface AccountPrefs {
 	notices_off?: string[]; // the kinds turned off
 	dismissed?: string[];   // the notices dismissed (their dismissKeys), newest last
 	asides?: AsideKind[];   // the kinds of aside shown (none: all hidden)
+	menu?: MenuChoice;      // the menu a narrow window gets, and the pages' groups
 }
 
 export type AccountPrefKey = keyof AccountPrefs;
@@ -63,6 +65,7 @@ export function parseAccountPrefs(x: unknown): AccountPrefs {
 	if (dismissed) out.dismissed = dismissed;
 	const asides = strings(o.asides, LIST_MAX)?.filter(isAsideKind);
 	if (asides) out.asides = asides;
+	if (o.menu !== undefined) out.menu = parseMenuChoice(o.menu);
 	return out;
 }
 

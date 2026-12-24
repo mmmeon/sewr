@@ -128,8 +128,12 @@ export function mayRead(access: Map<string, boolean> | undefined, p: Pick<PageIn
 }
 export const mayWrite = (access: Map<string, boolean> | undefined, p: Pick<PageInfo, 'needs'>) => allowed(access, p.needs?.write) === true;
 
+// a group of the menu: one of sewr's (PAGE_GROUPS), or as the user has
+// them grouped (menu-groups.ts)
 export interface NavGroup {
-	group: PageGroup;
+	group: string; // its id
+	label: string; // its name as shown
+	icon?: string; // which of the web's icons it has
 	pages: PageInfo[];
 }
 
@@ -137,17 +141,21 @@ export interface NavGroup {
 export const groupPages = <P extends PageInfo>(pages: P[], group: PageGroup): P[] =>
 	pages.filter(p => p.group === group).sort((a, b) => (a.order ?? PAGE_ORDER) - (b.order ?? PAGE_ORDER));
 
+const sewrGrouped = (shown: PageInfo[]): NavGroup[] =>
+	PAGE_GROUPS.map(group => ({ group, label: groupTitle(group), pages: groupPages(shown, group) })).filter(g => g.pages.length);
+
 // The pages a navigation lists, by group, each group's in the catalog's
 // order (and their own: groupPages): those the session may open (none
 // until rpcd answered), and the ones it may not, with the ACL groups that
-// would grant them (hidden: each named once).
-export function navigation(pages: PageInfo[], access: Map<string, boolean> | undefined): {
+// would grant them (hidden: each named once). grouped: how, if not as
+// sewr has them (menu-groups.ts's menuGroups).
+export function navigation(pages: PageInfo[], access: Map<string, boolean> | undefined, grouped: (shown: PageInfo[]) => NavGroup[] = sewrGrouped): {
 	groups: NavGroup[]; hidden: PageInfo[]; hiddenAcls: string[];
 } {
 	const shown = pages.filter(p => mayRead(access, p) === true);
 	const hidden = access ? pages.filter(p => mayRead(access, p) === false) : [];
 	return {
-		groups: PAGE_GROUPS.map(group => ({ group, pages: groupPages(shown, group) })).filter(g => g.pages.length),
+		groups: grouped(shown),
 		hidden,
 		hiddenAcls: [...new Set(hidden.map(pageAcl))],
 	};

@@ -101,6 +101,8 @@ export * from './hooks.ts';
 export * from './access-controller.ts';
 export * from './restart-watch.ts';
 export * from './pages.ts';
+export * from './menu-groups.ts';
+export * from './menu-edit.ts';
 export * from './settings-form.ts';
 export * from './restage.ts';
 export * from './views/common.ts';

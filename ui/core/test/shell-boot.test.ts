@@ -18,7 +18,7 @@ test('shell boot: the kept menu is the session\'s and of its shape, else none', 
 test('shell boot: the frames have no text between elements (the app would remove it), the script parses', () => {
 	const html = shellBootTemplates();
 	assert.doesNotMatch(html, />\s+</);
-	assert.match(html, /^<template id="boot-shell">.*<\/template><template id="boot-login">.*<\/template>$/);
+	assert.match(html, /^<template id="boot-shell">.*<\/template><template id="boot-login">.*<\/template><template id="boot-tabs">.*<\/template>$/);
 	// the app's words (its first render's English)
 	for (const w of ['Skip to content', 'Menu', 'Sign out', 'Loading…', 'Sign in']) assert.ok(html.includes(`>${w}<`), w);
 	assert.doesNotThrow(() => new Function(shellBootScript()));

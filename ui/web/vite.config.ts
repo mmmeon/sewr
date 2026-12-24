@@ -148,7 +148,7 @@ function serviceWorker(): Plugin {
 // size). `node web/dev/size.ts` says what's in it. The same holds for the
 // client's modules (../client, core's protocol layer): FIRST_LOAD_CLIENT.
 const FIRST_LOAD_CORE = new Set([
-	'access', 'announce', 'changes', 'client', 'controllers', 'edit-lock', 'errors', 'format', 'hooks', 'i18n', 'index', 'intl', 'locale', 'ip', 'leases', 'load', 'notices', 'overview',
+	'access', 'announce', 'changes', 'client', 'controllers', 'edit-lock', 'errors', 'format', 'hooks', 'i18n', 'index', 'intl', 'locale', 'ip', 'leases', 'load', 'menu-groups', 'notices', 'overview',
 	'packages-common', 'page-access', 'page-cache', 'pages', 'preload', 'reload', 'session-acl', 'shared-load', 'shell-boot', 'snapshot', 'startup', 'theme', 'theme-switches',
 	'views/changes', 'views/common', 'views/ext-recheck', 'views/leases', 'views/overview', 'views/slot-hook', 'wifi',
 ].map(m => resolve(import.meta.dirname, `../core/src/${m}.ts`)));
@@ -163,8 +163,10 @@ const CLIENT = resolve(import.meta.dirname, '../client/src') + '/';
 // for an outside tool said as one message (core's changes.ts), then from
 // 150,000 for the client's merge of the same moment's calls into one
 // request (UbusOptions.merge, core's apartCall): uhttpd before 2026-08
-// ends each reply on a reused connection some 40 ms late.
-const FIRST_LOAD_JS_BUDGET = 151_000;
+// ends each reply on a reused connection some 40 ms late. Then from
+// 151,000 for the menu a narrow window gets and the pages' groups as the
+// login has them (tab-bar.tsx, core's menu-groups.ts): the first paint's.
+const FIRST_LOAD_JS_BUDGET = 158_000;
 // What the admin Overview loads right after sign-in with no extensions
 // (dev/files.ts, afterSignInFiles: the session job, the tiles, Health's
 // count, the drift card, the theme), in raw bytes as above: a page's export

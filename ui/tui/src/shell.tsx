@@ -28,7 +28,7 @@ import {
 	type NoticeAction, type NoticeDismissals, Notices, type Notice, RESTAGE_FAILED, restage, restagedText, sampleHealth, type SearchAccess, searchFormChecks, seedAccountPrefs, sewrVersionNote, withPackagePages,
 	ExternalRollbacks, jobGrant, jobPage, SessionJob, sessionIdleMs, UserActivity, inFlight, noticesNeeds, RouterNotices, routerNoticesGrants, ROUTER_BACKOFF, secondsLeft, type Session, sessionEnd, sessionEndedText, SignIn, StagedRisk,
 	StagedSnapshots, Store, syncNeeds, TERMINAL_CLIENT, Ubus, Uci, type UciChanges, UNCONFIRMED_ROLLS_BACK,
-	groupTitle, onLocale, wording, clearCache,
+	menuGroups, onLocale, wording, clearCache,
 } from '@sewr/core';
 import { Box, useInput, useWindowSize } from 'ink';
 import { frame } from './frame.ts';
@@ -474,12 +474,15 @@ export function Shell({ ubus, origin, session: first, intervalMs, onQuit, extRet
 		};
 	}, [ubus, checked]);
 
-	const nav = navigation(allPages, answers);
+	// (grouped as the login has the menu: the web's settings page)
+	const grouping = useStore(prefs).prefs.menu?.groups;
+	const nav = navigation(allPages, answers, shown => menuGroups(shown, grouping));
 	const shown = nav.groups.flatMap(g => g.pages);
+	const groupLabels = new Map(nav.groups.flatMap(g => g.pages.map(p => [p.path, g.label] as const)));
 	const page = shown.find(p => p.path === path) ?? shown[0];
 	// what the search looks through (packages' pages with their intro and
 	// form), and its one access check, as the navigation's
-	const searchPages = useMemo(() => withPackagePages(allPages, plugins?.pages), [allPages, plugins, wording.version]);
+	const searchPages = useMemo(() => withPackagePages(allPages.map(p => ({ ...p, groupLabel: groupLabels.get(p.path) })), plugins?.pages), [allPages, plugins, wording.version, [...groupLabels].join()]);
 	const searchMay = useCallback((x: SearchAccess) => mayRead(answers, x) === true, [answers]);
 	const group = nav.groups.find(g => g.pages.includes(page));
 	const plugin = plugins?.pages.find(p => p.path === page.path);
@@ -761,7 +764,7 @@ function HeaderLine({ width, groups, group, hidden, host, model, user, demo }: {
 }) {
 	// one text for the line as measured and as drawn
 	const notAllowed = hidden > 0 ? protect('state', t('sewr.tui.shell.not_allowed', '{dot} {count} not allowed ({key})', { dot: G.dot, count: hidden, key: 'g' })) : '';
-	const left = [...groups.map(x => groupTitle(x.group)), ...notAllowed ? [notAllowed] : []].join('  ');
+	const left = [...groups.map(x => x.label), ...notAllowed ? [notAllowed] : []].join('  ');
 	const room = width - columnsOf(left) - 2;
 	const lead = demo ? `${t('sewr.tui.shell.demo', 'DEMO')}${SEP}` : '';
 	const full = `${lead}${host}${model ? `${SEP}${model}` : ''}${SEP}${user}`;
@@ -770,7 +773,7 @@ function HeaderLine({ width, groups, group, hidden, host, model, user, demo }: {
 		<Box>
 			<Box flexGrow={1} flexShrink={1}>
 				<Text wrap="truncate">
-					{groups.map((x, i) => <Text key={x.group}>{i ? '  ' : ''}<Text bold={x === group} color={x === group ? 'blue' : undefined} dimColor={x !== group}>{groupTitle(x.group)}</Text></Text>)}
+					{groups.map((x, i) => <Text key={x.group}>{i ? '  ' : ''}<Text bold={x === group} color={x === group ? 'blue' : undefined} dimColor={x !== group}>{x.label}</Text></Text>)}
 					{notAllowed && <Text dimColor>{groups.length ? '  ' : ''}{notAllowed}</Text>}
 				</Text>
 			</Box>
@@ -898,7 +901,7 @@ function PageMenu({ groups, current, hidden, hiddenAcls, notes, width, height, o
 	const fit = notes.findIndex(n => (used += wrapText(n, width).length) > room - 1);
 	const shownNotes = fit < 0 ? notes : notes.slice(0, fit);
 	const lines: Line[] = groups.flatMap(g => [
-		{ key: `~${g.group}`, node: <Text bold color="blue">{groupTitle(g.group)}</Text> },
+		{ key: `~${g.group}`, node: <Text bold color="blue">{g.label}</Text> },
 		...g.pages.map(p => ({ key: p.path, item: p.path, node: <Text wrap="truncate">  <Text inverse={all[at] === p}>{p.title}</Text>{gotoKeysOf(currentKeymap(), p.path).map(k => <Text key={k} dimColor>  {k}</Text>)}</Text> })),
 	]);
 	return (

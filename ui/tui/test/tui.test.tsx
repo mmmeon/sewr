@@ -3,7 +3,7 @@
 // confirm, and a session that ends and is signed in again.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessKey, adminAccess, ANONYMOUS_SID, extGuardsNeeds, extListNeeds, PAGES, pageChecks, rebootNeeds, type Session, syncNeeds, Ubus, Uci } from '@sewr/core';
+import { accessKey, adminAccess, ANONYMOUS_SID, ASIDE_KINDS, extGuardsNeeds, extListNeeds, PAGES, pageChecks, rebootNeeds, type Session, syncNeeds, Ubus, Uci } from '@sewr/core';
 import { board, denied, info, type Section, uciRouter } from '../../core/test/router.ts';
 import { Box, Text } from 'ink';
 import stringWidth from 'string-width';
@@ -126,6 +126,19 @@ test('navigation: pages by group; pages the ACL doesn\'t grant are left out, and
 		assert.match(f.replace(/\s+/g, ' '), /Not shown \(no access\): Processes, Connections\. ACL groups: private-sewr-watch-processes, private-sewr-watch-hosts\./);
 		await t.press(KEY.down, KEY.down, KEY.down, KEY.enter); // past Routing and Health: the first Network page
 		await t.until('Bridges');
+	} finally {
+		t.unmount();
+	}
+});
+
+test('navigation: the pages in the groups the login has them in (the web\'s settings), the rest in sewr\'s', async () => {
+	const r = setup();
+	const was = r.override!;
+	// (asides: the terminal keeps the login's for the tests after this one)
+	r.override = c => (c.object === 'sewr' && c.method === 'prefs' ? { result: [0, { user: 'root', prefs: { asides: [...ASIDE_KINDS], menu: { groups: [{ name: 'Daily', pages: ['/log', '/system'] }] } } }] } : was(c));
+	const t = shell(r);
+	try {
+		await t.until(/Daily\s+Status\s+Network\s+System/);
 	} finally {
 		t.unmount();
 	}

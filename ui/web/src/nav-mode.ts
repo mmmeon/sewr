@@ -21,7 +21,7 @@
 
 import { navFits } from '@sewr/core';
 import type { RefObject } from 'preact';
-import { useLayoutEffect } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 
 // "rail" when the theme's sidebar and the page fit in the layout's width,
 // "bar" when they don't, undefined when the theme lays out no sidebar (no
@@ -70,7 +70,11 @@ function copy(header: HTMLElement): HTMLElement {
 // a stylesheet: a link to one, or a style
 const sheet = (n: Node | null): boolean => n instanceof HTMLStyleElement || (n instanceof HTMLLinkElement && n.relList.contains('stylesheet'));
 
-export function useNavMode(layout: RefObject<HTMLElement | null>) {
+// Returned too, for markup that is the bar's only: at first as
+// index.html's frame has it (core's shell-boot.ts), which the first
+// render takes over
+export function useNavMode(layout: RefObject<HTMLElement | null>): string | undefined {
+	const [now, setNow] = useState(() => document.querySelector<HTMLElement>('#app > .layout')?.dataset.nav);
 	useLayoutEffect(() => {
 		const el = layout.current;
 		if (!el) return;
@@ -88,6 +92,7 @@ export function useNavMode(layout: RefObject<HTMLElement | null>) {
 			const firstTime = first;
 			first = false;
 			const nav = printing && measured ? 'bar' : measured;
+			setNow(nav);
 			if (nav === was) return;
 			// where focus is, before anything hides it
 			const inMenu = !!document.activeElement?.closest('.menu');
@@ -154,4 +159,5 @@ export function useNavMode(layout: RefObject<HTMLElement | null>) {
 			document.fonts?.removeEventListener('loadingdone', decide);
 		};
 	}, []);
+	return now;
 }

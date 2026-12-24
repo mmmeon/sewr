@@ -9,7 +9,8 @@
 // kept in the browser), and the appearance is this browser's, for this
 // router's address (each router serves its own web UI, and a browser
 // keeps each address's storage apart). The search's recent pages are
-// always this browser's. One of the router's own is here too: whether
+// always this browser's. How the menu is (settings-menu.tsx) is the
+// account's too, else this browser's. One of the router's own is here too: whether
 // sewr watches the configs for changes outside its Apply (the Overview
 // lists them once it does), and whether it checks for new firmware each
 // day (sewr-app-owut's setting, LuCI's too, which its notice asks once),
@@ -24,6 +25,7 @@ import type { ScreenProps } from '../pages.ts';
 import { useTabs } from '../tabs.tsx';
 import { recentSearches } from '../storage.ts';
 import { localAsides } from '../asides.ts';
+import { MenuCard } from './settings-menu.tsx';
 import { type Appearance, followDefault, setLook, setScheme, useAppearance } from '../theme.tsx';
 
 const schemeLabel = (s: ThemePref) => THEME_PREFS.find(([v]) => v === s)?.[1] ?? s;
@@ -31,7 +33,7 @@ const lookLabel = (a: Appearance, name: string | undefined) =>
 	(name === '' ? PLAIN() : a.styles.find(s => s.name === name)?.label ?? a.styles[0]?.label ?? PLAIN());
 const PLAIN = () => t('sewr.web.screens.settings.plain_look', 'none (plain)');
 
-export default function SettingsScreen({ ubus, onExpired, ext, changes, notices, prefs }: Pick<ScreenProps, 'ubus' | 'onExpired' | 'ext' | 'changes' | 'notices' | 'prefs'>) {
+export default function SettingsScreen({ ubus, onExpired, ext, changes, notices, prefs, pages = [] }: Pick<ScreenProps, 'ubus' | 'onExpired' | 'ext' | 'changes' | 'notices' | 'prefs' | 'pages'>) {
 	// what storage holds, read again on each change (here or in another tab)
 	const [, render] = useState(0);
 	const again = () => render(n => n + 1);
@@ -50,6 +52,7 @@ export default function SettingsScreen({ ubus, onExpired, ext, changes, notices,
 		<main class="page">
 			{bar}
 			<div {...panel('appearance')}><AppearanceCard prefs={prefs} /></div>
+			<div {...panel('menu')}>{prefs ? <Account prefs={prefs}>{a => <MenuCard account={a} pages={pages} />}</Account> : <MenuCard pages={pages} />}</div>
 			<div {...panel('text')}>{prefs ? <Account prefs={prefs}>{a => <AsidesCard account={a} again={again} />}</Account> : <AsidesCard again={again} />}</div>
 			<div {...panel('notices')}>{prefs ? <Account prefs={prefs}>{a => <NoticesCard notices={notices} account={a} again={again} />}</Account>
 				: <NoticesCard notices={notices} again={again} />}</div>

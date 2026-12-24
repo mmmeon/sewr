@@ -1,6 +1,6 @@
 import {
-	allowed, groupTitle, protect, wording, HeldList, onLocale, type ApplyState, type BarPart, type Board, Changes, countChanges, EditLock, type FollowUp, groupPages, isSessionGone, loadFollowUp, loadStartup,
-	type LockManagerLike, type NetworkSite, PAGE_GROUPS, preflightKey, pageSlug, leaveWarning, mayRead, mayWrite, ownApply, pageChecks, BUILT_IN_ACCESS, extLoadNotice, NOTICE_IDS as N, Notices, reachNotices, EXT_RETRY_MS, type ExtFiles, extGuardsNeeds, driftNeeds, healthMore, noticesNeeds, inFlight, isExtLoadFailure,
+	allowed, BAR_MENUS, menuGroups, protect, wording, HeldList, onLocale, type ApplyState, type BarPart, type Board, Changes, countChanges, EditLock, type FollowUp, isSessionGone, loadFollowUp, loadStartup,
+	type LockManagerLike, type NetworkSite, preflightKey, pageSlug, leaveWarning, mayRead, mayWrite, ownApply, pageChecks, BUILT_IN_ACCESS, extLoadNotice, NOTICE_IDS as N, Notices, reachNotices, EXT_RETRY_MS, type ExtFiles, extGuardsNeeds, driftNeeds, healthMore, noticesNeeds, inFlight, isExtLoadFailure,
 	type ExtShared, keptMenu, type KeptMenu, MENU_KEY, type MenuGroup, extListNeeds, type SearchAccess, searchFormChecks, type HealthMemory, extListStep, listExtrasHook, pageSlots, pruneSnapshots, Reachability, type Session, sessionEnd, sessionEndedText, WEB_CLIENT, type SnapshotData, snapshotKey, StagedRisk, StagedSnapshots, syncNeeds, Uci, Ubus, ubusAccess, errorText, pagePreloader, preloadsOn,
 } from '@sewr/core';
 import type { ComponentType } from 'preact';
@@ -14,7 +14,9 @@ import type { ExtPages } from './extensions.ts';
 import type { Outside } from './outside.tsx';
 type SearchModule = typeof import('./search.tsx');
 import { onChunkError, reloadOnce, retryable, useNewVersion } from './pwa.ts';
+import { useMenuChoice } from './menu-choice.ts';
 import { useNavMode } from './nav-mode.ts';
+import { openFind, TabBar } from './tab-bar.tsx';
 import { localKeys, stored } from './storage.ts';
 import { useSwitch } from './switches.ts';
 import { NoticesSection } from './notices.tsx';
@@ -199,7 +201,16 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	// the search (search.tsx, loaded when first opened): a dialog, or
 	// inline in the menu, as the theme's --search says; inline shows a
 	// plain field until it's focused, which loads the search
-	const searchMode = useSwitch('search');
+	// a narrow window's menu (tab-bar.tsx), where the layout is a bar; Find
+	// is the menu narrowed by its search, whatever the theme says
+	const layout = useRef<HTMLDivElement>(null);
+	const nav = useNavMode(layout);
+	const menuChoice = useMenuChoice();
+	const barMenu = menuChoice.bar ?? BAR_MENUS[0];
+	const bar = nav === 'bar' && barMenu !== 'menu' ? barMenu : undefined;
+	const finds = bar === 'both' || bar === 'find';
+	const themeSearch = useSwitch('search');
+	const searchMode = finds ? 'menu' : themeSearch;
 	const [searchModule, setSearchModule] = useState<SearchModule>();
 	const [searching, setSearching] = useState(false);
 	const [inlineUsed, setInlineUsed] = useState(false);
@@ -216,6 +227,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 		});
 	};
 	const openSearch = () => {
+		if (finds) return openFind(true, true);
 		// inline, where the field shows (in a bar it's in the shut menu: the dialog then)
 		const field = searchMode !== 'dialog' ? document.querySelector<HTMLInputElement>('.site-header .search input') : null;
 		if (field && (field.checkVisibility?.() ?? field.offsetParent !== null)) return field.focus();
@@ -538,7 +550,8 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	// the menu's layout (the theme's --menu); a flyout's keys: ←/→ between
 	// the groups' buttons, ↓ opens one and goes to its first page, Esc
 	// (the popover's own) closes it
-	const menuMode = useSwitch('menu');
+	const themeMenu = useSwitch('menu');
+	const menuMode = finds ? 'list' : themeMenu;
 	const flyoutKeys = (e: KeyboardEvent) => {
 		const tv = e.target as HTMLElement;
 		const buttons = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(':scope > li > button')];
@@ -563,17 +576,21 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	// the menu: the pages the session can open, by group; the kept one
 	// until the session's and the packages' pages are known (if there's
 	// none, the session's as they come), then kept for the next load
-	const listed = useMemo((): MenuGroup[] => PAGE_GROUPS.flatMap(group => {
-		const ps = groupPages(all, group).filter(p => canRead(p) === true);
-		return ps.length ? [{ group, label: groupTitle(group), pages: ps.map(p => ({ path: p.path, title: p.title })) }] : [];
-	}), [all, access, plugins, words]);
+	const openable = useMemo(() => all.filter(p => canRead(p) === true), [all, access, plugins, words]);
+	const listed = useMemo((): MenuGroup[] => menuGroups(openable, menuChoice.groups)
+		.map(g => ({ ...g, pages: g.pages.map(p => ({ path: p.path, title: p.title })) })), [openable, words, menuChoice]);
 	const complete = !!access && !!plugins;
-	const menuGroups = complete || (access && !kept) ? listed : kept ?? listed;
+	const menuGroupsNow = complete || (access && !kept) ? listed : kept ?? listed;
 	useEffect(() => {
 		if (complete) menuStore.set({ sid: session.sid, groups: listed });
 	}, [complete, listed]);
 	// the menu's pages in its order, for the search in the menu (--search: menu)
 	const menuOrder = useMemo(() => listed.flatMap(g => g.pages), [listed]);
+	// the search's pages, each with the menu's group it's in
+	const searchPages = useMemo(() => {
+		const label = new Map(listed.flatMap(g => g.pages.map(p => [p.path, g.label] as const)));
+		return all.map(p => ({ ...p, groupLabel: label.get(p.path) }));
+	}, [all, listed]);
 	// the search's one access check (core's buildIndex): a page as the
 	// navigation has it (canRead), a form with needs of its own by them
 	// (asked for with the pages': searchFormChecks)
@@ -660,9 +677,6 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 		return () => resized.disconnect();
 	}, [page, plugins, access]);
 
-	// the sidebar beside the page, or a bar above it (a theme's, by data-nav)
-	const layout = useRef<HTMLDivElement>(null);
-	useNavMode(layout);
 	// the header's height, for a theme whose bar stays at the top: what
 	// sticks under it (the notices) starts there (--header-height; a
 	// sidebar's is the window's, of no use)
@@ -751,9 +765,13 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 		e.preventDefault();
 		focusMain();
 	};
+	const sessionLine = <>
+		<span class="session-user">{session.username}</span>
+		<button class="link" onClick={() => (applying || editing ? setLeaving(true) : onLogout())}>{t('sewr.web.shell.sign_out', 'Sign out')}</button>
+	</>;
 	return (
 		<Reachable.Provider value={reach}>
-			<div class="layout" ref={layout} onPointerOver={preloadFor} onFocusIn={preloadFor} data-page={shown && pageSlug(shown.path)}>
+			<div class="layout" ref={layout} onPointerOver={preloadFor} onFocusIn={preloadFor} data-page={shown && pageSlug(shown.path)} data-bar={bar}>
 			{/* the header: the router's name, the menu's toggle, the pages by
 			    group, then the session; a theme lays it out as a sidebar or a
 			    bar (nav-mode.ts), as luci-theme-minimal's does; in the bar the
@@ -770,13 +788,13 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 				{/* made anew for each page: the menu closes once a page is chosen */}
 				<label class="menu-toggle"><input class="sr-only" type="checkbox" key={path} />{t('sewr.web.shell.menu', 'Menu')}</label>
 				{/* in a bar the toggle opens it, the session with it */}
-				<nav aria-label={t('sewr.core.common.pages', 'Pages')} class="menu">
+				<nav aria-label={t('sewr.core.common.pages', 'Pages')} class="menu" tabIndex={finds ? -1 : undefined}>
 					{searchMode === 'dialog'
 						? <button type="button" class="link search-open" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K" onClick={openSearch}>{t('sewr.core.common.search_action', 'Search')}</button>
 						: inlineUsed && searchModule
 						? searchMode === 'menu'
-							? <searchModule.SearchMenu pages={all} own={plugins?.own} may={searchMay} onOpen={openResult} onClose={() => {}} initial={inlineTyped} pageOrder={menuOrder} />
-							: <searchModule.SearchInline pages={all} own={plugins?.own} may={searchMay} onOpen={openResult} onClose={() => {}} initial={inlineTyped} />
+							? <searchModule.SearchMenu pages={searchPages} own={plugins?.own} may={searchMay} onOpen={openResult} onClose={() => {}} initial={inlineTyped} pageOrder={menuOrder} />
+							: <searchModule.SearchInline pages={searchPages} own={plugins?.own} may={searchMay} onOpen={openResult} onClose={() => {}} initial={inlineTyped} />
 						: <search class="search" data-place={searchMode === 'menu' ? 'menu' : undefined}>
 							<label class="sr-only" for="search-field">{t('sewr.web.common.search_placeholder', 'Search pages and settings')}</label>
 							<input id="search-field" type="text" role="combobox" aria-expanded={false} aria-autocomplete="list" autocomplete="off" spellcheck={false}
@@ -791,7 +809,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 						    --menu says: grouped lists, each group a <details> (the
 						    current page's open), or a row of group buttons each with
 						    its pages in a popover */}
-						{menuGroups.map(({ group, label, pages: ps }) => {
+						{menuGroupsNow.map(({ group, label, pages: ps }) => {
 							const here = ps.some(p => p.path === path);
 							const pages = <ul>{ps.map(p => <li key={p.path}>
 								<a href={`#${p.path}`} aria-current={p.path === path ? 'page' : undefined}
@@ -809,8 +827,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 						})}
 					</ul>
 					<div class="session">
-						<span class="session-user">{session.username}</span>
-						<button class="link" onClick={() => (applying || editing ? setLeaving(true) : onLogout())}>{t('sewr.web.shell.sign_out', 'Sign out')}</button>
+						{sessionLine}
 					</div>
 					{refused.length > 0 && <details class="ext-notes small">
 						<summary>{protect('state', t('sewr.web.shell.packages_additions_arent_shown', '{count, plural, one {A package\'s addition isn\'t shown} other {{count} packages\' additions aren\'t shown}}', { count: refused.length }))}</summary>
@@ -819,7 +836,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 				</nav>
 			</header>
 			{shellJob && jobLoaded && <jobLoaded.JobOutputHost job={shellJob} />}
-			{searching && searchModule && <searchModule.default pages={all} own={plugins?.own} may={searchMay} onOpen={openResult} onClose={() => setSearching(false)} />}
+			{searching && searchModule && <searchModule.default pages={searchPages} own={plugins?.own} may={searchMay} onOpen={openResult} onClose={() => setSearching(false)} />}
 			<div class="main">
 			<LeaveWarning shown={leaving && (applying || editing)} signOut state={staged.apply} title={page?.title ?? ''} onLeave={onLogout} onCancel={() => setLeaving(false)} />
 			<LeaveWarning shown={asked !== undefined} state={staged.apply} title={page?.title ?? ''} underWay={underWay} edits={editing} onLeave={go} onCancel={stay} />
@@ -834,7 +851,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 				: Screen && readable && !(jobWaits && page.path === '/packages') ? <>
 					{page.path.startsWith('/p/') ? null : <PageExtras key={page.path} ubus={ubus} ext={ext} path={page.path} onExpired={expire} />}
 					<Screen ubus={ubus} onExpired={expire} changes={changes} writable={canWrite(page)} allowed={may} onEditing={setEditing} onUnderWay={setUnderWay} onRisk={report} snapshots={snapshots}
-						editingElsewhere={editLock.known && !editLock.editing} lockKnown={editLock.known} client={WEB_CLIENT} ext={ext} notices={notices} prefs={account?.prefs} job={shellJob?.props} />
+						editingElsewhere={editLock.known && !editLock.editing} lockKnown={editLock.known} client={WEB_CLIENT} ext={ext} notices={notices} prefs={account?.prefs} pages={openable} job={shellJob?.props} />
 				</>
 				// (its code, or whether it may be opened, on the way: its frame)
 				: <PagePending title={page.title} />}
@@ -842,6 +859,7 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 			<ChangesBar changes={changes} state={staged} editing={editing} risk={risk} beforeApply={checkApply}
 				readOnly={!editLock.editing} unchecked={storage.unavailable} onCheck={checkApply} site={site} reachable={reachable} outside={outside} />
 			</div>
+			{bar && <TabBar bar={bar} groups={menuGroupsNow} path={path} session={sessionLine} onSearch={openSearch} onFind={loadSearch} />}
 			</div>
 		</Reachable.Provider>
 	);

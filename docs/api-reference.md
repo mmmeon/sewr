@@ -626,7 +626,7 @@ Another apply waits (anyone's, LuCI's or a plain uci apply), or with external an
 
 ### sewr type prefs_reply
 
-The login the session is, and its record: { KEY: value }, the clients' keys (ui/core/src/prefs.ts: appearance, notices_off, dismissed, asides).
+The login the session is, and its record: { KEY: value }, the clients' keys (ui/core/src/prefs.ts: appearance, notices_off, dismissed, asides, menu).
 
 - `user`: string
 - `prefs`: object

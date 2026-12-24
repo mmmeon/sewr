@@ -544,6 +544,18 @@ another feed is built the same way
   out. On paper a theme's layout is always `data-nav="bar"`, so its bar
   rules are its print layout; base hides the menu, the toggle and the
   notices' list on it.
+  In a bar, the login chooses the menu (sewr settings, Menu; core's
+  `menu-groups.ts`), not the theme: `data-bar` on `.layout` is `both`,
+  `sections` or `find`, and none for the Menu button. With it, base hides
+  `.menu-toggle` and draws `nav.tab-bar` at the foot of the window from the
+  theme's variables: a button for a section (`data-icon` its icon, a mask
+  in the text's colour; `aria-current` the page's), each opening a
+  `.tab-sheet` popover, and Find, which opens `.menu` itself as a sheet
+  with its pages in a grid, `--search` and `--menu` then being `menu` and
+  `list` whatever the theme sets. `--tab-bar` on `:root` is the bar's
+  height (what else stays at the window's foot goes above it), `--keyboard`
+  what a phone's keyboard covers while Find is open. A theme may restyle
+  them; its own rules for `.menu` in a bar are for the Menu button.
   `--marker-y` and `--marker-h`, set on `.menu > ul`, place a marker over
   the current page's link; `data-placed` on it once it has been placed,
   so a transition slides it from page to page but not into its first

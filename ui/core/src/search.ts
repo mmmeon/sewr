@@ -27,6 +27,7 @@ export interface SearchEntry {
 // a page as the index takes it: the catalog's, or a package's (its form
 // as the definition has it)
 export interface SearchPage extends Pick<PageInfo, 'path' | 'title' | 'group' | 'needs'> {
+	groupLabel?: string; // the menu's group it's in, where that isn't sewr's (menu-groups.ts)
 	intro?: string;
 	form?: { config: string; sections: FormJsonSection[] };
 }
@@ -65,11 +66,12 @@ export function withPackagePages(pages: SearchPage[], own: Pick<PluginPage, 'pat
 }
 
 const SEP = ' › ';
+const groupOf = (p: SearchPage) => p.groupLabel ?? groupTitle(p.group);
 
 type NewEntry = Omit<SearchEntry, 'id'>;
 
 function addSections(out: NewEntry[], seen: Set<string>, page: SearchPage, config: string, sections: SearchSection[]) {
-	const at = `${groupTitle(page.group)}${SEP}${page.title}`;
+	const at = `${groupOf(page)}${SEP}${page.title}`;
 	for (const s of sections) {
 		const sectionFocus = `${config}.${s.key}`;
 		// (a page may show one section in several forms: once; two titled
@@ -104,7 +106,7 @@ export function buildIndex(pages: SearchPage[], forms: SearchForm[], may: (x: Se
 	const out: NewEntry[] = [];
 	const seen = new Set<string>();
 	const open = pages.filter(p => may({ kind: 'page', path: p.path, needs: p.needs }));
-	for (const p of open) out.push({ kind: 'page', title: p.title, crumb: p.group, path: p.path, words: (p.intro ?? '').toLowerCase() });
+	for (const p of open) out.push({ kind: 'page', title: p.title, crumb: groupOf(p), path: p.path, words: (p.intro ?? '').toLowerCase() });
 	for (const p of open) {
 		for (const f of forms.filter(x => x.path === p.path && (!x.needs || may({ kind: 'form', path: x.path, needs: x.needs }))))
 			addSections(out, seen, p, f.config, f.sections);

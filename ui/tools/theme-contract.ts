@@ -18,12 +18,12 @@ export const CLASSES = [
 	'layout', 'site-header', 'main', 'page', 'login', 'login-form', 'skip', 'page-title', 'brand', 'menu-toggle', 'menu', 'search-open', 'menu-group',
 	'group-label', 'session', 'session-user', 'ext-notes', 'notices', 'offline', 'warning', 'changes', 'card', 'card-part', 'facts', 'meter',
 	'dot', 'spinner', 'controls', 'actions', 'flow', 'items', 'item-head', 'item-actions', 'confirm', 'dialog', 'dialog-body', 'search', 'search-results', 'search-group', 'search-title', 'search-crumb', 'search-recent', 'field', 'fields', 'field-choices', 'help', 'field-error', 'row', 'row-toggle', 'tabs',
-	'chart', 'chart-key', 'chart-tip', 'chart-fill', 'chart-bars', 'sparkline', 'tiles', 'tile', 'tile-title', 'tile-value', 'tile-state', 'menu-flyout', 'confirm-dialog', 'notice-corner', 'toasts', 'toast', 'flow-chart', 'flow-heads', 'flow-plot', 'flow-band', 'flow-node', 'flow-label', 'channel-bar', 'bar', 'bar-chart', 'diag-output', 'cron-command', 'disclosures',
+	'chart', 'chart-key', 'chart-tip', 'chart-fill', 'chart-bars', 'sparkline', 'tiles', 'tile', 'tile-title', 'tile-value', 'tile-state', 'menu-flyout', 'tab-bar', 'tab-sheet', 'confirm-dialog', 'notice-corner', 'toasts', 'toast', 'flow-chart', 'flow-heads', 'flow-plot', 'flow-band', 'flow-node', 'flow-label', 'channel-bar', 'bar', 'bar-chart', 'diag-output', 'cron-command', 'disclosures',
 	'stack', 'table-scroll', 'link', 'secondary', 'danger', 'muted', 'error', 'notice', 'small', 'mono', 'sr-only',
 ];
 // the attributes: as written in the markup, or set through dataset
 export const ATTRIBUTES = [
-	'data-nav', 'data-page', 'data-state', 'data-phase', 'data-label', 'data-removed', 'data-own', 'data-disabled', 'data-kind', 'data-place', 'data-placed', 'data-current', 'data-below', 'data-darkmode', 'data-theme',
+	'data-nav', 'data-bar', 'data-icon', 'data-page', 'data-state', 'data-phase', 'data-label', 'data-removed', 'data-own', 'data-disabled', 'data-kind', 'data-place', 'data-placed', 'data-current', 'data-below', 'data-darkmode', 'data-theme',
 	'aria-current', 'aria-expanded', 'aria-selected', 'aria-invalid', 'aria-busy', 'aria-disabled',
 ];
 // data-state's values, in the markup that sets it
@@ -36,7 +36,7 @@ export const DECLARED = [
 	'page-max', 'field-max', 'measure', 'stack-label', 'card-inset', ...Array.from({ length: 8 }, (_, i) => `series-${i + 1}`),
 ];
 // variables the page sets for base.css or a theme, and where
-export const SET: [string, string][] = [['marker-y', 'shell.tsx'], ['marker-h', 'shell.tsx'], ['value', 'screens/scan.tsx'], ['bar-height', 'changes.tsx'], ['header-height', 'shell.tsx']];
+export const SET: [string, string][] = [['marker-y', 'shell.tsx'], ['marker-h', 'shell.tsx'], ['value', 'screens/scan.tsx'], ['bar-height', 'changes.tsx'], ['header-height', 'shell.tsx'], ['keyboard', 'tab-bar.tsx']];
 
 export interface ThemeContract {
 	classes: string[];
