@@ -1,6 +1,6 @@
 import { t } from './i18n.ts';
 import { BAR_MENUS, barSections } from './menu-groups.ts';
-import { navFits, pageSlug } from './pages.ts';
+import { narrowWindow, navFits, pageSlug } from './pages.ts';
 import { SWITCHES } from './theme-switches.ts';
 import { LOADING } from './views/common.ts';
 // The web's layout before its script runs: index.html holds the shell's
@@ -91,7 +91,8 @@ export function shellBootTemplates(): string {
 // the kept ones, the current page's marked, its title the page's heading
 // and card's (a page not in it: no heading, nothing guessed); data-nav as
 // nav-mode.ts would set it, measured on the frame itself (nothing has
-// painted yet); in a bar, the bar at the bottom as the login has it
+// painted yet); in a bar, or a narrow window of a theme without a
+// sidebar, the bar at the bottom as the login has it
 // (tab-bar.tsx's buttons, its sheets the app's to add), and with Find in
 // it the menu as Find has it: its search in it, its groups lists. Before the app runs, the skip link goes to the page (not
 // to #/), and the sign-in form doesn't submit (a GET with the password).
@@ -118,8 +119,8 @@ q('.menu>ul').append(i)})};F();
 if(c){q('.page-title').textContent=q('h2').textContent=d.title=c.title;c=(${source(pageSlug)})(c.path);if(c)l.setAttribute('data-page',c)}else q('h2').remove();
 q('.skip').onclick=function(e){e.preventDefault();var n=q('main');n.tabIndex=-1;n.focus()}}
 var w=l.getBoundingClientRect().width;l.setAttribute('data-nav','rail');var t=getComputedStyle(l);
-if(t.display!=='grid')l.removeAttribute('data-nav');else if(!(${source(navFits)})(t.gridTemplateColumns,w))l.setAttribute('data-nav','bar');
-if(s!=null&&l.getAttribute('data-nav')==='bar'){var B;try{B=JSON.parse(localStorage.getItem(${JSON.stringify(MENU_CHOICE_KEY)})).bar}catch(e){}
+var N=0;if(t.display!=='grid'){l.removeAttribute('data-nav');N=(${source(narrowWindow)})(d.documentElement.clientWidth,parseFloat(cs.fontSize))}else if(!(${source(navFits)})(t.gridTemplateColumns,w))l.setAttribute('data-nav','bar');
+if(s!=null&&(N||l.getAttribute('data-nav')==='bar')){var B;try{B=JSON.parse(localStorage.getItem(${JSON.stringify(MENU_CHOICE_KEY)})).bar}catch(e){}
 if(${JSON.stringify(BAR_MENUS)}.indexOf(B)<0)B=${JSON.stringify(BAR_MENUS[0])};
 if(B!=='menu'){l.setAttribute('data-bar',B);
 if(B!=='sections'){z.replaceWith(y);y.setAttribute('data-place','menu');if(o!=='list'){o='list';q('.menu>ul').textContent='';F()}}

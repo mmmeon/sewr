@@ -201,13 +201,14 @@ export function Shell({ ubus, session, onLogout: logout, onExpired }: Props) {
 	// the search (search.tsx, loaded when first opened): a dialog, or
 	// inline in the menu, as the theme's --search says; inline shows a
 	// plain field until it's focused, which loads the search
-	// a narrow window's menu (tab-bar.tsx), where the layout is a bar; Find
+	// a narrow window's menu (tab-bar.tsx), where the layout is a bar or
+	// has no sidebar to lose; Find
 	// is the menu narrowed by its search, whatever the theme says
 	const layout = useRef<HTMLDivElement>(null);
 	const nav = useNavMode(layout);
 	const menuChoice = useMenuChoice();
 	const barMenu = menuChoice.bar ?? BAR_MENUS[0];
-	const bar = nav === 'bar' && barMenu !== 'menu' ? barMenu : undefined;
+	const bar = (nav === 'bar' || nav === 'narrow') && barMenu !== 'menu' ? barMenu : undefined;
 	const finds = bar === 'both' || bar === 'find';
 	const themeSearch = useSwitch('search');
 	const searchMode = finds ? 'menu' : themeSearch;

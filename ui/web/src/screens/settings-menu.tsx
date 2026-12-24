@@ -34,7 +34,7 @@ export function MenuCard({ account, pages }: { account?: AccountPrefsStore; page
 					<select id="menu-bar" value={choice.bar ?? BAR_MENUS[0]} aria-describedby="menu-bar-help" onChange={e => setMenuChoice({ bar: e.currentTarget.value as BarMenu }, account)}>
 						{BAR_MENUS.map(b => <option key={b} value={b}>{barLabel(b)}</option>)}
 					</select>
-					<p class="help" id="menu-bar-help" data-aside="explain">{t('sewr.web.screens.settings-menu.explain.narrow', 'On a phone, or wherever the look has no room for its sidebar. Find opens every page at once, with the search under them.')}</p>
+					<p class="help" id="menu-bar-help" data-aside="explain">{t('sewr.web.screens.settings-menu.explain.narrow', 'On a phone, or a window too narrow for a sidebar. A look without a Menu button shows its own menu for that one. Find opens every page at once, with the search under them.')}</p>
 				</div>
 				<div class="field">
 					<label for="menu-groups">{t('sewr.web.screens.settings-menu.groups', 'Pages grouped')}</label>

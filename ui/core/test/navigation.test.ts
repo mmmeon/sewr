@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accessKey } from '../src/client.ts';
 import { uciNeeds } from '../src/access.ts';
-import { groupPages, hiddenPagesText, mayRead, mayWrite, navigation, PAGE_GROUPS, pageAcl, pageChecks, type PageInfo, PAGES, pageSlug, navFits } from '../src/pages.ts';
+import { groupPages, hiddenPagesText, mayRead, mayWrite, navigation, PAGE_GROUPS, pageAcl, pageChecks, type PageInfo, PAGES, pageSlug, narrowWindow, navFits } from '../src/pages.ts';
 
 // rpcd's answers: everything allowed but what's listed
 const answers = (denied: string[] = []) =>
@@ -82,6 +82,13 @@ test('pageSlug: a path as a safe value, whatever a package names its page', () =
 	assert.match(pageSlug(`/p/${'a'.repeat(61)}/b`)!, /^p-a+$/, 'no hyphen left at the cut');
 	for (const p of PAGES) assert.match(pageSlug(p.path)!, /^[a-z0-9]+(-[a-z0-9]+)*$/, p.path);
 	assert.equal(new Set(PAGES.map(p => pageSlug(p.path))).size, PAGES.length, 'every page has its own');
+});
+
+test('narrowWindow: a phone either way up is, a desktop window is not; by the text size', () => {
+	assert.equal(narrowWindow(393, 16), true);
+	assert.equal(narrowWindow(740, 16), true);
+	assert.equal(narrowWindow(1280, 16), false);
+	assert.equal(narrowWindow(1280, 32), true);
 });
 
 test('navFits: the sidebar and the page fit when their columns do not outgrow the width', () => {

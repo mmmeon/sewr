@@ -19,14 +19,15 @@
 // at its least width, which costs on a long page and moves scrollers that
 // hold less at that width.
 
-import { navFits } from '@sewr/core';
+import { narrowWindow, navFits } from '@sewr/core';
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 
 // "rail" when the theme's sidebar and the page fit in the layout's width,
-// "bar" when they don't, undefined when the theme lays out no sidebar (no
-// grid: base.css alone)
-function mode(layout: HTMLElement, header: HTMLElement): 'rail' | 'bar' | undefined {
+// "bar" when they don't; when the theme lays out no sidebar (no grid:
+// base.css alone, Tacit), "narrow" in a narrow window, else undefined
+type Mode = 'rail' | 'bar' | 'narrow' | undefined;
+function mode(layout: HTMLElement, header: HTMLElement): Mode {
 	const width = layout.getBoundingClientRect().width;
 	const probe = document.createElement(layout.tagName);
 	probe.className = layout.className;
@@ -44,12 +45,14 @@ function mode(layout: HTMLElement, header: HTMLElement): 'rail' | 'bar' | undefi
 	try {
 		// (one read of its style: no grid, no sidebar)
 		const style = getComputedStyle(probe);
-		if (style.display !== 'grid') return undefined;
+		if (style.display !== 'grid') return narrowWindow(windowWidth(), parseFloat(getComputedStyle(document.documentElement).fontSize)) ? 'narrow' : undefined;
 		return navFits(style.gridTemplateColumns, width) ? 'rail' : 'bar';
 	} finally {
 		probe.remove();
 	}
 }
+
+const windowWidth = () => document.documentElement.clientWidth;
 
 // the header to measure: a clone without what a copy mustn't have
 function copy(header: HTMLElement): HTMLElement {
@@ -70,11 +73,15 @@ function copy(header: HTMLElement): HTMLElement {
 // a stylesheet: a link to one, or a style
 const sheet = (n: Node | null): boolean => n instanceof HTMLStyleElement || (n instanceof HTMLLinkElement && n.relList.contains('stylesheet'));
 
-// Returned too, for markup that is the bar's only: at first as
-// index.html's frame has it (core's shell-boot.ts), which the first
-// render takes over
-export function useNavMode(layout: RefObject<HTMLElement | null>): string | undefined {
-	const [now, setNow] = useState(() => document.querySelector<HTMLElement>('#app > .layout')?.dataset.nav);
+// Returned too, for the menu at the foot of a narrow window (tab-bar.tsx):
+// "narrow" as well, which isn't in data-nav (the theme has no bar to lay
+// out; data-bar says the rest). At first as index.html's frame has it
+// (core's shell-boot.ts), which the first render takes over
+export function useNavMode(layout: RefObject<HTMLElement | null>): Mode {
+	const [now, setNow] = useState((): Mode => {
+		const frame = document.querySelector<HTMLElement>('#app > .layout')?.dataset;
+		return frame?.nav as Mode ?? (frame?.bar ? 'narrow' : undefined);
+	});
 	useLayoutEffect(() => {
 		const el = layout.current;
 		if (!el) return;
@@ -91,8 +98,8 @@ export function useNavMode(layout: RefObject<HTMLElement | null>): string | unde
 			const measured = mode(el, header);
 			const firstTime = first;
 			first = false;
-			const nav = printing && measured ? 'bar' : measured;
-			setNow(nav);
+			setNow(printing && measured === 'rail' ? 'bar' : measured);
+			const nav = measured === 'narrow' ? undefined : printing && measured ? 'bar' : measured;
 			if (nav === was) return;
 			// where focus is, before anything hides it
 			const inMenu = !!document.activeElement?.closest('.menu');
@@ -116,9 +123,11 @@ export function useNavMode(layout: RefObject<HTMLElement | null>): string | unde
 		// which the browser reports a loop for when the switch changes the
 		// layout's height; the event comes before the frame is laid out, so
 		// there's no frame in the wrong mode either.
-		let width = el.getBoundingClientRect().width;
+		// (both widths: a theme may hold the layout to a column)
+		const widths = () => `${el.getBoundingClientRect().width} ${windowWidth()}`;
+		let width = widths();
 		const resized = () => {
-			const now = el.getBoundingClientRect().width;
+			const now = widths();
 			if (now !== width) decide();
 			width = now;
 		};

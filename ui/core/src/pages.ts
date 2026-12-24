@@ -101,6 +101,13 @@ export function pageSlug(path: string): string | undefined {
 	return path.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/, '') || undefined;
 }
 
+// Whether the window is narrow for a theme that lays out no sidebar
+// (nothing to measure): about where the reference theme's no longer fits.
+// (Self-contained: its source goes into index.html's script.)
+export function narrowWindow(width: number, rem: number): boolean {
+	return width < 53 * rem;
+}
+
 // Whether the sidebar and the page fit side by side (else the header is a
 // bar): the grid's columns as the browser resolves them, the sidebar's and
 // the page's with its least, "210.4px 640px", against the width they're in.

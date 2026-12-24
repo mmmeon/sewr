@@ -28,6 +28,8 @@ untested is in [docs/known-issues.md](docs/known-issues.md).
   groups. Both are kept with the login's preferences on the router.
 - For themes: `data-bar`, `.tab-bar` and `.tab-sheet` (ui/README.md, The theme
   contract). The bar takes the theme's variables; nothing needs changing.
+  A theme without a sidebar (Tacit) has them too, in a window under 53rem;
+  there the Menu button choice is the theme's own menu.
 - With no look chosen, the reference theme is used where it's installed, and
   only else the first by name, so installing another theme (Astryx sorts
   first) no longer changes the look.

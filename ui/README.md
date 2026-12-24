@@ -544,9 +544,11 @@ another feed is built the same way
   out. On paper a theme's layout is always `data-nav="bar"`, so its bar
   rules are its print layout; base hides the menu, the toggle and the
   notices' list on it.
-  In a bar, the login chooses the menu (sewr settings, Menu; core's
+  In a bar, and in a window under 53rem where the theme has no sidebar
+  (no `data-nav` then), the login chooses the menu (sewr settings, Menu; core's
   `menu-groups.ts`), not the theme: `data-bar` on `.layout` is `both`,
-  `sections` or `find`, and none for the Menu button. With it, base hides
+  `sections` or `find`, and none for the Menu button (without a sidebar:
+  the header as the theme has it). With it, base hides
   `.menu-toggle` and draws `nav.tab-bar` at the foot of the window from the
   theme's variables: a button for a section (`data-icon` its icon, a mask
   in the text's colour; `aria-current` the page's), each opening a
