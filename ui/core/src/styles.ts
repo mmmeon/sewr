@@ -6,7 +6,8 @@
 // (STYLE_KEY: a name, or '' for none, base alone), and the list as last
 // fetched (STYLES_KEY, by name as in index.json), so index.html's script
 // links the theme before the page paints. Nothing chosen, or the chosen
-// one gone: the first by name. None installed: base alone.
+// one gone: the reference theme, else the first by name, so that
+// installing another doesn't change the look. None installed: base alone.
 
 export interface Style {
 	name: string;
@@ -18,6 +19,8 @@ export interface Style {
 export const STYLE_KEY = 'sewr.style';
 export const STYLE_DEFAULT_KEY = 'sewr.style.default'; // the account's default (prefs.ts), when this browser has no choice of its own
 export const STYLES_KEY = 'sewr.styles';
+// the theme when none is chosen, if it's installed
+const FIRST_STYLE = 'reference';
 
 const STYLE_NAME = /^[a-z0-9][a-z0-9-]*$/;
 // a colour the browser's bar can take as it is: #hex or a colour function
@@ -45,10 +48,10 @@ export function parseStyles(v: unknown): Style[] {
 export const storedStyles = (styles: readonly Style[]) => Object.fromEntries(styles.map(({ name, ...s }) => [name, s]));
 
 // the theme to load: the chosen one if it's there, none if none was
-// chosen, else the first
+// chosen, else the reference theme, else the first
 export function pickStyle(styles: readonly Style[], choice: unknown): Style | undefined {
 	if (choice === '') return undefined;
-	return styles.find(s => s.name === choice) ?? styles[0];
+	return styles.find(s => s.name === choice) ?? styles.find(s => s.name === FIRST_STYLE) ?? styles[0];
 }
 
 export const styleHref = (name: string) => `themes/${name}.css`;
@@ -63,7 +66,7 @@ export const styleHref = (name: string) => `themes/${name}.css`;
 // colours are checked again all the same.
 export function styleBootScript(): string {
 	return `try { var l = JSON.parse(localStorage.getItem(${JSON.stringify(STYLES_KEY)})), c = JSON.parse(localStorage.getItem(${JSON.stringify(STYLE_KEY)})); if (c == null) c = JSON.parse(localStorage.getItem(${JSON.stringify(STYLE_DEFAULT_KEY)})); } catch (e) {}
-var n = l && typeof l === 'object' && !Array.isArray(l) && c !== '' ? (Object.prototype.hasOwnProperty.call(l, c) ? c : Object.keys(l).sort()[0]) : null;
+var n = l && typeof l === 'object' && !Array.isArray(l) && c !== '' ? ([c, ${JSON.stringify(FIRST_STYLE)}].filter(function (k) { return Object.prototype.hasOwnProperty.call(l, k); })[0] || Object.keys(l).sort()[0]) : null;
 if (typeof n === 'string' && ${STYLE_NAME}.test(n)) {
 	document.write('<link rel="stylesheet" id="sewr-style" blocking="render" href="themes/' + n + '.css">');
 	var b = l[n] && l[n].bg, h = document.documentElement.dataset;

@@ -13,6 +13,14 @@ untested is in [docs/known-issues.md](docs/known-issues.md).
   accent, round bordered cards, pale status fills, light and dark. What was
   taken and changed, with measured contrast:
   [SPEC.md](packages/sewr-theme-astryx/SPEC.md). Needs sewr-web 0.3.0.
+  Release it with or after the sewr-web below, and raise its floor to that
+  version: an older sewr-web would switch everyone without a choice to it.
+
+### sewr-web
+
+- With no look chosen, the reference theme is used where it's installed, and
+  only else the first by name, so installing another theme (Astryx sorts
+  first) no longer changes the look.
 
 ## sewr 0.1.8, sewr-web 0.3.1 (beta)
 

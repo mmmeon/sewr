@@ -270,7 +270,7 @@ test('themes: a bg may be any colour function the bar takes as it is', () => {
 	for (const c of ['red', 'oklch(var(--x) 0 0)', 'color-mix(in srgb, var(--a), red)', 'env(x)', 'rgb(0 0 0);', 'rgb(0 0 0)"><b>', 'url(x)', 'color-mix(in srgb, currentColor 50%, red)', 'rgb(((((0)))) 0 0)']) assert.equal(bg(c), undefined, c);
 });
 
-test('themes: the chosen one, else the first; none chosen is base alone', () => {
+test('themes: the chosen one, else the first (no reference theme); none chosen is base alone', () => {
 	const styles = parseStyles(index);
 	assert.equal(pickStyle(styles, 'minimal')?.name, 'minimal');
 	assert.equal(pickStyle(styles, undefined)?.name, 'b-dark');
@@ -279,6 +279,14 @@ test('themes: the chosen one, else the first; none chosen is base alone', () => 
 	assert.equal(pickStyle(styles, ''), undefined);
 	assert.equal(pickStyle([], 'minimal'), undefined, 'none installed');
 	assert.equal(styleHref('minimal'), 'themes/minimal.css');
+});
+
+test('themes: none chosen is the reference theme where it is installed, whatever sorts before it', () => {
+	const stored = storedStyles(parseStyles({ astryx: { label: 'Astryx' }, reference: { label: 'Reference' }, tacit: { label: 'Tacit' } }));
+	for (const [choice, name] of [[undefined, 'reference'], ['gone', 'reference'], ['tacit', 'tacit'], ['astryx', 'astryx'], ['', undefined]] as const) {
+		assert.equal(pickStyle(parseStyles(stored), choice)?.name, name, String(choice));
+		assert.deepEqual(bootStyle(stored, choice).written.map(w => /href="([^"]+)"/.exec(w)?.[1]), name ? [styleHref(name)] : [], `boot: ${choice}`);
+	}
 });
 
 // what the style boot script does, on a fake document and storage: what it

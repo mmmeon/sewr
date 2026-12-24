@@ -98,7 +98,7 @@ fetch('themes/index.json', { cache: 'no-cache' })
 // What the settings page shows and changes: the colour scheme and look
 // in effect (look: a theme's name, '' for none), whether this browser has
 // a choice of its own (else it follows the account's default, or Auto and
-// the first theme), and the themes installed
+// pickStyle's theme), and the themes installed
 export interface Appearance {
 	scheme: ThemePref;
 	look: string;
@@ -126,7 +126,7 @@ function choose(scheme: ThemePref, look: string) {
 export const setScheme = (s: ThemePref) => choose(s, style?.name ?? '');
 export const setLook = (name: string) => choose(current, name);
 
-// this browser's choice dropped: the account's default (or Auto and the first theme) from now on
+// this browser's choice dropped: the account's default (or Auto and pickStyle's theme) from now on
 export function followDefault() {
 	saved.set(undefined);
 	savedStyle.set(undefined);
