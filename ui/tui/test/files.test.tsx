@@ -658,7 +658,10 @@ test('plugin pages: the router\'s listed in a group of their own; a page\'s valu
 	const t = terminal(<Shell ubus={r.ubus} origin="https://192.0.2.1" session={session} intervalMs={60_000} onQuit={() => {}} />, { columns: 110, rows: 44 });
 	try {
 		await t.until(/Status\s+Network\s+System\s+Plugins/);
+		// Plugins is there from the start, for sewr's own settings: the router's page once it's listed
 		await t.press(KEY.backTab);
+		await t.until(/1 Demo\s+2 sewr/);
+		await t.press('1');
 		let f = await t.until('A page from another package.');
 		assert.match(f, /1 Demo/);
 		assert.match(f, /Uptime\s+724636s/);
@@ -1042,6 +1045,8 @@ test('plugin pages: signed in again without the list allowed, they go', async ()
 	try {
 		await t.until(/Status\s+Network\s+System\s+Plugins/);
 		await t.press(KEY.backTab);
+		await t.until(/1 Demo\s+2 sewr/);
+		await t.press('1');
 		await t.until('A page from another package.');
 		r.expired = true;
 		await t.press('r');
@@ -1051,7 +1056,10 @@ test('plugin pages: signed in again without the list allowed, they go', async ()
 		await new Promise(res => setTimeout(res, 50));
 		await t.type('pw');
 		await t.press(KEY.enter);
-		await t.until(f => /Status\s+Network\s+System/.test(f) && !/Plugins/.test(f) && !/A page from another package/.test(f), 5000);
+		await t.until(f => /Status\s+Network\s+System\s+Plugins/.test(f) && !/Sign in again/.test(f) && !/A page from another package/.test(f), 5000);
+		// Plugins stays, with sewr's own settings alone
+		if (!/1 sewr/.test(t.frame())) await t.press(KEY.backTab);
+		assert.doesNotMatch(await t.until(/1 sewr/), /Demo/);
 	} finally {
 		t.unmount();
 	}
@@ -1071,14 +1079,16 @@ test('plugin pages: in the group their definition names, by their order; numbere
 	const session: Session = { sid: ANONYMOUS_SID, username: 'root', expires: 3600 };
 	const t = terminal(<Shell ubus={r.ubus} origin="https://192.0.2.1" session={session} intervalMs={60_000} onQuit={() => {}} />, { columns: 110, rows: 44 });
 	try {
-		// no Plugins group: each is in its own
-		let f = await t.until(/Status\s+Network\s+System\s+Services/);
-		assert.doesNotMatch(f, /Plugins/);
+		let f = await t.until(/Status\s+Network\s+System\s+Services\s+Plugins/);
 		// Traffic before the Overview: 1 opens it
 		assert.match(f, /1 Traffic\s+2 Overview/);
 		await t.press('1');
 		await t.until('The Traffic page.');
-		// the last group, Services, is Dynamic DNS's
+		// neither is in Plugins, the last group: only sewr's own settings
+		await t.press(KEY.backTab);
+		f = await t.until(/1 sewr/);
+		assert.doesNotMatch(f, /Traffic|Dynamic DNS/);
+		// the one before it, Services, is Dynamic DNS's
 		await t.press(KEY.backTab);
 		f = await t.until('The Dynamic DNS page.');
 		assert.match(f, /1 Dynamic DNS/);

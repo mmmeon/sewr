@@ -740,7 +740,7 @@ test('the sign-in in place of the page takes the keys line\'s rows, and a wrong 
 		await t.press('L');
 		await t.until('opt0');
 		r.expired = true;
-		await t.press(KEY.tab);
+		await t.press(KEY.backTab); // to Network: the next group, Plugins, opens on sewr's own settings, which ask the router nothing
 		// the shell's keys line isn't shown under the sign-in: its row is the list's
 		let f = await t.until('enter sign in', 8000);
 		assert.match(f, /User\s+root\n\s+Password/);
@@ -1314,7 +1314,7 @@ test('the words of a failed load take a row of their own: a full page still fits
 		const f = t.frame();
 		assert.ok(f.split('\n').length <= 20, `${f.split('\n').length} rows`);
 		// a row too many scrolls the header under the next frame's
-		assert.match(f, /^ Status\s+Network\s+System\s+router · TP-Link Archer A7 v5 · root$/m);
+		assert.match(f, /^ Status\s+Network\s+System\s+Plugins\s+router · TP-Link Archer A7 v5 · root$/m);
 		assert.match(f, /q quit/);
 	} finally {
 		t.unmount();
