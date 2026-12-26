@@ -935,7 +935,8 @@ test('Interfaces: WireGuard\'s Export: its text saved to a file (owner only), ne
 		await t.press(KEY.enter, CTRL_U, link, KEY.enter);
 		await seek(t, /\[ Save vpn-Phone\.conf \]/);
 		await t.press(KEY.enter);
-		await t.until(`${link} is a link to ${target}; give the file's own path`);
+		// (the row is cut to the terminal's width: the end isn't shown where the temporary directory's path is long)
+		await t.until(`${link} is a link to `);
 		assert.equal(readFileSync(target, 'utf8'), 'keep');
 		await seek(t, /\[ Show the QR code \]/);
 		await t.press(KEY.enter);
