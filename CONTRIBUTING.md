@@ -112,6 +112,28 @@ nothing sent anywhere): `pnpm -C ui build:demo` builds it into `site/demo/`
 To look at the site: `pnpm -C ui build:demo`, then serve `site/` with any
 static server.
 
+## Releasing the clients
+
+`.github/workflows/release-clients.yml` releases the terminal client and
+`@sewr/api`, each when its own tag is pushed. Raise the version in its
+`package.json`, commit, then:
+
+```sh
+git tag tui/v0.1.3 && git push origin tui/v0.1.3   # ui/tui: npm and the executables
+git tag api/v0.1.1 && git push origin api/v0.1.1   # ui/client: npm
+```
+
+It refuses a tag that isn't the `package.json`'s version, and runs the
+typecheck, the tests and `pack:check` first. The executables get a build
+attestation (`gh attestation verify`) and the npm packages provenance. Run
+by hand from the Actions tab, it only builds and tests.
+
+Set up once, on npmjs.com, in the settings of both `@sewr/tui` and
+`@sewr/api`: a trusted publisher, GitHub Actions, repository `mmmeon/sewr`,
+workflow `release-clients.yml`, allowed to `npm publish`. There is no npm
+token. After the first release from it, set both packages to disallow
+tokens.
+
 ## A package in another feed
 
 [docs/packages.md](docs/packages.md) is the guide to writing one, with

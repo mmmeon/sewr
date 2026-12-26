@@ -132,8 +132,11 @@ the few lines that start it).
 Without Node: each release has executables for Linux, macOS and Windows,
 x64 and arm64 (`sewr-VERSION-linux-x64` and so on, about 150 MB: Node is
 in them), with a `SHA256SUMS` to check them against
-(`sha256sum -c SHA256SUMS --ignore-missing`). They aren't signed. The Apple
-silicon one runs only once it's signed again, on the Mac:
+(`sha256sum -c SHA256SUMS --ignore-missing`). Those after 0.1.2 can be
+traced to the workflow that built them, with GitHub's `gh`:
+`gh attestation verify --repo mmmeon/sewr FILE`. They have no Apple or
+Windows signature. The Apple silicon one runs only once it's signed again,
+on the Mac, which changes the file, so check it first:
 `codesign --sign - sewr-VERSION-darwin-arm64`. On either Mac, Gatekeeper
 may still ask, as for any download:
 `xattr -d com.apple.quarantine FILE`. Windows' SmartScreen warns before

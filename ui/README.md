@@ -421,8 +421,8 @@ alone, undici in it and no compile cache, for `tui/sea.ts`, which builds
 the release executables (Node single executable applications) from
 official Node binaries at a pinned version. `pnpm pack:check` packs both packages, installs each
 tarball into an empty directory and checks they run (and that the
-client's types check from a consumer). Publishing is the maintainer's
-step: `npm publish` in `tui/` and `client/` (each `prepack` builds).
+client's types check from a consumer). Pushing a `tui/v…` or `api/v…` tag
+publishes them (CONTRIBUTING.md, "Releasing the clients").
 
 Every web page, each a line in `tui/src/pages.ts`, plus package pages.
 ←→ pages, Tab groups, 1–9 a page of the group, `g` the page list, `q`
