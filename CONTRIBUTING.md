@@ -128,11 +128,16 @@ typecheck, the tests and `pack:check` first. The executables get a build
 attestation (`gh attestation verify`) and the npm packages provenance. Run
 by hand from the Actions tab, it only builds and tests.
 
+npm only gets the version staged. To put it live, approve it under Staged
+Packages on npmjs.com, which asks for 2FA. The GitHub release doesn't wait
+for that.
+
 Set up once, on npmjs.com, in the settings of both `@sewr/tui` and
 `@sewr/api`: a trusted publisher, GitHub Actions, repository `mmmeon/sewr`,
-workflow `release-clients.yml`, allowed to `npm publish`. There is no npm
-token. After the first release from it, set both packages to disallow
-tokens.
+workflow `release-clients.yml`, with `npm publish` left unticked, so it can
+only stage. There is no npm token. npm drops a new trusted publisher that
+hasn't published within 2 days, so add each one just before that package's
+release. After the first release from it, set the package to disallow tokens.
 
 ## A package in another feed
 

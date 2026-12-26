@@ -8,6 +8,9 @@
 # to this workflow and commit. Run by hand (Actions, "release clients") it
 # only builds and tests, and publishes nothing.
 #
+# npm only gets the package staged: it goes live once a maintainer approves
+# it on npmjs.com with 2FA.
+#
 # One-time setup (CONTRIBUTING.md, "Releasing the clients"): this file is the
 # trusted publisher of both packages on npmjs.com, so there is no npm token.
 # Renaming it breaks that.
@@ -145,7 +148,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: 24 # npm 11.5.1 or later, which trusted publishing needs
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       - uses: actions/download-artifact@v4
@@ -153,5 +156,9 @@ jobs:
           name: npm
           path: npm
 
-      - name: Publish
-        run: npm publish ./npm/*.tgz --access public
+      # staging needs 11.15.0 or later, and the runner's Node can bring an older one
+      - name: Install npm
+        run: npm install -g --ignore-scripts npm@11.21.3
+
+      - name: Stage for approval
+        run: npm stage publish ./npm/*.tgz --access public
