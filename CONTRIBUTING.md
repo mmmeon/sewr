@@ -129,15 +129,17 @@ attestation (`gh attestation verify`) and the npm packages provenance. Run
 by hand from the Actions tab, it only builds and tests.
 
 npm only gets the version staged. To put it live, approve it under Staged
-Packages on npmjs.com, which asks for 2FA. The GitHub release doesn't wait
-for that.
+Packages on npmjs.com, which asks for 2FA. The GitHub release is made once
+npm has the version staged, and doesn't wait for the approval. If a job
+fails, use "Re-run failed jobs", not all jobs: what is already staged or
+released can't be made twice.
 
 Set up once, on npmjs.com, in the settings of both `@sewr/tui` and
 `@sewr/api`: a trusted publisher, GitHub Actions, repository `mmmeon/sewr`,
 workflow `release-clients.yml`, with `npm publish` left unticked, so it can
-only stage. There is no npm token. npm drops a new trusted publisher that
-hasn't published within 2 days, so add each one just before that package's
-release. After the first release from it, set the package to disallow tokens.
+only stage. There is no npm token. npm drops a new trusted publisher without
+a successful publish within 2 days, so add each one just before that
+package's release, and approve the release within that time. After the first release from it, set the package to disallow tokens.
 
 ## A package in another feed
 

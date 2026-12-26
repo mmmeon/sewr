@@ -30,7 +30,7 @@ own, build it from a checkout of sewr's repository instead:
 cd sewr/ui
 pnpm install
 pnpm build:client          # writes ui/client/dist
-cd client && npm pack      # sewr-client-0.1.0.tgz, to npm install in your project
+cd client && npm pack      # sewr-api-0.1.0.tgz, to npm install in your project
 ```
 
 ## Quick start

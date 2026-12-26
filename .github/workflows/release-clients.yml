@@ -100,7 +100,9 @@ jobs:
           compression-level: 0
 
   github:
-    needs: build
+    # after npm has taken the package: a staged version can be rejected, a
+    # public release is harder to take back
+    needs: [build, npm]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/tui/')
     runs-on: ubuntu-24.04
     permissions:
@@ -139,9 +141,8 @@ jobs:
             --title "sewr terminal client $version" --notes-file notes.md
 
   npm:
-    needs: [build, github]
-    # `github` is skipped for the API client; a failure still stops this
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' && needs.github.result != 'failure' }}
+    needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write # npm's trusted publishing, and the provenance
@@ -160,5 +161,7 @@ jobs:
       - name: Install npm
         run: npm install -g --ignore-scripts npm@11.21.3
 
+      # npm adds provenance by itself, but goes on without it if that fails;
+      # asked for, a failure is an error
       - name: Stage for approval
-        run: npm stage publish ./npm/*.tgz --access public
+        run: npm stage publish ./npm/*.tgz --access public --provenance

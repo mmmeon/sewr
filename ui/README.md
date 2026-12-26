@@ -406,7 +406,7 @@ applies changes: dev container or test router only).
 
 ## The terminal client
 
-Published on npm as `sewr` (`ui/tui`), with `@sewr/api` (`ui/client`);
+Published on npm as `@sewr/tui` (`ui/tui`), with `@sewr/api` (`ui/client`);
 `@sewr/core` stays private and goes in the bundle. `tui/build.ts` makes
 one minified file with every dependency in it, `dist/sewr-main.mjs`, and
 undici (only `-k` uses it) as `dist/undici.mjs` beside it, imported then.
