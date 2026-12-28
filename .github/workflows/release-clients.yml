@@ -116,9 +116,6 @@ jobs:
           name: release
           path: release
 
-      - name: The files are the ones listed
-        run: cd release && sha256sum -c SHA256SUMS
-
       - name: Attest the build
         uses: actions/attest@v4
         with:

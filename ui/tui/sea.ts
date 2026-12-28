@@ -15,8 +15,7 @@
 // the SHA-256 pinned below (the same as that release's SHASUMS256.txt,
 // which is fetched and compared too) and cached in .cache/node/ (ui/tui);
 // the node binary is extracted from the archive again on each run.
-// Writes DIR (default dist/release/): sewr-VERSION-TARGET[.exe] and
-// SHA256SUMS, which lists this version's executables there only. The
+// Writes sewr-VERSION-TARGET[.exe] in DIR (default dist/release/). The
 // host's own target, when built, has to run --help. Windows targets need
 // unzip.
 //
@@ -34,7 +33,7 @@
 // (SmartScreen warns; `signtool` can sign them).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -196,9 +195,4 @@ for (const t of targets) {
 	}
 }
 
-// SHA256SUMS (sha256sum -c reads it) of this version's executables in the
-// release dir: this run's, and other targets' from an earlier run of the
-// same version (built one target at a time); other versions' are left out
-const all = readdirSync(out).filter(f => f.startsWith(`sewr-${version}-`)).sort();
-writeFileSync(join(out, 'SHA256SUMS'), all.map(f => `${sha256(join(out, f))}  ${f}\n`).join(''));
-console.log(`wrote ${written.length} to ${out}, and SHA256SUMS`);
+console.log(`wrote ${written.length} to ${out}`);
