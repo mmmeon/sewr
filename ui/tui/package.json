@@ -1,6 +1,6 @@
 {
 	"name": "@sewr/tui",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Terminal client for OpenWrt routers running sewr: every page of its web UI, over ubus",
 	"license": "MIT",
 	"type": "module",
