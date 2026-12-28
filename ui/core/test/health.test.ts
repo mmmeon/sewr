@@ -43,7 +43,15 @@ function probe(reply: (c: FakeCall) => object | undefined = () => undefined, han
 	const fetch = (url: string, init: RequestInit) => {
 		const calls = JSON.parse(init.body as string).map((r: any): FakeCall => ({ sid: r.params[0], object: r.params[1], method: r.params[2], params: r.params[3] }));
 		if (!calls.some(hang)) return e.fetch(url, init);
-		return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+		return new Promise<Response>((_, reject) => {
+			// a real request's socket keeps Node running until the abort;
+			// AbortSignal.timeout's own timer doesn't (Node 22 ends the tests)
+			const socket = setTimeout(() => {}, 60_000);
+			init.signal?.addEventListener('abort', () => {
+				clearTimeout(socket);
+				reject(init.signal!.reason);
+			});
+		});
 	};
 	const ubus = new Ubus({ url: '/ubus', fetch });
 	const watched: boolean[] = [];
