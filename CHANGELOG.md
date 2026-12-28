@@ -8,8 +8,8 @@ untested is in [docs/known-issues.md](docs/known-issues.md).
 
 Released together, all patches while they are 0.x: sewr-app-owut 0.1.7;
 sewr 0.1.9, whose `sewr notices` passes the check's new field on;
-sewr-web 0.3.3, which says it and needs sewr 0.1.9. Not changed: the
-other packages.
+sewr-web 0.3.3, which says it and needs sewr 0.1.9. sewr-theme-astryx
+0.1.0-r2 changes only what it needs. Not changed: the other packages.
 
 ### sewr-app-owut
 
@@ -39,6 +39,12 @@ other packages.
   their feed after the restart. The question no longer says sewr is in
   the image then. The terminal client's change ships with its next
   release.
+
+### sewr-theme-astryx
+
+- Needs sewr-web 0.3.3: another feed had a 0.3.2 built before the
+  reference theme became the default, where installing Astryx would
+  switch everyone without a choice to it.
 
 ## sewr-web 0.3.2, sewr-theme-astryx 0.1.0 (beta)
 
